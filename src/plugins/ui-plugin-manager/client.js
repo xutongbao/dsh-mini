@@ -11,10 +11,6 @@ export const PANEL_ID = 'plugins'
 export function apply(ctx) {
   const slots = ctx.get('slots')
 
-  function PluginsPanelIcon() {
-    return h('span', {}, '▣')
-  }
-
   function PluginManagerPage() {
     return h('div', { className: 'page' },
       h('h1', {}, '插件管理'),
@@ -26,5 +22,5 @@ export function apply(ctx) {
   slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, PluginManagerPage))
   slots.inject('sidebar.panellist', () => slots.register({
     name: 'sidebar.panellist', id: PANEL_ID, order: 0, label: '插件',
-  }, PluginsPanelIcon))
+  }))
 }

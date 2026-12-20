@@ -13,7 +13,7 @@ export function apply(ctx) {
   // 声明面板入口列表槽位（sidebar 槽位由 ui-layout 声明）
   slots.declare('sidebar.panellist', 'list')
 
-  function SidebarRoot({ renderSlot }) {
+  function SidebarRoot() {
     const root = h('div', { className: 'sidebar' })
 
     function render() {
@@ -27,11 +27,7 @@ export function apply(ctx) {
             return h('button', {
               className: `panel-row${active ? ' active' : ''}`,
               onClick: () => layout.selectPanel(id),
-            },
-              h('span', { className: 'panel-icon' },
-                renderSlot('sidebar.panellist', { size: 18, active }, { only: id })),
-              h('span', {}, label),
-            )
+            }, label)
           }),
         ),
       )

@@ -28,14 +28,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .panel-row { display: flex; align-items: center; gap: 10px; border: none; background: transparent; padding: 9px 10px; border-radius: 8px; text-align: left; }
 .panel-row:hover { background: var(--hover); }
 .panel-row.active { background: rgba(76, 141, 255, 0.16); color: #cfe0ff; }
-.panel-icon { display: inline-flex; width: 18px; height: 18px; flex: none; }
 
 /* 主区域页面 */
 .page { max-width: 720px; padding: 28px 32px; }
 .page h1 { margin: 0 0 10px; font-size: 24px; }
 .page p { margin: 0 0 16px; line-height: 1.7; color: #c3cad9; }
-.primary-button { border: none; background: var(--accent); color: #fff; border-radius: 8px; padding: 9px 16px; }
-.counter { margin-top: 14px !important; color: var(--muted) !important; }
 
 /* 启动页和错误页 */
 .boot-screen { display: grid; place-items: center; height: 100%; color: var(--muted); }

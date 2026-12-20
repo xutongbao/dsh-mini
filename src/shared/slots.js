@@ -26,7 +26,7 @@ export function createSlotRegistry() {
     waiters.get(name).push(fn)
   }
 
-  function register(options, component) {
+  function register(options, component = null) {
     const { name } = options
     if (!declared.has(name)) throw new Error(`槽位 "${name}" 还没有声明`)
     entries.get(name).push({ options, component })
@@ -56,6 +56,7 @@ export function createSlotRegistry() {
     if (kind === 'single') list = list.slice(0, 1)
     const fragment = document.createDocumentFragment()
     for (const entry of list) {
+      if (!entry.component) continue
       const node = entry.component({ ...props, id: entry.options.id, renderSlot })
       if (node) fragment.append(node)
     }
