@@ -1,0 +1,13 @@
+{
+  "name": "dsh-mini",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "一个极小的 DeepSeek Harness 架构复刻版，用来学习「插件清单 + 浏览器插件名单 + 槽位渲染」",
+  "scripts": {
+    "start": "node src/host/main.mjs"
+  },
+  "dependencies": {
+    "yaml": "^2.8.1"
+  }
+}

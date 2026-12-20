@@ -1,0 +1,10 @@
+{
+  "name": "ui-locale",
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "entry": "client.js",
+      "inject": []
+    }
+  }
+}

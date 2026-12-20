@@ -1,0 +1,4 @@
+{
+  "name": "host-webserver",
+  "host": "host.mjs"
+}

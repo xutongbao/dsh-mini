@@ -1,0 +1,243 @@
+/* 迷你版界面样式：足够看清左右布局和选中状态即可 */
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --panel-2: #1e222b;
+  --border: #2b313d;
+  --text: #e7ebf3;
+  --muted: #8b94a7;
+  --accent: #4c8dff;
+  --accent-soft: rgba(76, 141, 255, 0.16);
+  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* 整体两栏布局：左侧边栏 + 右主区域 */
+.app-frame {
+  display: flex;
+  height: 100%;
+}
+
+.sidebar-column {
+  width: 240px;
+  flex: none;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.main-column {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+/* 左侧边栏 */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 14px 10px;
+  gap: 10px;
+}
+
+.brand {
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+.brand:hover {
+  background: var(--panel-2);
+}
+
+.nav-title {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 4px 10px 0;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.panel-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  padding: 9px 10px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.panel-row:hover {
+  background: var(--panel-2);
+}
+
+.panel-row.active {
+  background: var(--accent-soft);
+  color: #cfe0ff;
+}
+
+.panel-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.panel-label {
+  font-size: 14px;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.footer-button {
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.footer-button:hover {
+  border-color: var(--accent);
+}
+
+.muted {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 4px;
+}
+
+/* 主区域页面 */
+.page {
+  max-width: 760px;
+  padding: 28px 32px;
+}
+
+.page h1 {
+  margin: 0 0 10px;
+  font-size: 24px;
+}
+
+.page h2 {
+  margin: 26px 0 10px;
+  font-size: 16px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.page p {
+  margin: 0 0 16px;
+  line-height: 1.7;
+  color: #c3cad9;
+}
+
+.primary-button {
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 8px;
+  padding: 9px 16px;
+  font-size: 14px;
+}
+
+.counter {
+  margin-top: 14px !important;
+  color: var(--muted) !important;
+}
+
+/* 插件管理页的插件行列表 */
+.plugin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plugin-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.plugin-id {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+  min-width: 170px;
+}
+
+.plugin-tags {
+  font-size: 12px;
+  color: var(--muted);
+  flex: 1;
+}
+
+.plugin-state {
+  font-size: 12px;
+  color: #6bd48a;
+}
+
+.plugin-state.off {
+  color: var(--muted);
+}
+
+/* 启动页和错误页 */
+.boot-screen {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--muted);
+}
+
+.boot-error {
+  margin: 24px;
+  padding: 16px;
+  border: 1px solid #7a2d2d;
+  border-radius: 8px;
+  background: #2a1616;
+  color: #ffb4b4;
+  white-space: pre-wrap;
+  overflow: auto;
+}

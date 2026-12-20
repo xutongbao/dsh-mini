@@ -1,0 +1,10 @@
+{
+  "name": "ui-layout",
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "entry": "client.js",
+      "inject": ["slots", "locale"]
+    }
+  }
+}
