@@ -11,11 +11,8 @@ export const PANEL_ID = 'demo'
 export function apply(ctx) {
   const slots = ctx.get('slots')
 
-  function DemoPanelIcon({ size }) {
-    return h('svg', {
-      width: size, height: size, viewBox: '0 0 24 24',
-      fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'aria-hidden': 'true',
-    }, h('path', { d: 'M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.1L12 17.1 6.4 20l1.2-6.1L3 9.6l6.3-.8z' }))
+  function DemoPanelIcon() {
+    return h('span', {}, '★')
   }
 
   function DemoPage() {
