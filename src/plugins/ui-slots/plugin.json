@@ -1,4 +1,4 @@
 {
   "name": "ui-slots",
-  "dsh": { "client": { "platform": "web", "entry": "client.js", "inject": [] } }
+  "dsh": { "client": { "platform": "web", "entry": "client.js" } }
 }

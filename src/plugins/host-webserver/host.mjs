@@ -1,6 +1,6 @@
 /**
  * host-webserver：对应 DSH 的 host-webserver + web-app 胶水插件。
- * 提供页面、注入 window.__DSH_BOOT__、发送静态文件和插件脚本。
+ * 提供首页、注入 window.__DSH_BOOT__、发送静态文件和插件 client.js。
  */
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -23,7 +23,7 @@ export function apply(ctx, { config, rootDir }) {
     try {
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
 
-      // 首页：把启动清单注入到 HTML
+      // 首页：把浏览器插件名单注入 HTML
       if (pathname === '/' || pathname === '/index.html') {
         const boot = `<script>window.__DSH_BOOT__ = ${JSON.stringify({ plugins: manifest.plugins })}</script>`
         const html = (await readFile(join(rootDir, 'src/web/index.html'), 'utf8'))
@@ -34,7 +34,7 @@ export function apply(ctx, { config, rootDir }) {
         return
       }
 
-      // 浏览器插件脚本：/plugins/<id>/client.js
+      // 插件脚本：/plugins/<id>/client.js
       if (pathname.startsWith('/plugins/') && pathname.endsWith('/client.js')) {
         const id = pathname.slice('/plugins/'.length, -'/client.js'.length)
         const file = manifest.files.get(id)
@@ -55,7 +55,7 @@ export function apply(ctx, { config, rootDir }) {
         const file = normalize(join(base, ...rest))
         if (!file.startsWith(base)) {
           res.writeHead(403)
-          res.end('forbidden')
+          res.end()
           return
         }
         try {
@@ -79,5 +79,4 @@ export function apply(ctx, { config, rootDir }) {
   server.listen(port, '127.0.0.1', () => {
     console.log(`\n[host-webserver] 已启动：http://127.0.0.1:${port}\n`)
   })
-  ctx.effect(() => () => server.close())
 }

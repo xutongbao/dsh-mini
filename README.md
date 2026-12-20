@@ -34,7 +34,7 @@ dsh-mini/
     │   ├── main.mjs                   # Host 启动入口：组装插件行、加载 Host 插件
     │   └── patch.mjs                  # 迷你补丁算法（insert / 按 id 覆盖）
     ├── shared/
-    │   ├── context.js                 # 迷你 Cordis（provide / inject / effect / plugin）
+    │   ├── context.js                 # 迷你 Cordis（provide / inject / plugin）
     │   ├── slots.js                   # 迷你槽位系统（declare / register / renderSlot）
     │   └── dom.js                     # 极简 DOM 工具 h()
     ├── web/
