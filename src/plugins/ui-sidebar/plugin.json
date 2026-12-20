@@ -1,10 +1,4 @@
 {
   "name": "ui-sidebar",
-  "dsh": {
-    "client": {
-      "platform": "web",
-      "entry": "client.js",
-      "inject": ["slots", "layout", "locale"]
-    }
-  }
+  "dsh": { "client": { "platform": "web", "entry": "client.js", "inject": ["slots", "layout"] } }
 }

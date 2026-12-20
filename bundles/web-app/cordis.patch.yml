@@ -12,37 +12,26 @@
 
 # 插入 Web 专属插件
 - insert:
-    # Host 插件：扫描最终插件行，找出带 dsh.client 的行，生成浏览器启动清单
+    # Host 插件：扫描最终插件行，生成浏览器启动清单
     - id: host-modules
       name: host-modules
 
     # ── 浏览器端插件名单（带 dsh.client 的插件）──────────────────────
-    # 下面这些行会被 host-modules 收集进 window.__DSH_BOOT__
-
-    # 提供槽位系统（ctx.slots）
     - id: ui-slots
       name: ui-slots
 
-    # 提供极简多语言服务（ctx.locale）
-    - id: ui-locale
-      name: ui-locale
-
-    # 唯一真正操作 DOM 的渲染器，调用 slots.renderSlot('root')
     - id: ui-renderer
       name: ui-renderer
 
-    # 声明 root / sidebar / main 槽位，提供 layout 服务（切换主面板）
     - id: ui-layout
       name: ui-layout
 
-    # 声明 sidebar 和 sidebar.panellist，画出左侧导航栏
     - id: ui-sidebar
       name: ui-sidebar
 
-    # 全局面板入口 1：插件管理（order: 0）
+    # 两个全局面板入口：插件管理（order: 0）和我的演示（order: 10）
     - id: ui-plugin-manager
       name: ui-plugin-manager
 
-    # 全局面板入口 2：我的演示（order: 10）
     - id: ui-demo-panel
       name: ui-demo-panel
