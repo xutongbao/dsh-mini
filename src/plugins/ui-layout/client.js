@@ -36,7 +36,7 @@ export function apply(ctx) {
   // 默认对话页：main 槽位里 key 为 conversation 的页面
   slots.register({ name: 'main', key: 'conversation' }, function ConversationPage() {
     return h('div', { className: 'page' },
-      h('h1', {}, '欢迎使用迷你版 Harness'),
+      h('h1', {}, '1欢迎使用迷你版 Harness'),
       h('p', {}, '点击左侧的「插件」或「我的演示」，观察主区域怎么切换。'),
     )
   })

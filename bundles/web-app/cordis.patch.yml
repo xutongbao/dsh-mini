@@ -8,7 +8,7 @@
 - id: host-webserver
   config:
     port: 3100
-    title: 迷你版 DeepSeek Harness
+    title: 迷你版 DeepSeek Harness 666
 
 # 插入 Web 专属插件
 - insert:

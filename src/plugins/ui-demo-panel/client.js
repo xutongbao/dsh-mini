@@ -13,7 +13,7 @@ export function apply(ctx) {
 
   function DemoPage() {
     return h('div', { className: 'page' },
-      h('h1', {}, '这是我自己的面板'),
+      h('h1', {}, '3这是我自己的面板'),
       h('p', {}, '改改这个文件保存再刷新，看看效果。'),
     )
   }

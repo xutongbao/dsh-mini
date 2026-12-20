@@ -13,7 +13,7 @@ export function apply(ctx) {
 
   function PluginManagerPage() {
     return h('div', { className: 'page' },
-      h('h1', {}, '插件管理'),
+      h('h1', {}, '2插件管理'),
       h('p', {}, '这个页面和左侧入口，都是 ui-plugin-manager 自己注册到槽位里的。'),
       h('p', {}, '看 src/plugins/ui-plugin-manager/client.js，只有两次 slots.register。'),
     )
