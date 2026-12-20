@@ -1,0 +1,4 @@
+{
+  "name": "ui-demo-a-panel",
+  "dsh": { "client": { "platform": "web", "entry": "client.js" } }
+}

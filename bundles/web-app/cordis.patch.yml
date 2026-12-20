@@ -29,9 +29,12 @@
     - id: ui-sidebar
       name: ui-sidebar
 
-    # 两个全局面板入口：插件管理（order: 0）和我的演示（order: 10）
+    # 三个全局面板入口：插件管理（order: 0）、我的演示（order: 10）、我的演示a（order: 20）
     - id: ui-plugin-manager
       name: ui-plugin-manager
 
     - id: ui-demo-panel
       name: ui-demo-panel
+
+    - id: ui-demo-a-panel
+      name: ui-demo-a-panel
