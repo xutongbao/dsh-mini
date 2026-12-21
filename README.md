@@ -34,7 +34,7 @@ dsh-mini/
     │   ├── main.mjs                   # Host 启动入口：组装插件行、加载 Host 插件
     │   └── patch.mjs                  # 迷你补丁算法（insert / 按 id 覆盖）
     ├── shared/
-    │   ├── context.js                 # 迷你 Cordis（provide / inject / plugin）
+    │   ├── context.js                 # 迷你 Cordis（provide / inject / plugin / effect）
     │   ├── slots.js                   # 迷你槽位系统（declare / register / renderSlot）
     │   └── dom.js                     # 极简 DOM 工具 h()
     ├── web/
@@ -119,6 +119,25 @@ dsh-mini/
 
 **练习 4：观察数据**
 在浏览器访问 <http://127.0.0.1:3100> 查看源码，找到 `window.__DSH_BOOT__`；在 Network 里看每个 `/plugins/<id>/client.js` 的加载顺序。
+
+**练习 5：观察 `ctx.effect` 的清理**
+打开浏览器 Console，能看到启动时打印的：
+
+```
+[effect] 已登记清理：ui-sidebar: 订阅面板选中变化
+[effect] 已登记清理：ui-sidebar: 订阅入口列表变化
+[effect] 已登记清理：ui-layout: 订阅面板切换
+```
+
+然后在 Console 执行：
+
+```js
+__miniDispose()
+```
+
+会看到 `[context] 开始清理` 和每个 effect 的 `[effect] 已清理：...` 日志。
+`ctx.effect(fn, label)` 的规则是：**立刻执行 `fn`，如果 `fn` 返回了一个函数，就把它当作清理函数登记起来；销毁时按登记的相反顺序依次执行**。
+Host 端也一样：在终端按 `Ctrl+C` 停止 `npm start`，会看到 `host-webserver: 关闭 HTTP 服务` 的清理日志。
 
 ## 与 DSH 的差异
 

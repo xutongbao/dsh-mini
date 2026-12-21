@@ -79,4 +79,6 @@ export function apply(ctx, { config, rootDir }) {
   server.listen(port, '127.0.0.1', () => {
     console.log(`\n[host-webserver] 已启动：http://127.0.0.1:${port}\n`)
   })
+  // ctx.effect：登记清理函数，进程退出（ctx.dispose）时关闭 HTTP 服务
+  ctx.effect(() => () => server.close(), 'host-webserver: 关闭 HTTP 服务')
 }

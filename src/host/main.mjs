@@ -42,3 +42,10 @@ for (const row of rows) {
     meta: { config: row.config ?? {}, rootDir },
   })
 }
+
+// 按 Ctrl+C 时演示：ctx.dispose() 会执行所有 ctx.effect 登记的清理函数
+process.on('SIGINT', () => {
+  console.log('\n[host] 收到退出信号，开始清理')
+  ctx.dispose()
+  process.exit(0)
+})

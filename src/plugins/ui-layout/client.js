@@ -29,6 +29,8 @@ export function apply(ctx) {
     },
     subscribe(fn) {
       listeners.add(fn)
+      // 返回取消订阅函数，交给 ctx.effect 保存，ctx.dispose() 时会自动调用
+      return () => listeners.delete(fn)
     },
   }
   ctx.provide('layout', layout)
@@ -51,7 +53,8 @@ export function apply(ctx) {
       mainBox.replaceChildren(renderSlot('main', {}, { entryKey: layout.activePanelId ?? 'conversation' }))
     }
     renderMain()
-    layout.subscribe(renderMain)
+    // ctx.effect：subscribe 返回的取消订阅函数会被自动登记，销毁时自动清理
+    ctx.effect(() => layout.subscribe(renderMain), 'ui-layout: 订阅面板切换')
     return h('div', { className: 'app-frame' }, sidebarBox, mainBox)
   }
   slots.register({ name: 'root' }, AppFrame)

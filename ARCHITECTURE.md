@@ -99,13 +99,16 @@
 
 ### 3. 迷你 Cordis：插件怎么启动
 
-`src/shared/context.js` 只有几十行，记住三个动作：
+`src/shared/context.js` 只有几十行，记住四个动作：
 
 - `ctx.provide('slots', 对象)`：我提供一个服务；
 - `ctx.inject(['slots'], fn)`：等 `slots` 服务来了再执行我；
-- `ctx.plugin({ inject, apply })`：把插件塞进上下文，依赖齐了自动 `apply`。
+- `ctx.plugin({ inject, apply })`：把插件塞进上下文，依赖齐了自动 `apply`；
+- `ctx.effect(fn, label)`：立刻执行 `fn`，并把 `fn` 返回的函数当作清理函数登记；调用 `ctx.dispose()` 时按相反顺序执行（例如取消订阅、关闭服务器）。
 
 所以插件谁先加载、谁后加载无所谓，**缺服务就等着，服务一 provide 立刻被唤醒**。
+
+小练习：打开浏览器 Console 执行 `__miniDispose()`，能看到所有 `ctx.effect` 登记的清理函数被依次执行；终端里按 `Ctrl+C` 也能看到 Host 端的清理日志。
 
 ### 4. 槽位：界面拼图
 

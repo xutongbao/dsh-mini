@@ -34,8 +34,9 @@ export function apply(ctx) {
     }
 
     render()
-    layout.subscribe(render)
-    slots.subscribe('sidebar.panellist', render)
+    // ctx.effect 会立刻执行 fn，并把 fn 返回的清理函数登记起来，销毁时自动执行
+    ctx.effect(() => layout.subscribe(render), 'ui-sidebar: 订阅面板选中变化')
+    ctx.effect(() => slots.subscribe('sidebar.panellist', render), 'ui-sidebar: 订阅入口列表变化')
     return root
   }
 

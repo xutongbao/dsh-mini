@@ -19,6 +19,11 @@ async function start() {
     scope.get('uiRenderer').mount(root)
     console.log('[boot] 界面挂载完成')
   })
+
+  // 学习用：在浏览器控制台执行 __miniDispose() 可模拟插件销毁，
+  // 观察 ctx.effect 登记的清理函数被依次执行。
+  window.__miniDispose = () => ctx.dispose()
+  console.log('[boot] 提示：在控制台执行 __miniDispose() 可以观察 ctx.effect 的清理过程')
 }
 
 start().catch((error) => {
