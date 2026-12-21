@@ -1,4 +1,5 @@
 {
   "name": "ui-demo-a-panel",
+  "mini": { "toggleable": true },
   "dsh": { "client": { "platform": "web", "entry": "client.js" } }
 }

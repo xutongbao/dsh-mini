@@ -1,12 +1,17 @@
 /**
  * 迷你 Cordis：Host 和浏览器共用的插件容器（对应 @deepseek-ai/cordis）。
- * provide 提供服务；inject 等依赖服务就绪后执行；plugin 注册插件；
- * effect 登记"副作用"和它的清理函数，ctx.dispose() 时自动清理。
+ *
+ * 四个核心动作：
+ *   provide(name, value)   提供一个服务
+ *   inject(deps, fn)       等依赖服务就绪后执行 fn
+ *   plugin(def)            激活一个插件，返回带 dispose() 的句柄
+ *   effect(fn, label)      在"当前插件"里登记副作用：立即执行 fn，
+ *                          并把 fn 返回的函数当作清理函数，插件停用/销毁时自动执行
  */
 export function createContext() {
   const services = new Map()
   const waiting = new Set()
-  const disposers = []   // 已登记的清理函数：[{ fn, label }, ...]
+  const handles = new Set()
   let flushing = false
 
   const ctx = {
@@ -25,57 +30,79 @@ export function createContext() {
     },
 
     /**
-     * 登记一个"副作用"：
-     *   1. 立刻执行 fn()
-     *   2. 如果 fn 返回了一个函数，就当它是清理函数，等 ctx.dispose() 时自动执行
-     *
-     * 典型用法：
-     *   ctx.effect(() => layout.subscribe(render), 'ui-sidebar: 订阅面板变化')
-     * 这样插件被销毁时，订阅就会自动取消，不会泄漏。
-     *
-     * @param {() => (() => void) | void} fn 立即执行的副作用函数
-     * @param {string} label 清理日志里显示的名字，方便调试
-     * @returns 清理函数（如果有的话）
+     * 激活一个插件，返回它的"生命周期句柄"。
+     * 每个插件有自己独立的 ctx（scope），它通过 ctx.effect 登记的清理函数
+     * 都会归到这个插件名下；调用 handle.dispose() 时只清理这个插件的东西。
      */
-    effect(fn, label = '') {
-      const cleanup = fn()
-      if (typeof cleanup === 'function') {
-        disposers.push({ fn: cleanup, label })
-        console.log(`[effect] 已登记清理：${label || '(未命名)'}`)
-      }
-      return cleanup
-    },
+    plugin(def) {
+      const cleanups = [] // 这个插件登记的清理函数：[{ fn, label }, ...]
+      let disposed = false
 
-    /** 销毁上下文：按"后登记先清理"的顺序执行所有清理函数 */
-    dispose() {
-      if (disposers.length === 0) {
-        console.log('[context] 没有需要清理的 effect')
-        return
+      // 插件自己的小 ctx：和根 ctx 共用服务，但 effect 归自己管
+      const scope = {
+        provide: ctx.provide,
+        get: ctx.get,
+        inject: ctx.inject,
+        plugin: ctx.plugin,
+        effect(fn, label = '') {
+          if (disposed) throw new Error(`[${def.name}] 插件已销毁，不能再登记 effect`)
+          const cleanup = fn()
+          if (typeof cleanup === 'function') {
+            cleanups.push({ fn: cleanup, label: label || def.name })
+            console.log(`[effect] 已登记清理：${label || def.name}`)
+          }
+          return cleanup
+        },
       }
-      console.log(`[context] 开始清理，共 ${disposers.length} 个 effect`)
-      while (disposers.length > 0) {
-        const { fn, label } = disposers.pop()
-        try {
-          fn()
-          console.log(`[effect] 已清理：${label || '(未命名)'}`)
-        } catch (error) {
-          console.error(`[effect] 清理失败：${label || '(未命名)'}`, error)
-        }
-      }
-      waiting.clear()
-      services.clear()
-      console.log('[context] 清理完成')
-    },
 
-    plugin({ name, inject = [], apply, meta }) {
-      ctx.inject(inject, () => {
-        console.log(`[plugin] 激活：${name}`)
+      const handle = {
+        id: def.id ?? def.name,
+        name: def.name,
+        dispose() {
+          if (disposed) return
+          disposed = true
+          console.log(`[plugin] 开始销毁：${def.name}`)
+          // 后登记的先清理，和真实框架的清理顺序一致
+          while (cleanups.length > 0) {
+            const { fn, label } = cleanups.pop()
+            try {
+              fn()
+              console.log(`[effect] 已清理：${label}`)
+            } catch (error) {
+              console.error(`[effect] 清理失败：${label}`, error)
+            }
+          }
+          handles.delete(handle)
+          console.log(`[plugin] 已销毁：${def.name}`)
+        },
+      }
+      handles.add(handle)
+
+      // 等依赖齐了再激活；如果等待期间就被销毁，cancelWait 会把它从队列里移除
+      const cancelWait = ctx.inject(def.inject ?? [], () => {
+        if (disposed) return
+        console.log(`[plugin] 激活：${def.name}`)
         try {
-          apply(ctx, meta)
+          def.apply(scope, def.meta)
         } catch (error) {
-          console.error(`[plugin] 激活失败：${name}`, error)
+          console.error(`[plugin] 激活失败：${def.name}`, error)
         }
       })
+      const rawDispose = handle.dispose
+      handle.dispose = () => {
+        cancelWait()
+        rawDispose()
+      }
+      return handle
+    },
+
+    /** 销毁整个上下文：把所有还活着的插件依次销毁 */
+    dispose() {
+      console.log(`[context] 销毁上下文，共 ${handles.size} 个插件`)
+      for (const handle of [...handles]) handle.dispose()
+      waiting.clear()
+      services.clear()
+      console.log('[context] 销毁完成')
     },
   }
 

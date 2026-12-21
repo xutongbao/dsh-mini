@@ -120,24 +120,27 @@ dsh-mini/
 **练习 4：观察数据**
 在浏览器访问 <http://127.0.0.1:3100> 查看源码，找到 `window.__DSH_BOOT__`；在 Network 里看每个 `/plugins/<id>/client.js` 的加载顺序。
 
-**练习 5：观察 `ctx.effect` 的清理**
-打开浏览器 Console，能看到启动时打印的：
+**练习 5：真实地停用 / 启用一个插件，观察 `ctx.effect` 清理**
+1. 打开页面，点击左侧「插件」进入插件管理页；
+2. 找到 `ui-demo-a-panel` 这一行，点击「停用」：
+   - 侧边栏的「我的演示a」入口立刻消失；
+   - 状态变成「已停用」，按钮变成「启用」；
+   - Console 打印该插件的清理过程（后登记的先清理）：
 
-```
-[effect] 已登记清理：ui-sidebar: 订阅面板选中变化
-[effect] 已登记清理：ui-sidebar: 订阅入口列表变化
-[effect] 已登记清理：ui-layout: 订阅面板切换
-```
+   ```
+   [plugin] 开始销毁：ui-demo-a-panel
+   [ui-demo-a-panel] 已停止心跳定时器
+   [effect] 已清理：ui-demo-a-panel: 心跳定时器
+   [effect] 已清理：ui-demo-a-panel: 注册侧边栏入口
+   [effect] 已清理：ui-demo-a-panel: 注册 main 页面
+   [plugin] 已销毁：ui-demo-a-panel
+   ```
 
-然后在 Console 执行：
+3. 再点「启用」，入口重新出现，心跳定时器重新开始打印。
 
-```js
-__miniDispose()
-```
+这里没有"假销毁"，而是真的停了插件：`ui-demo-a-panel` 用 `ctx.effect` 包住了两次槽位注册和一个 `setInterval`，停用插件时它的清理函数按相反顺序执行：`clearInterval` 停掉定时器，注销函数把 `main` 页面和侧边栏入口从槽位里摘掉。`plugin.json` 里写了 `"mini": { "toggleable": true }` 的插件才会出现在启停列表里。
 
-会看到 `[context] 开始清理` 和每个 effect 的 `[effect] 已清理：...` 日志。
-`ctx.effect(fn, label)` 的规则是：**立刻执行 `fn`，如果 `fn` 返回了一个函数，就把它当作清理函数登记起来；销毁时按登记的相反顺序依次执行**。
-Host 端也一样：在终端按 `Ctrl+C` 停止 `npm start`，会看到 `host-webserver: 关闭 HTTP 服务` 的清理日志。
+另外也可以在 Console 执行 `__miniDispose()` 一次性销毁整个上下文（相当于整个页面退出），终端按 `Ctrl+C` 也能看到 Host 端 `host-webserver: 关闭 HTTP 服务` 的清理日志。
 
 ## 与 DSH 的差异
 

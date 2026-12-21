@@ -22,7 +22,13 @@ export function apply(ctx, { rootDir }) {
     }
     const client = meta.dsh?.client
     if (!client || client.platform !== 'web') continue
-    plugins.push({ id: row.id, name: row.name, url: `/plugins/${row.id}/client.js` })
+    plugins.push({
+      id: row.id,
+      name: row.name,
+      url: `/plugins/${row.id}/client.js`,
+      // 声明了 mini.toggleable 的插件，才会出现在「插件管理」页的启停按钮里
+      toggleable: meta.mini?.toggleable === true,
+    })
     files.set(row.id, join(dir, client.entry ?? 'client.js'))
   }
 

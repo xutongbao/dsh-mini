@@ -81,7 +81,11 @@ export function createSlotRegistry() {
     // 之前排队等这个槽位的注册任务，现在可以执行了
     const waiting = waitingRegistrars.get(name) ?? []
     waitingRegistrars.delete(name)
-    for (const fn of waiting) fn()
+    for (const record of waiting) {
+      if (record.cancelled) continue
+      // 保存回调返回的注销函数，等插件销毁时调用（由 inject 返回的清理函数触发）
+      record.off = record.fn()
+    }
   }
 
   // ── 2. 等槽位声明后再注册 ───────────────────────────────────────────
@@ -90,29 +94,40 @@ export function createSlotRegistry() {
    * 等槽位被声明后，再执行回调 fn。
    * 如果槽位已经声明了，会立刻执行。
    *
-   * 为什么需要它？
-   *   插件加载顺序不固定：ui-demo-panel 可能比 ui-sidebar 先激活，
-   *   这时 sidebar.panellist 还没声明，直接 register 会报错。
-   *   用 inject 就可以安心排队等。
+   * 返回一个清理函数：插件销毁时调用它，可以取消等待，或者撤销已经完成的注册。
+   * 所以配合 ctx.effect 使用就能实现"插件停用时把入口摘掉"。
    *
    * @param {string} name 槽位名
-   * @param {() => void} fn 槽位声明后要执行的回调（通常里面调用 register）
+   * @param {() => ((() => void) | void)} fn 槽位声明后要执行的回调（通常里面调用 register）
+   * @returns {() => void} 清理函数
    */
   function inject(name, fn) {
     if (slotKinds.has(name)) {
-      fn()
-      return
+      const off = fn()
+      return typeof off === 'function' ? off : () => {}
     }
     if (!waitingRegistrars.has(name)) waitingRegistrars.set(name, [])
-    waitingRegistrars.get(name).push(fn)
+    const record = { fn, off: null, cancelled: false }
+    waitingRegistrars.get(name).push(record)
+    return () => {
+      record.cancelled = true
+      const list = waitingRegistrars.get(name)
+      if (list) {
+        const index = list.indexOf(record)
+        if (index >= 0) list.splice(index, 1)
+      }
+      if (typeof record.off === 'function') record.off()
+    }
   }
 
   // ── 3. 往槽位里注册组件 ─────────────────────────────────────────────
 
   /**
    * 注册一个组件到指定槽位。
+   * 返回注销函数：调用后会把这一项从槽位里摘掉并通知监听者重画。
    * @param {object} options 至少要有 name；list 槽位常用 id / order / label；keyed 槽位常用 key
    * @param {Function | null} component 渲染函数，接收 props 并返回 DOM 节点；不传表示只登记元数据
+   * @returns {() => void} 注销函数
    */
   function register(options, component = null) {
     const { name } = options
@@ -122,7 +137,8 @@ export function createSlotRegistry() {
     }
 
     const entries = getEntries(name)
-    entries.push({ options, component })
+    const entry = { options, component }
+    entries.push(entry)
 
     // list 槽位按 order 从小到大排；order 相同就保持注册先后顺序
     // 例：sidebar.panellist 里 order: 0 的「插件」排在 order: 10 的「我的演示」前面
@@ -131,6 +147,15 @@ export function createSlotRegistry() {
     }
 
     notify(name)
+
+    return () => {
+      const list = getEntries(name)
+      const index = list.indexOf(entry)
+      if (index >= 0) {
+        list.splice(index, 1)
+        notify(name)
+      }
+    }
   }
 
   // ── 4. 读取槽位内容 ─────────────────────────────────────────────────

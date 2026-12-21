@@ -18,8 +18,15 @@ export function apply(ctx) {
     )
   }
 
-  slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, DemoPage))
-  slots.inject('sidebar.panellist', () => slots.register({
-    name: 'sidebar.panellist', id: PANEL_ID, order: 10, label: '我的演示',
-  }))
+  // 用 ctx.effect 包住槽位注册，插件停用时自动注销页面和侧边栏入口
+  ctx.effect(
+    () => slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, DemoPage)),
+    'ui-demo-panel: 注册 main 页面',
+  )
+  ctx.effect(
+    () => slots.inject('sidebar.panellist', () => slots.register({
+      name: 'sidebar.panellist', id: PANEL_ID, order: 10, label: '我的演示',
+    })),
+    'ui-demo-panel: 注册侧边栏入口',
+  )
 }

@@ -34,6 +34,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .page h1 { margin: 0 0 10px; font-size: 24px; }
 .page p { margin: 0 0 16px; line-height: 1.7; color: #c3cad9; }
 
+/* 插件管理页：可启停插件列表 */
+.plugin-list { display: flex; flex-direction: column; gap: 8px; }
+.plugin-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.plugin-id { flex: 1; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+.plugin-status { font-size: 13px; color: var(--muted); }
+.toggle-button { border: 1px solid var(--border); background: var(--hover); color: var(--text); border-radius: 8px; padding: 5px 12px; }
+.toggle-button:hover { border-color: var(--accent); }
+
 /* 启动页和错误页 */
 .boot-screen { display: grid; place-items: center; height: 100%; color: var(--muted); }
 .boot-error { margin: 24px; padding: 16px; border: 1px solid #7a2d2d; border-radius: 8px; background: #2a1616; color: #ffb4b4; white-space: pre-wrap; }
