@@ -1,16 +1,24 @@
 /**
  * ui-demo-panel：最小示例，复制它就能新增一个全局面板入口。
  * 关键：main 的 key 和 sidebar.panellist 的 id 必须是同一个 PANEL_ID。
+ *
+ * 新增一个面板只需要三步：
+ *   1. 定一个 PANEL_ID（例如 'demo'）
+ *   2. 往 main 槽位注册页面函数（key = PANEL_ID）
+ *   3. 往 sidebar.panellist 槽位保存入口信息（id = PANEL_ID，order 决定显示顺序）
  */
 import { h } from '/shared/dom.js'
 
+// 只需要 slots 服务
 export const inject = ['slots']
 
+// 面板编号：同时作为 main 的 key 和 sidebar.panellist 的 id
 export const PANEL_ID = 'demo'
 
 export function apply(ctx) {
   const slots = ctx.get('slots')
 
+  /** 页面函数：没有参数，返回一个 DOM 元素 */
   function DemoPage() {
     return h('div', { className: 'page' },
       h('h1', {}, '3这是我自己的面板'),
@@ -18,11 +26,22 @@ export function apply(ctx) {
     )
   }
 
-  // 用 ctx.effect 包住槽位注册，插件停用时自动注销页面和侧边栏入口
+  // 使用 ctx.effect 包住槽位注册，插件停用时自动注销页面和侧边栏入口。
+  // 这里的执行过程：
+  //   1. slots.inject 等对应槽位被声明；已经声明就立刻执行传进去的函数
+  //   2. 里面的 slots.register(...) 返回一个「注销函数」，用来把注册项删掉
+  //   3. slots.inject 把这个注销函数返回出来
+  //   4. ctx.effect 把返回的函数保存到本插件自己的清理列表里
+  // 插件停用时，ctx.effect 保存的函数会被调用，页面和入口就从槽位里删掉了。
+
+  // 注册 1：main 槽位页面（带页面函数 DemoPage）
   ctx.effect(
     () => slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, DemoPage)),
     'ui-demo-panel: 注册 main 页面',
   )
+
+  // 注册 2：sidebar.panellist 槽位入口（只保存 id / order / label 这些信息）
+  // order: 10 表示排在 order:0 的「插件」之后；数字越小越靠前
   ctx.effect(
     () => slots.inject('sidebar.panellist', () => slots.register({
       name: 'sidebar.panellist', id: PANEL_ID, order: 10, label: '我的演示',

@@ -3,15 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Host 端 host-webserver 会把 {{SITE_TITLE}} 替换成 YAML 配置里的 title -->
   <title>{{SITE_TITLE}}</title>
+  <!-- 样式文件由 host-webserver 作为静态文件提供 -->
   <link rel="stylesheet" href="/web/styles.css" />
-  <!-- 下面这一行会被 Host 替换成 window.__DSH_BOOT__ 启动清单 -->
+  <!-- 下面这一行会被 Host 替换成一段 <script>，写入 window.__DSH_BOOT__ 浏览器插件名单 -->
   <!-- BOOT_DATA -->
 </head>
 <body>
+  <!-- 页面唯一的挂载点：启动完成后，ui-renderer 会清空里面的启动文字并渲染 root 槽位 -->
   <div id="root">
     <div class="boot-screen">正在启动迷你 Harness…</div>
   </div>
+  <!-- 浏览器端启动脚本：type="module" 表示按 ES Module 执行，里面的 import 会再去请求其他文件 -->
   <script type="module" src="/web/boot.js"></script>
 </body>
 </html>

@@ -1,104 +1,197 @@
 /**
- * 迷你 Cordis：Host 和浏览器共用的插件容器（对应 @deepseek-ai/cordis）。
+ * 迷你 Cordis：Host 和浏览器共用的插件管理工具（对应 @deepseek-ai/cordis）。
  *
- * 四个核心动作：
- *   provide(name, value)   提供一个服务
- *   inject(deps, fn)       等依赖服务就绪后执行 fn
- *   plugin(def)            激活一个插件，返回带 dispose() 的句柄
- *   effect(fn, label)      在"当前插件"里登记副作用：立即执行 fn，
- *                          并把 fn 返回的函数当作清理函数，插件停用/销毁时自动执行
+ * 它解决一件事：插件之间不要互相 import，而是通过「共享服务」协作，
+ * 并且插件停用时，要把它启动的定时器、订阅、页面注册都清理干净。
+ *
+ * 三个名词：
+ *   1. 服务：一个共享对象，有名字，例如 'slots'、'layout'。
+ *      一个插件用 provide 把服务放进去，别的插件用 get 拿出来用。
+ *   2. 插件：一个对象 { name, inject, apply }。
+ *      inject 写它需要哪些服务；等这些服务都有了，就会执行 apply(scope, meta) 启动它。
+ *   3. scope：每个插件自己的 ctx 对象（每个插件单独一份）。
+ *      它和根 ctx 用同一份服务表，但 ctx.effect 保存的清理函数只属于这个插件。
+ *
+ * 四个方法：
+ *   提供服务的函数：ctx.provide(name, value)
+ *   等待服务的函数：ctx.inject(deps, fn)
+ *   启动插件的函数：ctx.plugin(def)
+ *   记录收尾操作的函数：scope.effect(fn, label)
+ *
+ * 一个小例子：
+ *   const ctx = createContext()
+ *   ctx.plugin({ name: 'A', inject: ['slots'], apply(scope) { ... } })
+ *   ctx.provide('slots', xxx)   // 这时 A 需要的 slots 有了，apply 才会执行
  */
 export function createContext() {
-  const services = new Map()
-  const waiting = new Set()
-  const handles = new Set()
-  let flushing = false
+  // ── 所有插件共享的数据 ──────────────────────────────────────────────
+  const services = new Map() // 服务名 → 服务对象，例如 'slots' → 槽位记录表
+  const waiting = new Set()  // 还在等服务就绪的 inject 任务：{ deps, fn }
+  const handles = new Set()  // 所有正在运行的插件控制对象，ctx.dispose() 时逐个停用
+  let flushing = false        // 防止 flush 函数自己套自己重复执行
 
+  // ── 根 ctx：应用启动时创建的那个 ctx ─────────────────────────────────
+  // 注意：根 ctx 没有 effect 方法；effect 只在每个插件自己的 ctx（下面的 scope）上。
   const ctx = {
+    /**
+     * 提供一个服务。
+     * 放进去之后，马上检查有没有插件正在等这个服务；有就执行它们的启动函数。
+     */
     provide(name, value) {
       services.set(name, value)
       flush()
     },
+
+    /** 获取一个服务；没有提供过就返回 undefined */
     get(name) {
       return services.get(name)
     },
+
+    /**
+     * 等服务都就绪后，执行传进来的函数 fn。
+     * 如果 deps 里的服务已经有了，会立刻执行 fn。
+     *
+     * @param {string[]} deps 需要的服务名，例如 ['slots', 'layout']
+     * @param {(ctx: object) => void} fn 服务都齐了以后要执行的函数
+     * @returns {() => void} 取消函数：调用后把这个任务从等待列表里删掉
+     *        （注意：mini 里 fn 收到的是根 ctx，不是某个插件自己的 ctx。
+     *          插件里通常写 ctx.effect(() => slots.inject(...))，
+     *          把返回的取消函数保存到插件自己的清理列表里。）
+     */
     inject(deps, fn) {
       const task = { deps, fn }
       waiting.add(task)
-      flush()
-      return () => waiting.delete(task)
+      flush() // 可能服务已经齐了，马上执行
+      return () => waiting.delete(task) // 返回一个函数，用来取消这次等待
     },
 
     /**
-     * 激活一个插件，返回它的"生命周期句柄"。
-     * 每个插件有自己独立的 ctx（scope），它通过 ctx.effect 登记的清理函数
-     * 都会归到这个插件名下；调用 handle.dispose() 时只清理这个插件的东西。
+     * 启动一个插件，返回它的控制对象（里面有 dispose() 方法，用来停用插件）。
+     *
+     * 每个插件都有自己的 ctx（下面叫 scope）。插件用 scope.effect 保存的清理函数
+     * 都放在这个插件自己的列表里；调用 handle.dispose() 时，只执行这个插件保存的函数。
+     *
+     * @param {{ name: string, id?: string, inject?: string[], apply: Function, meta?: object }} def
+     *        name:   插件名字，用于日志和报错
+     *        id:     可选编号，不传就用 name
+     *        inject: 需要的服务名列表，不传表示不需要任何服务
+     *        apply:  启动函数，会被调用为 apply(scope, meta)
+     *        meta:   附加信息（Host 端会传 { config, rootDir }）
+     * @returns {{ id: string, name: string, dispose: () => void }} 插件控制对象
      */
     plugin(def) {
-      const cleanups = [] // 这个插件登记的清理函数：[{ fn, label }, ...]
-      let disposed = false
+      // ① 这个插件自己的数据。每调用一次 plugin() 都会新建一份，插件之间不会互相影响
+      const cleanups = [] // 这个插件保存的清理函数：[{ fn, label }, ...]
+      let disposed = false // 这个插件是否已经停用，防止停用后还继续启动或保存清理函数
 
-      // 插件自己的小 ctx：和根 ctx 共用服务，但 effect 归自己管
+      // ② 这个插件自己的 ctx 对象；插件代码 apply(ctx) 收到的就是它
       const scope = {
+        // 下面四个直接使用根 ctx 的方法：服务是全局共享的
         provide: ctx.provide,
         get: ctx.get,
         inject: ctx.inject,
         plugin: ctx.plugin,
+
+        /**
+         * 执行一个操作，并保存它返回的「收尾函数」。
+         *
+         * 适合放需要关闭/撤销的东西，例如：
+         *   - setInterval 定时器：收尾函数里 clearInterval
+         *   - subscribe 订阅：收尾函数里取消订阅
+         *   - slots.register 注册页面：收尾函数里把页面从槽位里删掉
+         *
+         * 用法：
+         *   ctx.effect(() => {
+         *     const timer = setInterval(...)
+         *     return () => clearInterval(timer) // 插件停用时执行这个函数
+         *   }, '我的定时器')
+         *
+         * 执行时机：
+         *   1. 调用 ctx.effect 时，fn 立刻执行一次
+         *   2. 如果 fn 返回了函数，就把这个函数存到 cleanups 列表里
+         *   3. 插件停用（handle.dispose()）时，按保存的相反顺序执行这些函数
+         *
+         * 教学版只支持同步执行 fn、只接收一个返回的清理函数。
+         * 真实 Cordis 还支持 async、生成器 yield 多个清理函数等写法。
+         *
+         * @param {() => (Function | void)} fn 立刻执行的函数，可选返回清理函数
+         * @param {string} label 说明文字，只用于打印日志
+         * @returns fn 返回的清理函数（如果 fn 没有返回，就是 undefined）
+         */
         effect(fn, label = '') {
+          // 插件已经停用了就不能再执行新操作，否则保存的清理函数永远不会被执行
           if (disposed) throw new Error(`[${def.name}] 插件已销毁，不能再登记 effect`)
+
+          // 立刻执行 fn：启动定时器、订阅、注册页面都在这里发生
           const cleanup = fn()
+
+          // fn 返回了什么，就把它当成收尾函数保存起来
           if (typeof cleanup === 'function') {
             cleanups.push({ fn: cleanup, label: label || def.name })
             console.log(`[effect] 已登记清理：${label || def.name}`)
           }
+
           return cleanup
         },
       }
 
+      // ③ 插件控制对象：外面调用 handle.dispose() 就能停用/销毁这个插件
       const handle = {
         id: def.id ?? def.name,
         name: def.name,
         dispose() {
-          if (disposed) return
+          if (disposed) return // 已经停用过了，再调用一次什么都不做
           disposed = true
           console.log(`[plugin] 开始销毁：${def.name}`)
-          // 后登记的先清理，和真实框架的清理顺序一致
+
+          // 后保存的先执行。例如保存顺序是 main 页面 → 侧边栏入口 → 心跳定时器，
+          // 停用时会按 心跳定时器 → 侧边栏入口 → main 页面 的顺序清理。
           while (cleanups.length > 0) {
             const { fn, label } = cleanups.pop()
             try {
-              fn()
+              fn() // 执行收尾函数
               console.log(`[effect] 已清理：${label}`)
             } catch (error) {
+              // 一个收尾函数出错，不能影响剩下的收尾函数继续执行
               console.error(`[effect] 清理失败：${label}`, error)
             }
           }
-          handles.delete(handle)
+
+          handles.delete(handle) // 从「正在运行的插件」列表里删掉
           console.log(`[plugin] 已销毁：${def.name}`)
         },
       }
       handles.add(handle)
 
-      // 等依赖齐了再激活；如果等待期间就被销毁，cancelWait 会把它从队列里移除
+      // ④ 等 inject 里写的服务都准备好，再启动插件
+      //    如果等待期间插件就被停用了，cancelWait 会把它从等待列表里删掉
       const cancelWait = ctx.inject(def.inject ?? [], () => {
-        if (disposed) return
+        if (disposed) return // 等待期间插件已经被停用，不再启动
         console.log(`[plugin] 激活：${def.name}`)
         try {
+          // 把插件自己的 ctx（scope）作为第一个参数传进去
+          // 第二个参数 def.meta 是附加信息，浏览器端通常没有
           def.apply(scope, def.meta)
         } catch (error) {
+          // 一个插件启动失败，只打印错误，不影响其他插件
           console.error(`[plugin] 激活失败：${def.name}`, error)
         }
       })
+
+      // 在原来的 dispose 外面再包一层：停用插件时也取消还没完成的 inject 等待
       const rawDispose = handle.dispose
       handle.dispose = () => {
         cancelWait()
         rawDispose()
       }
+
       return handle
     },
 
-    /** 销毁整个上下文：把所有还活着的插件依次销毁 */
+    /** 停用所有正在运行的插件，并清空服务表和等待列表 */
     dispose() {
       console.log(`[context] 销毁上下文，共 ${handles.size} 个插件`)
+      // 先复制成数组再遍历：dispose 里面会执行 handles.delete，避免一边遍历一边删
       for (const handle of [...handles]) handle.dispose()
       waiting.clear()
       services.clear()
@@ -106,7 +199,17 @@ export function createContext() {
     },
   }
 
-  // 反复扫描等待队列：哪个任务的依赖都齐了，就执行它
+  /**
+   * 检查所有等待中的 inject 任务：哪个任务需要的服务都齐了，就把它从 waiting 里删掉并执行。
+   *
+   * 为什么用 while + changed：
+   *   任务函数执行时可能又调用 provide 提供新服务，这会让别的任务也满足条件。
+   *   所以只要这一轮执行了任务，就再检查一轮，直到没有新任务可执行为止。
+   *
+   * flushing 用来防止重复执行：
+   *   任务函数里调用 provide 会再次调用 flush()；这时如果上次 flush 还没结束，
+   *   就直接 return，让外层正在跑的 while 循环继续检查即可。
+   */
   function flush() {
     if (flushing) return
     flushing = true
@@ -115,13 +218,16 @@ export function createContext() {
       while (changed) {
         changed = false
         for (const task of [...waiting]) {
+          // deps 里只要有一个服务还没提供，就继续等待
           if (!task.deps.every((dep) => services.has(dep))) continue
-          waiting.delete(task)
+
+          waiting.delete(task) // 先从等待列表删掉，防止重复执行这个任务
           changed = true
           task.fn(ctx)
         }
       }
     } finally {
+      // 不管任务函数有没有报错，都要把标记恢复，否则以后 provide 再也不能执行等待任务了
       flushing = false
     }
   }

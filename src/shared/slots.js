@@ -1,61 +1,78 @@
 /**
  * 迷你槽位系统（对应 DSH 的 packages/client/ui-slots）。
  *
- * 一句话理解：
- *   槽位就是提前留好的「坑位」。
- *   先 declare 声明坑位，再 register 往坑里放组件，最后由 renderSlot 把坑里的组件画出来。
+ * 槽位（slot）就是页面里预先留好的一个位置，例如：
+ *   - root：整个页面的最外层
+ *   - sidebar：左侧导航栏
+ *   - main：右边主区域
+ *   - sidebar.panellist：侧边栏里的一列入口按钮
  *
- * 本文件里有三种槽位类型：
- *   - single：单人坑，只渲染第一个注册的组件（例如 root、sidebar）
- *   - list：  列表坑，按 order 从小到大排（例如 sidebar.panellist 面板入口列表）
- *   - keyed： 对号入座坑，按 key 找组件（例如 main 主区域，按面板 id 切换页面）
+ * 使用步骤：
+ *   1. declare(name, kind)：先声明这个位置存在，以及它能放几个/怎么选
+ *   2. register(options, component)：往这个位置里放页面或入口信息
+ *   3. renderSlot(name, props, opts)：把位置里的页面画成 DOM（或由侧边栏自己读取列表）
  *
- * 另外提供 inject：等某个槽位被声明后再注册，这样插件谁先加载都不怕。
+ * 三种槽位类型：
+ *   - single：只能渲染第一个注册项（例如 root、sidebar）
+ *   - list：  按 order 从小到大排序（例如 sidebar.panellist 入口列表）
+ *   - keyed： 按 key 选择要渲染的那一项（例如 main 按面板 id 切换页面）
+ *
+ * 另外提供 inject(name, fn)：如果槽位还没被声明，就先等着；
+ * 等 declare 声明它以后再执行 fn。这样插件加载顺序不同也不会出错。
  */
 
-/** 创建一份槽位注册表（一个页面通常只需要一份，由 ui-slots 插件提供） */
+/** 创建一份槽位记录表（整个页面只需要一份，由 ui-slots 插件创建并作为 slots 服务提供） */
 export function createSlotRegistry() {
   // ── 内部数据 ────────────────────────────────────────────────────────
+
   /**
-   * 槽位的「户口本」：记录每个槽位的类型。
-   * 结构：槽位名 → 'single' | 'list' | 'keyed'
+   * 记录每个槽位的类型。
+   * 数据结构：Map<槽位名, 'single' | 'list' | 'keyed'>
    * 例：'main' → 'keyed'
    */
   const slotKinds = new Map()
 
   /**
-   * 槽位的「入住名单」：记录每个槽位里注册了哪些组件。
-   * 结构：槽位名 → [{ options, component }, ...]
-   * options 里常见字段：id（入口编号）、order（排序）、label（文字）、key（keyed 槽位用）
-   * component 可以为空，表示只登记元数据（例如 sidebar.panellist 只需要 id/order/label）
+   * 记录每个槽位里注册了哪些东西。
+   * 数据结构：Map<槽位名, Array<{ options, component }>>
+   *
+   * options 里常见字段：
+   *   - id：编号（入口用）
+   *   - order：排序数字
+   *   - label：显示文字
+   *   - key：keyed 槽位用来匹配的编号
+   *
+   * component 可以是 null：表示只保存 id/order/label 这些文字信息，没有要画的函数。
+   * 例如 sidebar.panellist 的入口只存 label/id，按钮由侧边栏自己画。
    */
   const slotEntries = new Map()
 
   /**
-   * 槽位变化监听器：槽位里有注册/变化时，通知关心它的人重画面板。
-   * 结构：槽位名 → Set<回调函数>
-   * 例：ui-sidebar 订阅 sidebar.panellist，新入口注册进来时自动重画导航。
+   * 记录每个槽位变化时，要通知哪些函数。
+   * 数据结构：Map<槽位名, Set<函数>>
+   * 例：ui-sidebar 订阅了 sidebar.panellist，有新入口注册时就会收到通知并重画导航。
    */
   const changeListeners = new Map()
 
   /**
-   * 等待槽位声明的任务队列。
-   * 结构：槽位名 → [回调, 回调, ...]
-   * 例：ui-demo-panel 加载时 main 槽位可能还没声明，
-   *     先排在这里，等 ui-layout 调用 declare('main', ...) 时一起执行。
+   * 等待槽位声明的函数列表。
+   * 数据结构：Map<槽位名, Array<{ fn, off, cancelled }>>
+   * 例：ui-demo-panel 启动时，main 槽位可能还没 declare；
+   *     先把注册函数放在这里，等 ui-layout 调用 declare('main', ...) 时再执行。
    */
   const waitingRegistrars = new Map()
 
   // ── 小工具 ──────────────────────────────────────────────────────────
 
-  /** 通知所有订阅了某个槽位的人：这个槽位变了 */
+  /** 依次调用订阅了某个槽位的所有函数，告诉它们「这个槽位变了」 */
   function notify(name) {
     const listeners = changeListeners.get(name)
     if (!listeners) return
+    // 复制成数组再遍历：防止遍历过程中某个监听函数又取消订阅
     for (const listener of [...listeners]) listener()
   }
 
-  /** 获取某个槽位的注册项数组（调用前保证槽位已经声明过） */
+  /** 取得某个槽位里保存的注册项数组（调用前已经确认槽位被声明过） */
   function getEntries(name) {
     return slotEntries.get(name)
   }
@@ -63,7 +80,9 @@ export function createSlotRegistry() {
   // ── 1. 声明槽位 ─────────────────────────────────────────────────────
 
   /**
-   * 声明一个槽位。相当于把墙上的铺位划出来：这里以后归某个组件渲染。
+   * 声明一个槽位，也就是告诉系统：这个位置存在，类型是单人或列表或按 key 选择。
+   * 同一个槽位只能声明一次。
+   *
    * @param {string} name 槽位名，例如 'root'、'main'、'sidebar.panellist'
    * @param {'single' | 'list' | 'keyed'} kind 槽位类型
    */
@@ -78,12 +97,12 @@ export function createSlotRegistry() {
     slotKinds.set(name, kind)
     slotEntries.set(name, [])
 
-    // 之前排队等这个槽位的注册任务，现在可以执行了
+    // 之前因为槽位没声明而排队的注册函数，现在可以执行了
     const waiting = waitingRegistrars.get(name) ?? []
     waitingRegistrars.delete(name)
     for (const record of waiting) {
-      if (record.cancelled) continue
-      // 保存回调返回的注销函数，等插件销毁时调用（由 inject 返回的清理函数触发）
+      if (record.cancelled) continue // 等待期间注册函数已经被取消
+      // 执行注册函数；它通常返回一个「注销函数」，先存到 record.off 里
       record.off = record.fn()
     }
   }
@@ -91,31 +110,43 @@ export function createSlotRegistry() {
   // ── 2. 等槽位声明后再注册 ───────────────────────────────────────────
 
   /**
-   * 等槽位被声明后，再执行回调 fn。
-   * 如果槽位已经声明了，会立刻执行。
+   * 等槽位被声明后，再执行传进来的 fn。
+   * 如果调用时槽位已经声明了，就立刻执行 fn。
    *
-   * 返回一个清理函数：插件销毁时调用它，可以取消等待，或者撤销已经完成的注册。
-   * 所以配合 ctx.effect 使用就能实现"插件停用时把入口摘掉"。
+   * 返回一个取消函数：
+   *   - 插件销毁时调用它
+   *   - 如果还在等待：把等待项删掉，以后不再执行 fn
+   *   - 如果已经执行过注册：调用注册时返回的注销函数，把注册项删掉
+   *
+   * 所以插件里常写：
+   *   ctx.effect(() => slots.inject('main', () => slots.register(...)), '说明')
+   * 这样插件停用时，ctx.effect 会自动调用这个取消函数。
    *
    * @param {string} name 槽位名
-   * @param {() => ((() => void) | void)} fn 槽位声明后要执行的回调（通常里面调用 register）
-   * @returns {() => void} 清理函数
+   * @param {() => ((() => void) | void)} fn 槽位声明后要执行的函数（里面通常调用 register）
+   * @returns {() => void} 取消函数
    */
   function inject(name, fn) {
     if (slotKinds.has(name)) {
+      // 槽位已经声明了，马上执行；fn 如果返回注销函数，就把它返回出去
       const off = fn()
       return typeof off === 'function' ? off : () => {}
     }
+
+    // 槽位还没声明：先记到等待列表里
     if (!waitingRegistrars.has(name)) waitingRegistrars.set(name, [])
     const record = { fn, off: null, cancelled: false }
     waitingRegistrars.get(name).push(record)
+
+    // 返回取消函数
     return () => {
-      record.cancelled = true
+      record.cancelled = true // 标记取消，即使之后 declare 也不执行
       const list = waitingRegistrars.get(name)
       if (list) {
         const index = list.indexOf(record)
-        if (index >= 0) list.splice(index, 1)
+        if (index >= 0) list.splice(index, 1) // 从等待列表里删掉
       }
+      // 如果之前已经注册过（record.off 是注销函数），执行注销
       if (typeof record.off === 'function') record.off()
     }
   }
@@ -123,11 +154,35 @@ export function createSlotRegistry() {
   // ── 3. 往槽位里注册组件 ─────────────────────────────────────────────
 
   /**
-   * 注册一个组件到指定槽位。
-   * 返回注销函数：调用后会把这一项从槽位里摘掉并通知监听者重画。
-   * @param {object} options 至少要有 name；list 槽位常用 id / order / label；keyed 槽位常用 key
-   * @param {Function | null} component 渲染函数，接收 props 并返回 DOM 节点；不传表示只登记元数据
-   * @returns {() => void} 注销函数
+   * 往某个槽位里保存一项内容。
+   *
+   * 这里的「组件」不是 React 组件，而是一个普通函数：
+   *   (props) => DOM 节点       // 一般用 h() 创建节点
+   * 调用这个函数就能得到一个 DOM 元素。真实 DSH 里对应的才是 React 组件。
+   *
+   * register 只负责保存 { options, component }，不会立刻画到页面上；
+   * 之后由 renderSlot 或读取列表的代码（例如 ui-sidebar）来使用。
+   *
+   * 两种常见用法：
+   *
+   *   1) 带页面函数：把「返回 DOM 的函数」放进槽位
+   *      slots.register({ name: 'main', key: 'demo-a' }, DemoPage)
+   *      → 之后 renderSlot('main', {}, { entryKey: 'demo-a' }) 会调用 DemoPage() 并渲染它返回的 DOM
+   *
+   *   2) 只保存文字信息：不传 component
+   *      slots.register({ name: 'sidebar.panellist', id: 'demo-a', order: 20, label: '我的演示a' })
+   *      → ui-sidebar 用 entriesOfSlot 读出这条信息，自己画成左侧按钮
+   *
+   * @param {object} options 这一项的信息，至少要有 name（槽位名）：
+   *        - name:  要放进哪个槽位，例如 'main'、'sidebar.panellist'，必须先 declare 过
+   *        - key:   keyed 槽位用，用来找对应页面（例如 main 按面板 id 取页面）
+   *        - id:    这一项的编号（例如侧边栏入口 id，要和 main 的 key 一致）
+   *        - order: list 槽位用，数字越小越靠前（例如 0、10、20）
+   *        - label: list 槽位用，显示的文字（例如按钮文字）
+   * @param {Function | null} component 返回 DOM 的函数，会接收 props 参数；
+   *        不传或传 null 表示只保存文字信息，renderSlot 渲染时会跳过这一项
+   * @returns {() => void} 注销函数：调用后把这一项从槽位里删掉，并通知监听者重画
+   *        （通常会交给 ctx.effect 保存，插件停用时自动执行）
    */
   function register(options, component = null) {
     const { name } = options
@@ -137,17 +192,21 @@ export function createSlotRegistry() {
     }
 
     const entries = getEntries(name)
+    // 这一项保存的内容：options 是 id/order/label 等信息，component 是返回 DOM 的函数（可为 null）
     const entry = { options, component }
-    entries.push(entry)
+    entries.push(entry) // 放进槽位的列表里（只是保存，不会立刻渲染）
 
-    // list 槽位按 order 从小到大排；order 相同就保持注册先后顺序
+    // list 槽位按 order 从小到大排序；order 相同时保持先注册的在前
     // 例：sidebar.panellist 里 order: 0 的「插件」排在 order: 10 的「我的演示」前面
     if (kind === 'list') {
       entries.sort((a, b) => (a.options.order ?? 0) - (b.options.order ?? 0))
     }
 
+    // 通知订阅了这个槽位的函数（例如 ui-sidebar），让它们重新读取列表并重画
     notify(name)
 
+    // 返回注销函数：把刚才这一项从列表里删掉，并通知监听者重画
+    // 插件停用时，ctx.effect 会调用这个函数，于是入口或页面就会消失
     return () => {
       const list = getEntries(name)
       const index = list.indexOf(entry)
@@ -161,8 +220,9 @@ export function createSlotRegistry() {
   // ── 4. 读取槽位内容 ─────────────────────────────────────────────────
 
   /**
-   * 取出某个槽位里的全部注册项（返回副本，防止外面的人直接改坏内部数组）。
-   * 侧边栏就是用它读出 sidebar.panellist 里的入口列表。
+   * 取得某个槽位里的所有注册项。
+   * 返回的是复制出来的新数组，防止外部代码直接修改内部数组。
+   * 侧边栏就是用这个函数读出 sidebar.panellist 里的入口列表。
    */
   function entriesOfSlot(name) {
     const entries = slotEntries.get(name)
@@ -170,8 +230,8 @@ export function createSlotRegistry() {
   }
 
   /**
-   * 订阅某个槽位的变化（有人注册 / 槽位重新声明时触发）。
-   * @returns {() => void} 取消订阅函数
+   * 订阅某个槽位的变化：有人注册或注销时，调用 listener。
+   * @returns {() => void} 取消订阅函数，调用后不再收到通知
    */
   function subscribe(name, listener) {
     if (!changeListeners.has(name)) changeListeners.set(name, new Set())
@@ -183,14 +243,15 @@ export function createSlotRegistry() {
   // ── 5. 渲染槽位 ─────────────────────────────────────────────────────
 
   /**
-   * 把槽位里的组件画成 DOM。
-   * 返回 DocumentFragment：里面可能有 0 个、1 个或多个节点，父组件直接 append 即可。
+   * 调用槽位里保存的函数，把返回的 DOM 节点收集到一个 DocumentFragment 里。
+   * 调用方（例如 AppFrame）可以把它直接 append 到页面容器中。
    *
    * @param {string} name 槽位名
-   * @param {object} props 父组件传给槽位内组件的 props（例如 { size: 18 }）
-   * @param {{ only?: string, entryKey?: string }} opts 过滤条件：
+   * @param {object} props 传给槽位内函数的数据（例如 { size: 18 }）
+   * @param {{ only?: string, entryKey?: string }} opts 选择条件：
    *        - only：list 槽位只渲染 id 等于它的那一项
-   *        - entryKey：keyed 槽位按 key 选一个，例如 main 槽位按当前面板 id
+   *        - entryKey：keyed 槽位按 key 选一项，例如 main 槽位按当前面板 id
+   * @returns {DocumentFragment} 装好 DOM 节点的片段（可能有 0 个、1 个或多个节点）
    */
   function renderSlot(name, props = {}, opts = {}) {
     const kind = slotKinds.get(name)
@@ -198,31 +259,33 @@ export function createSlotRegistry() {
       throw new Error(`槽位 "${name}" 还没有被声明，不能渲染`)
     }
 
-    // 根据槽位类型和过滤条件，挑出这次要渲染的注册项
+    // 根据槽位类型和 opts，挑出这次要渲染的注册项
     let list = entriesOfSlot(name)
     if (kind === 'single') {
-      list = list.slice(0, 1) // 单人坑：只取第一个
+      list = list.slice(0, 1) // single：只取第一个
     } else if (kind === 'keyed') {
-      list = list.filter((entry) => entry.options.key === opts.entryKey) // 对号入座
+      list = list.filter((entry) => entry.options.key === opts.entryKey) // keyed：按 key 匹配
     }
     if (opts.only !== undefined) {
       list = list.filter((entry) => entry.options.id === opts.only)
     }
 
-    // 逐个调用组件函数，把返回的 DOM 节点装进 fragment
+    // 逐个调用保存的函数，把它们返回的 DOM 节点放进 fragment
     const fragment = document.createDocumentFragment()
     for (const entry of list) {
-      if (!entry.component) continue // 只登记了元数据、没有组件的注册项跳过
+      // 只保存了文字信息、没有组件函数的项，跳过不渲染
+      if (!entry.component) continue
+
       const node = entry.component({
-        ...props,                 // 父组件传下来的属性，例如 size / active
-        id: entry.options.id,     // 当前注册项的编号，方便组件知道自己是谁
-        renderSlot,               // 把 renderSlot 传下去，组件内部还能继续渲染子槽位
+        ...props,             // 调用方传进来的数据，例如 size / active
+        id: entry.options.id, // 当前这一项的 id，组件可能需要知道自己的编号
+        renderSlot,           // 把 renderSlot 也传进去，组件内部可以继续渲染其他槽位
       })
       if (node) fragment.append(node)
     }
     return fragment
   }
 
-  // 对外暴露的 6 个方法，对应上面 5 个步骤
+  // 对外提供的 6 个方法
   return { declare, inject, register, entriesOfSlot, subscribe, renderSlot }
 }
