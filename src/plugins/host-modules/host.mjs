@@ -9,9 +9,12 @@
  *
  * browserManifest 的结构：
  *   {
- *     plugins: [{ id, name, url, toggleable }, ...], // 会写进 window.__DSH_BOOT__
- *     files:   Map<id, 文件的绝对路径>                // host-webserver 根据 id 读取 client.js
+ *     plugins: [{ id, name, url, toggleable, immediately }, ...], // 会写进 window.__DSH_BOOT__
+ *     files:   Map<id, 文件的绝对路径>                             // host-webserver 根据 id 读取 lib/client.js
  *   }
+ *
+ * 注意：现在客户端源码是 client.tsx / client.ts，浏览器加载的是 tsdown 打包后的
+ * src/plugins/<id>/lib/client.js（对应真实 DSH 每个插件包的 lib/client.js）。
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -50,12 +53,15 @@ export function apply(ctx, { rootDir }) {
       name: row.name,
       // 浏览器里用这个地址加载插件文件
       url: `/plugins/${row.id}/client.js`,
+      // plugin.json 里写了 dsh.client.immediately: true 的插件会最先加载（例如提供 React 的 ui-react）
+      immediately: client.immediately === true,
       // plugin.json 里写了 mini.toggleable: true 的插件，才会出现在插件管理页的启停列表中
       toggleable: pluginJson.mini?.toggleable === true,
     })
 
-    // 保存插件文件的真实路径；plugin.json 里的 entry 没写时默认用 client.js
-    files.set(row.id, join(dir, client.entry ?? 'client.js'))
+    // 保存打包后 plugin 文件的真实路径：
+    // plugin.json 里的 entry 写的是 client.js，实际文件在插件的 lib/ 目录下（tsdown 产物）
+    files.set(row.id, join(dir, 'lib', client.entry ?? 'client.js'))
   }
 
   console.log(`[host-modules] 浏览器插件名单：${plugins.map((p) => p.id).join(', ')}`)

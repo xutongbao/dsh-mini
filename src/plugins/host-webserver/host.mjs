@@ -2,11 +2,12 @@
  * host-webserver：对应 DSH 的 host-webserver + web-app 衔接插件。
  *
  * 它启动一个本地 HTTP 服务（默认 http://127.0.0.1:3100），负责：
- *   1. 访问 / 时返回 src/web/index.html，并把标题和 window.__DSH_BOOT__ 写进 HTML
- *   2. 访问 /plugins/<id>/client.js 时，读取对应插件文件并返回给浏览器
- *   3. 访问 /web/* 和 /shared/* 时，返回静态文件（页面、样式、共享 JS）
+ *   1. 访问 / 时返回 Vite 构建出来的 dist/web/index.html，并把标题和 window.__DSH_BOOT__ 写进 HTML
+ *   2. 访问 /plugins/<id>/client.js 时，返回 tsdown 打包出来的插件 bundle（lib/client.js）
+ *   3. 访问 /assets/* 时，返回 Vite 构建出来的外壳脚本/样式（dist/web/assets/*）
  *
- * 浏览器端的插件文件不是在这里执行的，而是作为普通文件通过 HTTP 发给浏览器去 import。
+ * 浏览器端的插件文件不是在这里执行的，而是作为普通文件通过 HTTP 发给浏览器：
+ * 外壳 boot.ts 用 <script> 加载插件 bundle，bundle 执行时向 __ModuleLoader__ 登记工厂。
  */
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -35,14 +36,21 @@ export function apply(ctx, { config, rootDir }) {
   // 创建 HTTP 服务。每收到一个请求，就执行一次这个 async 函数
   const server = createServer(async (req, res) => {
     try {
-      // 取出请求路径，例如 /web/boot.js；同时去掉查询参数、处理中文等编码
+      // 取出请求路径，例如 /assets/index-xxxx.js；同时去掉查询参数、处理中文等编码
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
 
       // ── 情况 1：请求首页 ───────────────────────────────────────────
       if (pathname === '/' || pathname === '/index.html') {
+        // 读取 Vite 构建出来的页面壳；没构建过时提示用户先运行 npm run build
+        let template
+        try {
+          template = await readFile(join(rootDir, 'dist/web/index.html'), 'utf8')
+        } catch {
+          throw new Error('找不到 dist/web/index.html，请先在项目根目录执行 npm run build')
+        }
         // 生成一段 <script>，把浏览器插件名单赋给 window.__DSH_BOOT__
         const boot = `<script>window.__DSH_BOOT__ = ${JSON.stringify({ plugins: manifest.plugins })}</script>`
-        const html = (await readFile(join(rootDir, 'src/web/index.html'), 'utf8'))
+        const html = template
           .replaceAll('{{SITE_TITLE}}', title) // 替换 <title> 里的占位文字
           .replace('<!-- BOOT_DATA -->', boot) // 把启动清单脚本放进 HTML
         res.writeHead(200, { 'content-type': MIME['.html'] })
@@ -50,31 +58,36 @@ export function apply(ctx, { config, rootDir }) {
         return
       }
 
-      // ── 情况 2：请求插件文件 /plugins/<id>/client.js ───────────────
-      // 浏览器的 boot.js 执行 import('/plugins/ui-slots/client.js') 时会请求这里
+      // ── 情况 2：请求插件 bundle /plugins/<id>/client.js ─────────────
+      // boot.ts 用 <script src="/plugins/ui-sidebar/client.js"> 加载这些打包后的 bundle
       if (pathname.startsWith('/plugins/') && pathname.endsWith('/client.js')) {
         // 从路径里取出插件 id
         const id = pathname.slice('/plugins/'.length, -'/client.js'.length)
-        // 根据 id 找插件文件的真实路径（由 host-modules 扫描得到）
+        // 根据 id 找插件 bundle 的真实路径（由 host-modules 扫描得到，指向 lib/client.js）
         const file = manifest.files.get(id)
         if (!file) {
           res.writeHead(404)
           res.end(`找不到插件：${id}`)
           return
         }
-        res.writeHead(200, { 'content-type': MIME['.js'] })
-        res.end(await readFile(file)) // 每次请求都从磁盘读取，所以改完文件刷新页面就能看到
+        try {
+          res.writeHead(200, { 'content-type': MIME['.js'] })
+          res.end(await readFile(file))
+        } catch {
+          res.writeHead(404)
+          res.end(`找不到插件 bundle：${id}。请先运行 npm run build`)
+        }
         return
       }
 
-      // ── 情况 3：请求静态文件 /web/* 和 /shared/* ──────────────────
-      // 例如 /web/boot.js、/web/styles.css、/shared/context.js
-      if (pathname.startsWith('/web/') || pathname.startsWith('/shared/')) {
-        const [folder, ...rest] = pathname.split('/').filter(Boolean)
-        const base = join(rootDir, 'src', folder)
+      // ── 情况 3：请求 Vite 构建的外壳资源 /assets/* ────────────────
+      // 例如 /assets/index-xxxx.js、/assets/index-xxxx.css
+      if (pathname.startsWith('/assets/')) {
+        const rest = pathname.slice('/assets/'.length).split('/').filter(Boolean)
+        const base = join(rootDir, 'dist/web/assets')
         const file = normalize(join(base, ...rest))
 
-        // 安全检查：防止请求里带 ../ 跳出 src/web 或 src/shared，去读项目其他文件
+        // 安全检查：防止请求里带 ../ 跳出 dist/web/assets，去读项目其他文件
         if (!file.startsWith(base)) {
           res.writeHead(403)
           res.end()

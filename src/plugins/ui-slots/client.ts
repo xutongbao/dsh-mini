@@ -7,14 +7,15 @@
  *   - 读取和订阅槽位：entriesOfSlot / subscribe
  *   - 渲染槽位：renderSlot
  *
- * 具体实现都在 /shared/slots.js 里；这里只是创建一份记录表，作为 slots 服务提供出去。
+ * 具体实现都在 /src/shared/slots.tsx 里；这里只是创建一份记录表，作为 slots 服务提供出去。
  */
-import { createSlotRegistry } from '/shared/slots.js'
+import { createSlotRegistry } from '../../shared/slots'
+import type { PluginScope } from '../../shared/context'
 
 // inject 是空数组：不需要任何服务，所以浏览器加载它后马上就会执行 apply
-export const inject = []
+export const inject: string[] = []
 
-export function apply(ctx) {
+export function apply(ctx: PluginScope): void {
   // 提供 slots 服务后，所有声明了 inject: ['slots'] 的插件（ui-renderer、ui-layout、
   // ui-demo-panel 等）都会被迷你 Cordis 启动，执行各自的 apply
   ctx.provide('slots', createSlotRegistry())

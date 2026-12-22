@@ -426,30 +426,39 @@ function SidebarRoot({ panels }) {
 
 ## 八、和 dsh-mini 对照
 
-mini 里没有 React，也没有 store，所以写法更直接：
+mini 现在使用 React 19 + TypeScript/TSX 渲染（见 [07-mini改用React渲染.md](./07-mini改用React渲染.md) 和 [08-对齐真实DSH的构建方式.md](./08-对齐真实DSH的构建方式.md)），但**还没有** `createSnapshotStore`、`panels` store 和 `hooks` → `usePanels` 这一整套绑定；它直接用 React 自带的 `useSyncExternalStore` 订阅槽位和 `layout` 服务：
 
-```js
-// dsh-mini/src/plugins/ui-sidebar/client.js
+```tsx
+// dsh-mini/src/plugins/ui-sidebar/client.tsx（节选）
+const subscribePanels = (onChange: () => void) => slots.subscribe('sidebar.panellist', onChange)
+const getPanels = () => slots.entriesOfSlot('sidebar.panellist')
+
 function SidebarRoot() {
-  const root = h('div', { className: 'sidebar' })
+  // 订阅入口列表：槽位变化时 React 自动重新渲染
+  const panels = useSyncExternalStore(subscribePanels, getPanels)
+  // 订阅当前选中的面板
+  const activePanelId = useSyncExternalStore(layout.subscribe, layout.getSnapshot)
 
-  function render() {
-    root.replaceChildren(
-      h('button', ...),
-      h('nav', { className: 'sidebar-nav' },
-        ...slots.entriesOfSlot('sidebar.panellist').map(({ options }) => {
-          const { id, label = id } = options
-          const active = layout.activePanelId === id
-          return h('button', { ... }, label)
-        }),
-      ),
-    )
-  }
-
-  render()
-  ctx.effect(() => layout.subscribe(render), 'ui-sidebar: 订阅面板选中变化')
-  ctx.effect(() => slots.subscribe('sidebar.panellist', render), 'ui-sidebar: 订阅入口列表变化')
-  return root
+  return (
+    <div className="sidebar">
+      <button className="brand" onClick={() => layout.selectPanel(null)}>迷你 Harness</button>
+      <nav className="sidebar-nav">
+        {panels.map(({ options }) => {
+          const id = options.id ?? ''
+          const label = options.label ?? id
+          return (
+            <button
+              key={id}
+              className={`panel-row${activePanelId === id ? ' active' : ''}`}
+              onClick={() => layout.selectPanel(id)}
+            >
+              {label}
+            </button>
+          )
+        })}
+      </nav>
+    </div>
+  )
 }
 ```
 
@@ -457,18 +466,18 @@ function SidebarRoot() {
 
 | 真实 DSH | dsh-mini |
 | --- | --- |
-| `syncPanels()` 把槽位数据整理成 `panels` 数组 | `render()` 里直接 `entriesOfSlot(...).map(...)` |
-| `panels.set(next)` 写入仓库 | 没有仓库，直接重新画 DOM |
-| `ctx.slots.subscribe(...)` 触发同步 | `slots.subscribe('sidebar.panellist', render)` 触发重画 |
-| `hooks: { panels }` → 渲染器转成 `usePanels` | 没有 Hook，没有 props 传递 |
-| `SidebarRoot` 用 `usePanels(...)` 读数据并自动订阅 | `SidebarRoot` 直接读槽位、手动订阅、`replaceChildren` 重画 |
-| 数据变化 → React 重新渲染 | 数据变化 → `render()` 被调用，重建按钮 DOM |
+| `syncPanels()` 把槽位数据整理成 `panels` 数组 | `getPanels` 直接返回槽位快照，组件里再 `map` 取值 |
+| `panels.set(next)` 写入快照 store | 槽位注册/注销时 `slots.tsx` 更新自己的快照数组 |
+| `ctx.slots.subscribe(...)` 触发同步 | `useSyncExternalStore` 内部调用 `slots.subscribe('sidebar.panellist', ...)` |
+| `hooks: { panels }` → 渲染器转成 `usePanels` | 没有自动转换，组件自己写 `useSyncExternalStore` |
+| `SidebarRoot` 用 `usePanels(...)` 读数据并自动订阅 | `SidebarRoot` 用 `useSyncExternalStore(getSnapshot, subscribe)` 读数据并自动订阅 |
+| 数据变化 → React 重新渲染 | 数据变化 → React 重新渲染 |
 
 也就是说：
 
-- mini 里的 `slots.subscribe(..., render)` 相当于真实版里「`panels` 变化通知 `usePanels` 订阅者」；
-- mini 里的 `entriesOfSlot(...).map(...)` 相当于真实版里 `syncPanels` 的「取数据 + 转换」部分；
-- 真实版多出来的 `createSnapshotStore` + `hooks` + `usePanels`，是为了在 **React 组件**里安全地读取外部数据并触发重渲染。
+- mini 里的 `useSyncExternalStore(subscribePanels, getPanels)` 相当于真实版里「`panels` store + `usePanels`」在组件侧做的事；
+- mini 里的 `entriesOfSlot(...)` 快照缓存相当于真实版 `createSnapshotStore` 最核心的「getSnapshot / subscribe」能力；
+- 真实版多出来的 `createSnapshotStore` + `hooks` + `usePanels`，是为了让插件作者只声明数据源、渲染器统一生成 Hook，组件不用自己写订阅；这一步还没搬进 mini。
 
 ---
 

@@ -14,16 +14,24 @@ dsh-mini 是一个**极小的 DeepSeek Harness 前端架构复刻版**。
 它不追求功能完整，只保留 DSH 最核心的五件事：
 
 1. **`cordis.patch.yml` 插件清单**：用配置决定这次启动有哪些插件；
-2. **双半边插件**：一个插件可以同时有 Host 半边（Node）和浏览器半边（`client.js`）；
+2. **双半边插件**：一个插件可以同时有 Host 半边（Node）和浏览器半边（`client.tsx` 源码 → 打包后的 `lib/client.js`）；
 3. **启动名单注入**：Host 扫描清单，把浏览器插件名单写进 `window.__DSH_BOOT__`；
 4. **迷你 Cordis**：`provide` / `inject` / `plugin` / `effect`，按依赖激活、按插件清理；
 5. **槽位（slot）拼界面**：`ui-renderer` 只渲染 `root`，其他页面通过注册槽位挂进去。
 
+界面和构建方式和真实 DSH 对齐：
+
+- **React 19 + TypeScript/TSX**：浏览器插件源码是 `client.tsx` / `client.ts`，用 JSX 写界面；
+- **tsdown（Rolldown）打包插件**：每个插件生成 `src/plugins/<id>/lib/client.js`，内容是调用 `window.__ModuleLoader__.load({ id, factory, provides })` 的闭包工厂；
+- **共享模块表**：`ui-react` 声明 `immediately: true` 最先加载，把 `react`、`react-dom/client`、`react/jsx-runtime` 放进模块表，其它插件 bundle 里的 `require("react")` 都从这张表取；
+- **Vite 构建 Web 外壳**：`src/web` 构建到 `dist/web/`，外壳本身不 import React。
+
 为了把代码压到最少，它省略了：
 
-- React（用原生 DOM 的 `h()` 代替）；
-- TypeScript、打包工具（浏览器直接 `import` 源文件）；
-- 多语言、Session、权限、Remote API、样式系统。
+- 真实 DSH 的独立 npm 包、分块拆包、CSS 处理、HMR、预取等构建工程；
+- Cordis Loader / Fiber、Session、权限、Remote API、多语言、样式系统。
+
+> React 与构建方式的变化见 [07-mini改用React渲染.md](./07-mini改用React渲染.md) 和 [08-对齐真实DSH的构建方式.md](./08-对齐真实DSH的构建方式.md)。
 
 **骨架和完整版 DSH 是同一套。**
 
@@ -64,19 +72,20 @@ dsh-mini 是**一个美食城**：
              └─ host-webserver：启动 HTTP 服务
                               访问 / 时把 window.__DSH_BOOT__ 注入 HTML
 
-② 浏览器启动：src/web/boot.js
+② 浏览器启动：dist/web/assets/*.js（由 src/web/boot.ts 经 Vite 打包）
         │
         ├─ 读 window.__DSH_BOOT__，拿到浏览器插件名单
-        ├─ 创建浏览器上下文 ctx
-        ├─ 逐个 import('/plugins/<id>/client.js') → ctx.plugin(def)
+        ├─ 创建模块表 window.__ModuleLoader__ 和浏览器上下文 ctx
+        ├─ 先加载 immediately 插件 ui-react → 把 React 放进共享模块表
+        ├─ 再加载其它 /plugins/<id>/client.js bundle → 从模块表取 exports → ctx.plugin(def)
         ├─ 按 inject 依赖自动激活插件
-        └─ 等 uiRenderer 服务就绪 → uiRenderer.mount(#root)
+        └─ 等 uiRenderer 服务就绪 → uiRenderer.mount(#root)（React createRoot）
 
-③ 界面渲染
+③ 界面渲染（React）
         │
-        └─ renderSlot('root')
-             └─ AppFrame（由 ui-layout 注册）
-                  ├─ renderSlot('sidebar')  → 导航栏（读 sidebar.panellist）
+        └─ renderSlot('root') 返回 <SlotOutlet name="root" />
+             └─ AppFrame（由 ui-layout 注册的 React 组件）
+                  ├─ renderSlot('sidebar')  → 导航栏（SidebarRoot 订阅 sidebar.panellist）
                   └─ renderSlot('main', …, { entryKey: 当前面板 id })
 ```
 
@@ -86,7 +95,7 @@ dsh-mini 是**一个美食城**：
 点击「我的演示a」
   → layout.selectPanel('demo-a')
   → 检查 main 槽位里有没有 key='demo-a' 的页面
-  → 通知订阅者 → AppFrame 重画 main
+  → layout 通知订阅者 → AppFrame 的 useSyncExternalStore 触发 React 重新渲染
   → renderSlot('main', {}, { entryKey: 'demo-a' })
   → DemoPage 出现
 ```
@@ -107,16 +116,17 @@ dsh-mini/
     │   ├── main.mjs                   # Host 入口：叠加补丁、加载 Host 插件
     │   └── patch.mjs                  # 迷你补丁算法（insert / 按 id 覆盖）
     ├── shared/
-    │   ├── context.js                 # 迷你 Cordis（provide/inject/plugin/effect）
-    │   ├── slots.js                   # 迷你槽位系统
-    │   └── dom.js                     # 极简 DOM 工具 h()
+    │   ├── context.ts                 # 迷你 Cordis（provide/inject/plugin/effect）
+    │   └── slots.tsx                  # 迷你槽位系统（renderSlot 返回 React 元素）
     ├── web/
-    │   ├── index.html                 # 页面壳
-    │   ├── boot.js                    # 浏览器启动内核
+    │   ├── index.html                 # Vite 页面壳模板
+    │   ├── boot.ts                    # 浏览器启动内核（加载 bundle + 模块表）
+    │   ├── module-table.ts            # 迷你 __ModuleLoader__ / 共享模块表
     │   └── styles.css
     └── plugins/
         ├── host-modules/              # Host：生成浏览器插件名单
-        ├── host-webserver/            # Host：HTTP 服务 + 注入 __DSH_BOOT__
+        ├── host-webserver/            # Host：HTTP 服务 + 注入 __DSH_BOOT__ + 发 dist/web 和插件 bundle
+        ├── ui-react/                  # 浏览器：提供 React 到共享模块表（immediately: true）
         ├── ui-slots/                  # 浏览器：槽位服务
         ├── ui-renderer/               # 浏览器：唯一渲染入口
         ├── ui-layout/                 # 浏览器：声明槽位 + 切换主区域
@@ -137,8 +147,11 @@ dsh-mini/
 ```
 
 - 有 `host` 字段：Host 加载它的 Node 半边；
-- 有 `dsh.client` 字段：`host-modules` 把它收进浏览器名单；
+- 有 `dsh.client` 字段：`host-modules` 把它收进浏览器名单，浏览器加载它打包后的 `lib/client.js`；
+- 有 `dsh.client.immediately: true`：它最先加载（`ui-react` 靠这个把 React 放进共享模块表）；
 - 有 `mini.toggleable: true`：它才会出现在插件管理页的启停列表里。
+
+浏览器源码是 `client.tsx` / `client.ts`，构建后生成 `lib/client.js`。
 
 ---
 
@@ -183,15 +196,15 @@ Node（Host）                               浏览器
 │ host-webserver      │  HTTP 响应 HTML  │ ui-slots             │
 │ host-modules        │ ───────────────→ │ ui-renderer          │
 │ src/plugins/*/host  │  注入 __DSH_BOOT__│ ui-layout / ui-sidebar│
-└─────────────────────┘                  │ ui-*-panel/client.js │
+└─────────────────────┘                  │ ui-*-panel/client.tsx│
                                          └──────────────────────┘
 ```
 
-Host 不执行 `client.js`，只是把它作为静态文件通过 HTTP 发给浏览器；浏览器再 `import` 执行。
+Host 不执行浏览器插件，只是把 tsdown 打包后的 `lib/client.js` 通过 HTTP 发给浏览器；浏览器用 `<script>` 加载 bundle，bundle 执行时向 `__ModuleLoader__` 登记工厂，再由 boot 从模块表取出 `inject` / `apply`。
 
 ### 3. 迷你 Cordis：插件怎么被激活
 
-`src/shared/context.js` 只有 100 多行，记住四个动作：
+`src/shared/context.ts` 只有 100 多行，记住四个动作：
 
 ```js
 ctx.provide('slots', 对象)       // 我提供一个服务
@@ -211,16 +224,16 @@ ctx.effect(fn, label)            // 立刻执行 fn，返回的清理函数归�
 
 ### 4. 槽位：界面拼图
 
-`src/shared/slots.js` 是一个迷你注册表：
+`src/shared/slots.tsx` 是一个迷你注册表：
 
 | API | 作用 |
 | --- | --- |
 | `declare(name, kind)` | 声明一个槽位。`single` 单人坑、`list` 列表坑、`keyed` 按编号对号入座 |
 | `register(options, component?)` | 往槽位里放页面/入口，返回注销函数 |
 | `inject(name, fn)` | 等槽位声明后再执行注册，不怕插件顺序乱 |
-| `renderSlot(name, props, opts)` | 把槽位里的组件渲染成 DOM 片段，**只有声明者/渲染者调它** |
-| `entriesOfSlot(name)` | 读列表槽位当前条目（列表按 `order` 排序） |
-| `subscribe(name, fn)` | 订阅槽位变化，返回取消订阅函数 |
+| `renderSlot(name, props, opts)` | 返回一个 React 元素 `<SlotOutlet />`，由 React 选出组件并渲染，**只有声明者/渲染者调它** |
+| `entriesOfSlot(name)` | 读列表槽位当前条目快照（列表按 `order` 排序，内容没变时返回同一个数组） |
+| `subscribe(name, fn)` | 订阅槽位变化，返回取消订阅函数（`useSyncExternalStore` 内部用它） |
 
 本项目一共四个槽位：
 
@@ -241,7 +254,7 @@ layout.selectPanel: main panel "xxx" is not registered
 
 ### 5. 插件启停：真实可观察的 `effect` 清理
 
-`src/web/boot.js` 额外提供两个服务/能力：
+`src/web/boot.ts` 额外提供两个服务/能力：
 
 - `pluginControl`：`list()` / `disable(id)` / `enable(id)`；
 - 全局函数 `window.__miniDispose()`：一次性销毁整个浏览器上下文（相当于页面退出）。
@@ -270,12 +283,13 @@ layout.selectPanel: main panel "xxx" is not registered
 | 插件 | inject | provide | 职责 |
 | --- | --- | --- | --- |
 | `host-modules` | `hostRows` | `browserManifest` | 读最终插件行和 `plugin.json`，生成浏览器插件名单 |
-| `host-webserver` | `browserManifest` | — | HTTP 服务：首页注入 `__DSH_BOOT__`、发插件 `client.js`、发静态文件；退出时关服务 |
+| `host-webserver` | `browserManifest` | — | HTTP 服务：首页注入 `__DSH_BOOT__`、发插件 `lib/client.js`、发 `dist/web` 构建产物；退出时关服务 |
 
 ### 浏览器半边
 
 | 插件 | inject | provide / 声明 | 职责 |
 | --- | --- | --- | --- |
+| `ui-react` | — | 向共享模块表提供 React / ReactDOM / JSX runtime（`immediately: true`） | 让所有插件共享同一份 React 19 |
 | `ui-slots` | — | `slots` 服务 | 槽位注册表 |
 | `ui-renderer` | `slots` | `uiRenderer` 服务 | 唯一挂载入口：`mount(container)` 只渲染 `root` |
 | `ui-layout` | `slots` | 声明 `root`/`sidebar`/`main`；提供 `layout` 服务 | 布局框架 `AppFrame`、`selectPanel`、默认 conversation 页 |
@@ -292,14 +306,14 @@ layout.selectPanel: main panel "xxx" is not registered
 
 1. `bundles/web-app/cordis.patch.yml` 里有一行 `ui-demo-a-panel`；
 2. `host-modules` 读它的 `plugin.json`，发现 `dsh.client.platform === 'web'`，写进 `window.__DSH_BOOT__`；
-3. 浏览器 `boot.js` 看到名单里有它，`import('/plugins/ui-demo-a-panel/client.js')`；
+3. 浏览器 `boot.ts` 先加载 `ui-react` 提供 React，然后为 `ui-demo-a-panel` 插入 `<script src="/plugins/ui-demo-a-panel/client.js">` 加载打包产物，再从模块表 `import(id)` 取出 `inject` / `apply`；
 4. 模块导出 `inject = ['slots']`，等 `ui-slots` 提供 `slots` 服务后执行 `apply(scope)`；
 5. `apply` 里用 `ctx.effect` 做了三件事：
    - `main` 槽位注册 `key: 'demo-a'` 的页面；
    - `sidebar.panellist` 槽位注册 `id: 'demo-a'`、`order: 20`、`label: '我的演示a'` 的入口；
    - 启动一个 5 秒心跳定时器，并登记 `clearInterval` 清理；
-6. `ui-sidebar` 收到入口列表变化，重画导航，多出一行「我的演示a」；
-7. 点击它 → `layout.selectPanel('demo-a')` → 检查 `main` 里有 `key='demo-a'` → `AppFrame` 重画主区域 → `DemoPage` 出现；
+6. `ui-sidebar` 的 `SidebarRoot` 通过 `useSyncExternalStore` 收到入口列表变化，React 自动重新渲染导航，多出一行「我的演示a」；
+7. 点击它 → `layout.selectPanel('demo-a')` → 检查 `main` 里有 `key='demo-a'` → `AppFrame` 通过 `useSyncExternalStore` 收到通知并重新渲染 → `<DemoPage />` 出现；
 8. 在插件管理页点「停用」→ 三个清理函数倒序执行 → 入口消失、心跳停止；
 9. 点「启用」→ 重新执行 `apply` → 入口和心跳回来。
 
@@ -309,12 +323,14 @@ layout.selectPanel: main panel "xxx" is not registered
 
 别从 `main.mjs` 开始啃，容易迷路。按「界面 → 注册 → 渲染 → 启动」倒推：
 
-1. **最小插件** `src/plugins/ui-demo-panel/client.js`：两次 `slots.register`，看懂它就看懂了所有入口；
-2. **侧边栏怎么接客** `src/plugins/ui-sidebar/client.js`：`entriesOfSlot`、`selectPanel`、`subscribe`；
-3. **舞台怎么换节目** `src/plugins/ui-layout/client.js`：三个 `declare`、`AppFrame`、带 `entryKey` 的 `renderSlot`；
-4. **拼图板本身** `src/shared/slots.js`：`declare` / `register` / `inject` / `renderSlot` 的实现；
-5. **插件运行时** `src/shared/context.js` + `src/web/boot.js`：`provide` / `inject` / `plugin` / `scope` / `effect`；
-6. **物业** `src/host/main.mjs`、`patch.mjs`、`host-modules`、`host-webserver` 和三份 YAML。
+1. **最小插件** `src/plugins/ui-demo-panel/client.tsx`：两次 `slots.register`，看懂它就看懂了所有入口；
+2. **构建与模块表** `scripts/tsdown.client.ts` + `src/plugins/ui-react/client.ts` + `src/web/module-table.ts`：插件 bundle 怎么包装、React 怎么进共享模块表；
+3. **启动内核** `src/web/boot.ts`：加载 `ui-react` 和其它 bundle、从模块表取 exports、交给迷你 Cordis；
+4. **侧边栏怎么接客** `src/plugins/ui-sidebar/client.tsx`：`useSyncExternalStore`、`entriesOfSlot`、`selectPanel`；
+5. **舞台怎么换节目** `src/plugins/ui-layout/client.tsx`：三个 `declare`、`AppFrame`、`layout.getSnapshot/subscribe`、带 `entryKey` 的 `renderSlot`；
+6. **拼图板和 React 渲染** `src/shared/slots.tsx` + `src/plugins/ui-renderer/client.tsx`：`declare` / `register` / `inject` / `renderSlot` 和 `createRoot` 挂载；
+7. **插件运行时** `src/shared/context.ts` + `src/web/boot.ts`：`provide` / `inject` / `plugin` / `scope` / `effect`；
+8. **物业** `src/host/main.mjs`、`patch.mjs`、`host-modules`、`host-webserver`、`tsdown.config.ts`、`vite.config.ts` 和三份 YAML。
 
 读任何一条功能链时问自己三个问题：
 
@@ -334,15 +350,18 @@ layout.selectPanel: main panel "xxx" is not registered
 | --- | --- |
 | `bundles/*/cordis.patch.yml`、`profiles/web/cordis.patch.yml` | `packages/bundle/*/cordis.patch.yml`、profile 配置 |
 | `src/host/main.mjs`、`patch.mjs` | `apps/cli`、`packages/boot/app-boot`、`vendor/include` |
-| `src/shared/context.js` | `@deepseek-ai/cordis`（`vendor/cordis`） |
-| `src/shared/slots.js` | `packages/client/ui-slots` |
-| `src/shared/dom.js` | React + `ui-renderer` |
+| `src/shared/context.ts` | `@deepseek-ai/cordis`（`vendor/cordis`） |
+| `src/shared/slots.tsx` | `packages/client/ui-slots` |
+| `src/plugins/ui-react/` | `packages/client/ui-react` |
+| `scripts/tsdown.client.ts`、`tsdown.config.ts` | `packages/client/tsdown.client.ts` + 各插件 `tsdown.config.ts` |
+| `vite.config.ts`、`src/web` | `apps/web/vite.config.ts`、`packages/client/web` |
+| `src/web/module-table.ts` | `packages/client/modules` |
 | `src/plugins/host-modules/host.mjs` | `packages/client/modules`（Node 半边） |
 | `src/plugins/host-webserver/host.mjs` | `packages/host/webserver` + web-app 胶水插件 |
-| `src/web/boot.js` | `packages/client/web/src/boot.ts` + `boot-client.ts` + `mount.ts` |
+| `src/web/boot.ts` | `packages/client/web/src/boot.ts` + `boot-client.ts` + `mount.ts` |
 | `src/plugins/ui-*` | `packages/client/ui-*` |
 
-真实版在同样的骨架上多了：Cordis Loader、Fiber 状态机、启动页与启动审计、预取、React 渲染器、Session/权限/Remote、多语言、构建与热更新等。
+mini 已经使用 React 19 + TypeScript/TSX + tsdown + Vite + 共享模块表；真实版在同样的骨架上还多了：独立 npm 包与分块、Cordis Loader、Fiber 状态机、启动页与启动审计、预取、带 `hooks` 绑定的渲染器、Session/权限/Remote、多语言、热更新等。
 
 ---
 
@@ -358,7 +377,7 @@ A：没有 URL 路由。主区域切换就是 `layout.activePanelId` 变了，�
 A：因为插件是「按名单开业」的。加一行 YAML 就多一个插件，删一行就少一个，宿主代码一行不用改。
 
 **Q：为什么改完代码刷新就能看到？**
-A：`host-webserver` 每次都从磁盘读 `client.js` 和静态文件，浏览器动态 import 也没有长期缓存。
+A：浏览器插件加载的是构建产物，改完 `client.tsx` 后要重新执行 `npm run build` 或 `npm start`；`host-webserver` 每次都从磁盘读 `lib/client.js` 和 `dist/web/` 文件。
 
 **Q：`slots.register` 已经返回注销函数了，为什么还要 `ctx.effect` 包一层？**
 A：注销函数只管把条目从槽位里摘掉；`ctx.effect` 负责把「摘掉」这件事登记到当前插件的生命周期里，插件销毁时自动执行。两者组合起来才是完整的「注册 + 自动回收」。

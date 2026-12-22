@@ -5,17 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!-- Host 端 host-webserver 会把 {{SITE_TITLE}} 替换成 YAML 配置里的 title -->
   <title>{{SITE_TITLE}}</title>
-  <!-- 样式文件由 host-webserver 作为静态文件提供 -->
-  <link rel="stylesheet" href="/web/styles.css" />
   <!-- 下面这一行会被 Host 替换成一段 <script>，写入 window.__DSH_BOOT__ 浏览器插件名单 -->
   <!-- BOOT_DATA -->
 </head>
 <body>
-  <!-- 页面唯一的挂载点：启动完成后，ui-renderer 会清空里面的启动文字并渲染 root 槽位 -->
+  <!-- 页面唯一的挂载点：启动完成后，ui-renderer 会用 React 把 root 槽位渲染到这里 -->
   <div id="root">
     <div class="boot-screen">正在启动迷你 Harness…</div>
   </div>
-  <!-- 浏览器端启动脚本：type="module" 表示按 ES Module 执行，里面的 import 会再去请求其他文件 -->
-  <script type="module" src="/web/boot.js"></script>
+
+  <!--
+    Web 外壳入口：Vite 会从 ./boot.ts 开始打包，把 TS 编译成浏览器能运行的文件，
+    并生成 dist/web/index.html 和 dist/web/assets/*。
+    真实 DSH 的 apps/web 外壳也是用 Vite 构建的，而且外壳本身不引入 React。
+  -->
+  <script type="module" src="./boot.ts"></script>
 </body>
 </html>

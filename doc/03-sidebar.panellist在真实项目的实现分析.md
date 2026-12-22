@@ -1,6 +1,6 @@
 # `sidebar.panellist` 在真实 DSH 里在哪里声明、在哪里读取？
 
-> 对应问题：dsh-mini 的 `src/plugins/ui-sidebar/client.js` 里有两行：
+> 对应问题：dsh-mini 的 `src/plugins/ui-sidebar/client.tsx` 里有两行：
 >
 > ```js
 > slots.declare('sidebar.panellist', 'list')      // 第 21 行：声明入口列表槽位
@@ -18,12 +18,12 @@
 | `slots.declare('sidebar.panellist', 'list')` | `packages/client/ui-sidebar/src/client/index.ts` 第 88-96 行的 `ctx.slots.registerFactory(...)`，通过 `children` 声明 `sidebar.panellist` | 真实项目没有单独的 `declare` 方法，而是在注册一个槽位/工厂时，用 `children` 把子槽位一起声明出来 |
 | 同上（类型约束） | `packages/client/ui-sidebar/src/client/contract/slots.ts` 第 20-101 行，第 53 行 | TypeScript 类型声明，告诉编辑器和编译期：`sidebar.panellist` 是 `list` 类型、属于 `sidebar` 的契约 |
 | `slots.entriesOfSlot('sidebar.panellist')` | `packages/client/ui-sidebar/src/client/index.ts` 第 56-70 行 `syncPanels()` | 读出所有入口的 `id/order/label`，排序后放进 `panels` 快照 |
-| 迷你版直接 `map` 成按钮 | 真实版把 `panels` 交给 React 组件 `SidebarRoot.tsx`，第 395-427 行渲染 `PanelRow` | 真实版多了 React 状态订阅、图标工厂、固定/更多菜单等能力 |
+| `SidebarRoot` 也是 React 组件，用 `useSyncExternalStore` 直接订阅槽位并 `map` 成按钮 | 真实版先 `syncPanels()` 写入 `panels` 快照 store，再通过 `hooks: { panels }` → `usePanels` 交给 `SidebarRoot.tsx`，第 395-427 行渲染 `PanelRow` | 两边都用 React；真实版多了一层 store + hooks 绑定，还有图标工厂、固定/更多菜单等能力 |
 | `register` 存的是 `id/order/label`，没有组件 | 真实版 `register` 存的是 `id/order/label` + 一个图标组件（如 `PluginsPanelIcon`） | 真实版 `sidebar.panellist` 的组件是「图标」，按钮本身仍由 `ui-sidebar` 画 |
 
 一句话总结：
 
-> mini 里 `declare` 和 `entriesOfSlot` 都在 `ui-sidebar/client.js` 一个文件里；
+> mini 里 `declare` 和 `entriesOfSlot` 都在 `ui-sidebar/client.tsx` 一个文件里；
 > 真实项目里，**声明**在 `ui-sidebar/src/client/index.ts` 的 `registerFactory`/`children` 里，**类型契约**在 `contract/slots.ts`，**读取**在 `index.ts` 的 `syncPanels` 里，**渲染**在 `SidebarRoot.tsx` 里。
 
 ---
@@ -132,7 +132,7 @@ ctx.slots.register({
 }, AppFrame)
 ```
 
-这对应 mini 里 `ui-layout/client.js` 的：
+这对应 mini 里 `ui-layout/client.tsx` 的：
 
 ```js
 slots.declare('root', 'single')
@@ -210,7 +210,7 @@ ctx.effect(() => ctx.locale.subscribe(syncPanels), 'ui-sidebar: panel labels')
 这对应 mini 里这两行：
 
 ```js
-// ui-sidebar/client.js
+// ui-sidebar/client.tsx
 ctx.effect(() => slots.subscribe('sidebar.panellist', render), 'ui-sidebar: 订阅入口列表变化')
 ...
 ...slots.entriesOfSlot('sidebar.panellist').map(({ options }) => { ... })
@@ -273,7 +273,7 @@ const injectProps = (): SidebarRootInjected => ({
 - 按钮里的图标通过 `PanelIcon` 工厂 → `renderSlot('sidebar.panellist', { size, active }, { only: id })`
   单独渲染出来（`PanelIcon.tsx` 第 11 行）。
 
-mini 简化掉了图标和 React 状态，所以直接读 `options.id / options.label` 画文字按钮。
+mini 同样用 React 组件渲染侧边栏，但简化掉了图标、快照 store 和 `hooks` 绑定：`SidebarRoot` 直接用 `useSyncExternalStore` 订阅 `slots`，再读 `options.id / options.label` 画文字按钮。改造过程见 [07-mini改用React渲染.md](./07-mini改用React渲染.md) 和 [08-对齐真实DSH的构建方式.md](./08-对齐真实DSH的构建方式.md)。
 
 ### 3. 真实 `entriesOfSlot` 的内部逻辑：`ui-slots/src/client/index.ts` 第 1430-1449 行
 
@@ -395,17 +395,18 @@ ui-sidebar inject('sidebar') 后 register 到 sidebar 槽位
 各面板插件 slots.inject('sidebar.panellist') 后 register：
   { id, order, label }（无图标）
         ↓
-slots.register 放入列表、按 order 排序、notify
+slots.register 放入列表、按 order 排序、更新快照、notify
         ↓
-ui-sidebar 的 render 被触发
-  slots.entriesOfSlot('sidebar.panellist')
-  → map 成 <button>，用原生 DOM replaceChildren 重画
+SidebarRoot 里 useSyncExternalStore 的订阅被触发
+  → React 重新执行 SidebarRoot
+  → slots.entriesOfSlot('sidebar.panellist') 取出最新快照
+  → map 成 <button> 交给 React 渲染
 ```
 
 两种实现的思路完全一样：
-**声明槽位 → 面板插件注册 → 槽位通知 → 侧边栏读取条目并重画。**
+**声明槽位 → 面板插件注册 → 槽位通知 → 侧边栏读取条目并由 React 重新渲染。**
 
-区别只是真实版用了 TypeScript 类型契约、`children` 连带声明、图标工厂、React 快照订阅；mini 用最少的代码把这些环节压缩成一个文件。
+区别只是真实版用了 TypeScript 类型契约、`children` 连带声明、图标工厂、`panels` 快照 store 和 `hooks` → `usePanels` 绑定；mini 用最少的代码把这些环节压缩成一个文件，React 订阅直接用 `useSyncExternalStore`。
 
 ---
 

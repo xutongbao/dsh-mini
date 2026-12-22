@@ -17,6 +17,10 @@
       name: host-modules
 
     # ── 浏览器端插件名单（带 dsh.client 的插件）──────────────────────
+    # ui-react 声明了 immediately: true，会最先加载，把 React 放进共享模块表
+    - id: ui-react
+      name: ui-react
+
     - id: ui-slots
       name: ui-slots
 

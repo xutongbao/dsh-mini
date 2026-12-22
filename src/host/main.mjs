@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import YAML from 'yaml'
-import { createContext } from '../shared/context.js'
+import { createContext } from '../shared/context.ts'
 import { applyPatches } from './patch.mjs'
 
 // 当前文件是 src/host/main.mjs，向上两级就是项目根目录 dsh-mini/

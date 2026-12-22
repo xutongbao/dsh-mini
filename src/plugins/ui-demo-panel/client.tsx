@@ -4,25 +4,28 @@
  *
  * 新增一个面板只需要三步：
  *   1. 定一个 PANEL_ID（例如 'demo'）
- *   2. 往 main 槽位注册页面函数（key = PANEL_ID）
+ *   2. 往 main 槽位注册页面组件（key = PANEL_ID）
  *   3. 往 sidebar.panellist 槽位保存入口信息（id = PANEL_ID，order 决定显示顺序）
  */
-import { h } from '/shared/dom.js'
+import type { PluginScope } from '../../shared/context'
+import type { SlotRegistry } from '../../shared/slots'
 
 // 只需要 slots 服务
-export const inject = ['slots']
+export const inject: string[] = ['slots']
 
 // 面板编号：同时作为 main 的 key 和 sidebar.panellist 的 id
 export const PANEL_ID = 'demo'
 
-export function apply(ctx) {
-  const slots = ctx.get('slots')
+export function apply(ctx: PluginScope): void {
+  const slots = ctx.get<SlotRegistry>('slots')
 
-  /** 页面函数：没有参数，返回一个 DOM 元素 */
+  /** 页面组件：一个 React 函数组件，返回 JSX */
   function DemoPage() {
-    return h('div', { className: 'page' },
-      h('h1', {}, '3这是我自己的面板'),
-      h('p', {}, '改改这个文件保存再刷新，看看效果。'),
+    return (
+      <div className="page">
+        <h1>3这是我自己的面板</h1>
+        <p>改改这个文件保存再刷新，看看效果。</p>
+      </div>
     )
   }
 
@@ -33,8 +36,9 @@ export function apply(ctx) {
   //   3. slots.inject 把这个注销函数返回出来
   //   4. ctx.effect 把返回的函数保存到本插件自己的清理列表里
   // 插件停用时，ctx.effect 保存的函数会被调用，页面和入口就从槽位里删掉了。
+  // 槽位变化会通知 React 组件重新渲染，所以侧边栏按钮和页面会自动消失。
 
-  // 注册 1：main 槽位页面（带页面函数 DemoPage）
+  // 注册 1：main 槽位页面（带页面组件 DemoPage）
   ctx.effect(
     () => slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, DemoPage)),
     'ui-demo-panel: 注册 main 页面',

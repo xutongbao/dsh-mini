@@ -8,22 +8,25 @@
  * 它的 plugin.json 里写了 "mini": { "toggleable": true }，
  * 所以 Host 会把它标成可启停，插件管理页才会显示它的「停用 / 启用」按钮。
  */
-import { h } from '/shared/dom.js'
+import type { PluginScope } from '../../shared/context'
+import type { SlotRegistry } from '../../shared/slots'
 
 // 只需要 slots 服务
-export const inject = ['slots']
+export const inject: string[] = ['slots']
 
 // 面板编号：同时作为 main 的 key 和 sidebar.panellist 的 id
 export const PANEL_ID = 'demo-a'
 
-export function apply(ctx) {
-  const slots = ctx.get('slots')
+export function apply(ctx: PluginScope): void {
+  const slots = ctx.get<SlotRegistry>('slots')
 
-  /** 页面函数：返回一个 DOM 元素 */
+  /** 页面组件：一个 React 函数组件，返回 JSX */
   function DemoPage() {
-    return h('div', { className: 'page' },
-      h('h1', {}, '4这是我自己的面板'),
-      h('p', {}, '改改这个文件保存再刷新，看看效果。'),
+    return (
+      <div className="page">
+        <h1>4这是我自己的面板</h1>
+        <p>改改这个文件保存再刷新，看看效果。</p>
+      </div>
     )
   }
 
@@ -36,7 +39,7 @@ export function apply(ctx) {
   )
 
   // ── 注册侧边栏入口 ──────────────────────────────────────────────────
-  // 注意：这里没有传页面函数，只保存 id / order / label 这些信息，供 ui-sidebar 读取
+  // 注意：这里没有传页面组件，只保存 id / order / label 这些信息，供 ui-sidebar 读取
   // order: 20 表示排在 order:0「插件」和 order:10「我的演示」之后
   ctx.effect(
     () => slots.inject('sidebar.panellist', () => slots.register({

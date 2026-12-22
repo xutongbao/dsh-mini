@@ -1,13 +1,13 @@
 # 读懂 `def.apply(scope, def.meta)`：scope 是什么，meta 从哪来
 
-> 对应代码：`src/shared/context.js` 第 37-97 行。
+> 对应代码：`src/shared/context.ts` 的 `plugin(def)` 部分。
 > 这一行看起来平平无奇，其实是整个迷你 Cordis 最核心的一步：**把插件专属的小 `ctx` 交给插件使用。**
 
 ---
 
 ## 一、先把这行放回上下文
 
-`context.js` 的 `plugin(def)` 长这样（只保留主干）：
+`context.ts` 的 `plugin(def)` 长这样（只保留主干）：
 
 ```js
 plugin(def) {
@@ -93,10 +93,11 @@ ctx.plugin({
 
 ### 2. 浏览器端
 
-`src/web/boot.js` 里：
+`src/web/boot.ts` 里：
 
-```js
-const mod = await import(item.url)
+```ts
+await loadScript(item)                 // 先加载打包后的 /plugins/<id>/client.js bundle
+const mod = moduleTable.import(id)     // 再从模块表执行工厂，拿到模块 exports
 const def = { id: item.id, name: item.name, inject: mod.inject ?? [], apply: mod.apply }
 ```
 
@@ -104,7 +105,7 @@ const def = { id: item.id, name: item.name, inject: mod.inject ?? [], apply: mod
 
 > 这也是为什么浏览器插件的 `apply` 都只写一个参数 `apply(ctx)`。
 > 如果浏览器插件写 `apply(ctx, { config })` 就会报错：`undefined` 不能解构。
-> （想让浏览器插件也拿配置，需要以后在 `boot.js` 组装 `def` 时补一个 `meta` 字段。）
+> （想让浏览器插件也拿配置，需要以后在 `boot.ts` 组装 `def` 时补一个 `meta` 字段。）
 
 ### 3. 千万别混淆两个 `meta`
 
@@ -134,8 +135,8 @@ ctx.plugin({
 `scope` 是每个插件**独享**的上下文对象。插件代码里的 `ctx` 参数，接到的就是它：
 
 ```js
-// src/plugins/ui-demo-a-panel/client.js
-export function apply(ctx) {   // 这里的 ctx === context.js 里的 scope
+// src/plugins/ui-demo-a-panel/client.tsx
+export function apply(ctx: PluginScope): void {   // 这里的 ctx === context.ts 里的 scope
   ctx.effect(...)              // 清理函数记到 ui-demo-a-panel 自己的清单
 }
 ```
@@ -223,7 +224,7 @@ export function apply(ctx, { config, rootDir }) {
   const port = config.port ?? 3100
   const title = config.title ?? 'Mini Harness'
   ...
-  const html = await readFile(join(rootDir, 'src/web/index.html'), 'utf8')
+  const template = await readFile(join(rootDir, 'dist/web/index.html'), 'utf8')
   ...
 }
 ```
@@ -232,7 +233,7 @@ export function apply(ctx, { config, rootDir }) {
 
 - `config.port` → 监听哪个端口；
 - `config.title` → 替换 HTML 里的 `{{SITE_TITLE}}`；
-- `rootDir` → 找到 `src/web/index.html`。
+- `rootDir` → 找到 Vite 构建出来的 `dist/web/index.html`。
 
 这些值正是 `bundles/web-app/cordis.patch.yml` 里配置的：
 
@@ -259,16 +260,16 @@ export function apply(ctx, { rootDir }) {
 
 ### 3. 浏览器插件不用第二个参数
 
-`src/plugins/ui-demo-a-panel/client.js`：
+`src/plugins/ui-demo-a-panel/client.tsx`：
 
-```js
-export function apply(ctx) {
+```ts
+export function apply(ctx: PluginScope): void {
   const slots = ctx.get('slots')
   ...
 }
 ```
 
-因为浏览器端 `boot.js` 没有给 `def` 加 `meta`，第二个参数是 `undefined`。插件只声明一个参数，就不会碰到它。
+因为浏览器端 `boot.ts` 没有给 `def` 加 `meta`，第二个参数是 `undefined`。插件只声明一个参数，就不会碰到它。
 
 ### 4. 如果插件不接第二个参数
 
@@ -305,4 +306,4 @@ JavaScript 允许函数只声明需要的参数，调用时多传的 `def.meta` 
 
 1. 是 `scope`。每个插件的 `effect` 闭包各自绑定自己的 `cleanups`。
 2. `config.port` 来自 YAML 插件行的 `config`，经 `main.mjs` 放进 `def.meta`；`rootDir` 是 `main.mjs` 计算的项目根目录，也在 `def.meta` 里。
-3. 会报错。浏览器端 `boot.js` 构造的 `def` 没有 `meta`，第二个参数是 `undefined`，解构会抛 `TypeError`；浏览器插件应只写 `apply(ctx)`。
+3. 会报错。浏览器端 `boot.ts` 构造的 `def` 没有 `meta`，第二个参数是 `undefined`，解构会抛 `TypeError`；浏览器插件应只写 `apply(ctx)`。
