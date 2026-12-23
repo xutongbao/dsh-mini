@@ -10,13 +10,14 @@
 4. 浏览器里的迷你 Cordis 上下文：`provide` 提供服务，`inject` 等依赖就绪再激活插件；
 5. 界面靠槽位（slot）拼起来：`ui-renderer` 只渲染 `root`，其他组件往槽位里注册。
 
-为了让项目足够小，省略了 React（改用原生 DOM）、TypeScript、打包工具、多语言、Session/权限/Remote 等。要看完整实现，对照 `D:\source\deepseek-harness`。
+为了让项目足够小，省略了 React（改用原生 DOM）、多语言、Session/权限/Remote 等；浏览器外壳已经用 Vite 构建，入口 `boot.ts` 使用 TypeScript，插件的 `client.js` 暂时仍是浏览器直接加载的普通 JS。要看完整实现，对照 `D:\source\deepseek-harness`。
 
 ## 运行
 
 ```bash
 npm install
-npm start
+npm run typecheck   # 可选：检查 src/web/boot.ts 的 TypeScript 类型
+npm start           # 先 vite build，再启动 Host
 ```
 
 打开 <http://127.0.0.1:3100>：左侧有「插件」「我的演示」两个入口，点击切换主区域页面。建议打开浏览器 Console，能看到每个插件的激活顺序。
@@ -25,6 +26,8 @@ npm start
 
 ```
 dsh-mini/
+├── vite.config.js                     # Vite：只打包网页外壳
+├── tsconfig.json                      # TypeScript 类型检查配置
 ├── bundles/
 │   ├── base/cordis.patch.yml          # 基础层插件行
 │   └── web-app/cordis.patch.yml       # Web 层：覆盖配置 + 插入浏览器插件名单
@@ -39,7 +42,7 @@ dsh-mini/
     │   └── dom.js                     # 极简 DOM 工具 h()
     ├── web/
     │   ├── index.html                 # 页面壳
-    │   ├── boot.js                    # 浏览器启动内核
+    │   ├── boot.ts                    # 浏览器启动内核
     │   └── styles.css
     └── plugins/
         ├── host-modules/              # Host：扫描插件行，生成浏览器名单
@@ -68,17 +71,17 @@ dsh-mini/
 | `src/plugins/host-modules/host.mjs` | `packages/client/modules`（Node 半边） |
 | `src/plugins/host-webserver/host.mjs` | `packages/host/webserver` + web-app 胶水插件 |
 | `vite.config.js` | `apps/web/vite.config.ts`（只构建网页外壳，不打包插件） |
-| `src/web/boot.js` | `packages/client/web/src/boot.ts` |
+| `src/web/boot.ts` | `packages/client/web/src/boot.ts` |
 | `src/plugins/ui-*` | `packages/client/ui-*` |
 
 ## 启动流程
 
-1. `npm start` 先执行 `npm run build:web`（`vite build` 把 `src/web/index.html`、`boot.js`、`styles.css` 打包到 `dist/`），再运行 `src/host/main.mjs`；
+1. `npm start` 先执行 `npm run build:web`（`vite build` 把 `src/web/index.html`、`boot.ts`、`styles.css` 打包到 `dist/`），再运行 `src/host/main.mjs`；
 2. 依次应用 `bundles/base` → `bundles/web-app` → `profiles/web` 三份补丁，得到最终插件行；
 3. Host 加载有 `host` 字段的插件：
    - `host-modules` 扫描插件行，找出带 `dsh.client` 的行，生成浏览器清单；
    - `host-webserver` 启动 HTTP 服务，访问 `/` 时把 `window.__DSH_BOOT__` 注入 `index.html`；
-4. 浏览器执行 Vite 打包出的 `/assets/index-xxx.js`（源码是 `src/web/boot.js`），读取名单，逐个 `import('/plugins/<id>/client.js')`；
+4. 浏览器执行 Vite 打包出的 `/assets/index-xxx.js`（源码是 `src/web/boot.ts`），读取名单，逐个 `import('/plugins/<id>/client.js')`；
 5. 插件按 `inject` 依赖依次激活（Console 会打印顺序）；
 6. 最后等 `uiRenderer` 服务就绪，调用 `mount(#root)`，它只渲染 `root` 槽位；
 7. `AppFrame` 渲染 `sidebar` 和 `main`；点侧边栏某一行 → `layout.selectPanel(id)` → 用同一个 id 作为 `key` 渲染 `main` 槽位里的页面。
@@ -89,7 +92,7 @@ dsh-mini/
 2. `src/plugins/ui-sidebar/client.js`：看 `sidebar.panellist` 怎么被收集、排序、画成导航行；
 3. `src/plugins/ui-layout/client.js`：看槽位声明和 `selectPanel` 怎么切 `main`；
 4. `src/shared/slots.js`：槽位注册表实现；
-5. `src/web/boot.js` + `src/shared/context.js`：浏览器怎么加载插件、按依赖激活；
+5. `src/web/boot.ts` + `src/shared/context.js`：浏览器怎么加载插件、按依赖激活；
 6. `src/host/main.mjs` + `patch.mjs` + `bundles/*.yml`：Host 怎么组装插件行；
 7. `src/plugins/host-modules/host.mjs` + `host-webserver/host.mjs`：`__DSH_BOOT__` 从哪来。
 

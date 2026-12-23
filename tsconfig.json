@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    // 目标 JavaScript 版本：现代浏览器和 Node 都支持的 ES2022
+    "target": "ES2022",
+    // 源码使用 ES Module 的 import / export 写法
+    "module": "ESNext",
+    // 用 Vite 的方式查找模块（允许省略 .js 后缀、支持 exports 字段等）
+    "moduleResolution": "Bundler",
+    // 开启严格类型检查：类型不对会在 npm run typecheck 时报错
+    "strict": true,
+    // 允许 TypeScript 文件 import 项目里的普通 .js 文件（例如 src/shared/context.js）
+    "allowJs": true,
+    // 不检查 .js 文件内部的类型，只检查我们自己写的 .ts 文件
+    "checkJs": false,
+    // tsc 只做类型检查，不生成文件；真正生成 JS 的工作交给 Vite
+    "noEmit": true,
+    // 跳过 node_modules 里第三方类型文件的检查，避免无关报错
+    "skipLibCheck": true,
+    // 浏览器环境可用的全局类型：DOM 元素、window、document 等
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  // 只检查浏览器外壳的 TS 文件；插件和 shared 里的 JS 暂时保持原样
+  "include": ["src/web/**/*.ts"]
+}

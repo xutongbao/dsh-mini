@@ -54,7 +54,7 @@ export function apply(ctx, { config, rootDir }) {
       }
 
       // ── 情况 2：请求插件文件 /plugins/<id>/client.js ───────────────
-      // 浏览器的 boot.js 执行 import('/plugins/ui-slots/client.js') 时会请求这里
+      // 浏览器的 boot.ts 执行 import('/plugins/ui-slots/client.js') 时会请求这里
       if (pathname.startsWith('/plugins/') && pathname.endsWith('/client.js')) {
         // 从路径里取出插件 id
         const id = pathname.slice('/plugins/'.length, -'/client.js'.length)
