@@ -6,13 +6,17 @@
  *   4. 往 root 槽位注册 AppFrame（左栏 + 主区域）
  *
  * 它只负责画外框和切换，不关心各个面板是谁注册的。
+ *
+ * 第 4 批：AppFrame 和 ConversationPage 改成 React 组件；
+ * 不再用 h() 手动创建 DOM，也不再在 AppFrame 内部用 ctx.effect 订阅 layout。
  */
-import { h } from '/shared/dom.js'
 
-export const inject = ['slots']
+// 需要 slots 服务（声明槽位、注册页面）和 react 服务（创建 React 元素、使用 Hooks）
+export const inject = ['slots', 'react']
 
 export function apply(ctx) {
   const slots = ctx.get('slots')
+  const { React } = ctx.get('react')
 
   // ── 1. 声明槽位 ─────────────────────────────────────────────────────
   // 必须先 declare，后面才能 register。三种类型的区别：
@@ -41,18 +45,18 @@ export function apply(ctx) {
         throw new Error(`layout.selectPanel: main panel "${id}" is not registered`)
       }
       activePanelId = id
-      // 通知所有订阅了这个事件的函数（ui-sidebar 重画高亮，AppFrame 重画主区域）
+      // 通知所有订阅了这个事件的函数（ui-sidebar 和 AppFrame 里的 React 组件）
       for (const fn of listeners) fn()
     },
 
     /**
      * 订阅面板切换：以后每次 selectPanel 都会调用 fn。
-     * @returns {() => void} 取消订阅函数；通常交给 ctx.effect 保存，
-     *          插件停用时自动调用，避免这个函数一直被保存在 listeners 里
+     * @returns {() => void} 取消订阅函数；
+     *          第 4 批之后由 React 的 useEffect 保存并在组件卸载时自动调用
      */
     subscribe(fn) {
       listeners.add(fn)
-      // 返回取消订阅函数，交给 ctx.effect 保存，ctx.dispose() 时会自动调用
+      // 返回取消订阅函数
       return () => listeners.delete(fn)
     },
   }
@@ -60,33 +64,48 @@ export function apply(ctx) {
 
   // ── 3. 默认对话页 ───────────────────────────────────────────────────
   // key 为 'conversation'；activePanelId 为 null 时 AppFrame 就显示这一页
-  slots.register({ name: 'main', key: 'conversation' }, function ConversationPage() {
-    return h('div', { className: 'page' },
-      h('h1', {}, '1欢迎使用迷你版 Harness'),
-      h('p', {}, '点击左侧的「插件」或「我的演示」，观察主区域怎么切换。'),
+  function ConversationPage() {
+    return React.createElement(
+      'div',
+      { className: 'page' },
+      React.createElement('h1', {}, '1欢迎使用迷你版 Harness'),
+      React.createElement('p', {}, '点击左侧的「插件」或「我的演示」，观察主区域怎么切换。'),
     )
-  })
+  }
+  slots.register({ name: 'main', key: 'conversation' }, ConversationPage)
 
   // ── 4. AppFrame：注册到 root 槽位 ───────────────────────────────────
-  // renderSlot 会作为参数传给 root 槽位里的组件，所以这里可以解构出 { renderSlot }
+  // renderSlot 会作为 props 传给槽位里的 React 组件，所以这里可以解构出 { renderSlot }
   function AppFrame({ renderSlot }) {
-    // 左边的容器：里面放 sidebar 槽位渲染出的导航栏
-    const sidebarBox = h('aside', { className: 'sidebar-column' })
-    // 右边的容器：里面放 main 槽位渲染出的页面
-    const mainBox = h('main', { className: 'main-column' })
-    sidebarBox.append(renderSlot('sidebar', {}))
+    // 用 useState 保存当前选中的面板 id，初始值来自 layout.activePanelId
+    const [activePanelId, setActivePanelId] = React.useState(() => layout.activePanelId)
 
-    // 根据 layout.activePanelId 渲染 main 槽位：
-    //   activePanelId 为 null 时，用 'conversation' 作为 key
-    function renderMain() {
-      mainBox.replaceChildren(renderSlot('main', {}, { entryKey: layout.activePanelId ?? 'conversation' }))
-    }
-    renderMain()
+    // useEffect 在组件挂载后订阅 layout 的变化：
+    //   - 点击侧边栏切换面板时，layout.selectPanel 会通知这里
+    //   - setActivePanelId 更新状态，React 自动重新渲染 AppFrame
+    //   - 返回的取消订阅函数会在组件卸载时被 React 自动调用
+    React.useEffect(
+      () => layout.subscribe(() => setActivePanelId(layout.activePanelId)),
+      [layout],
+    )
 
-    // ctx.effect：执行 layout.subscribe，并把返回的取消订阅函数保存起来；
-    // 插件停用或页面销毁时会自动取消订阅
-    ctx.effect(() => layout.subscribe(renderMain), 'ui-layout: 订阅面板切换')
-    return h('div', { className: 'app-frame' }, sidebarBox, mainBox)
+    return React.createElement(
+      'div',
+      { className: 'app-frame' },
+      // 左边的容器：里面放 sidebar 槽位返回的 React 组件元素
+      React.createElement(
+        'aside',
+        { className: 'sidebar-column' },
+        renderSlot('sidebar', {}),
+      ),
+      // 右边的容器：里面放 main 槽位返回的 React 组件元素
+      // activePanelId 为 null 时用 'conversation' 作为 key
+      React.createElement(
+        'main',
+        { className: 'main-column' },
+        renderSlot('main', {}, { entryKey: activePanelId ?? 'conversation' }),
+      ),
+    )
   }
   slots.register({ name: 'root' }, AppFrame)
 }

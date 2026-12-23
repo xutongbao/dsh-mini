@@ -11,11 +11,15 @@
  */
 import { createSlotRegistry } from '/shared/slots.js'
 
-// inject 是空数组：不需要任何服务，所以浏览器加载它后马上就会执行 apply
-export const inject = []
+// 第 4 批：槽位里的组件是 React 组件，renderSlot 需要 React.createElement 生成 React 元素，
+// 所以要先等 ui-react 提供 react 服务，再创建槽位记录表
+export const inject = ['react']
 
 export function apply(ctx) {
+  // 取出共享 React，传给 createSlotRegistry，供 renderSlot 创建 React 元素使用
+  const { React } = ctx.get('react')
+
   // 提供 slots 服务后，所有声明了 inject: ['slots'] 的插件（ui-renderer、ui-layout、
   // ui-demo-panel 等）都会被迷你 Cordis 启动，执行各自的 apply
-  ctx.provide('slots', createSlotRegistry())
+  ctx.provide('slots', createSlotRegistry(React))
 }
