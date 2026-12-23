@@ -426,7 +426,7 @@ function SidebarRoot({ panels }) {
 
 ## 八、和 dsh-mini 对照
 
-mini 现在使用 React 19 + TypeScript/TSX 渲染（见 [07-mini改用React渲染.md](./07-mini改用React渲染.md) 和 [08-对齐真实DSH的构建方式.md](./08-对齐真实DSH的构建方式.md)），但**还没有** `createSnapshotStore`、`panels` store 和 `hooks` → `usePanels` 这一整套绑定；它直接用 React 自带的 `useSyncExternalStore` 订阅槽位和 `layout` 服务：
+mini 现在使用 React 19 + TypeScript/TSX 渲染（见 [07-从原生DOM到React19与DSH构建.md](./07-从原生DOM到React19与DSH构建.md)），但**还没有** `createSnapshotStore`、`panels` store 和 `hooks` → `usePanels` 这一整套绑定；它直接用 React 自带的 `useSyncExternalStore` 订阅槽位和 `layout` 服务：
 
 ```tsx
 // dsh-mini/src/plugins/ui-sidebar/client.tsx（节选）

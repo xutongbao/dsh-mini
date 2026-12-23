@@ -1,37 +1,66 @@
-# 对齐真实 DSH 的构建方式：React 19 + TSX + tsdown + Vite + 共享模块表
+# 从原生 DOM 到 React 19：dsh-mini 对齐真实 DSH 的改造
 
-> 上一篇 [07-mini改用React渲染.md](./07-mini改用React渲染.md) 里，dsh-mini 为了不引入打包工具，用了 React 18 UMD + 手写 `h(...)`。
-> 但真实 DeepSeek Harness（DSH）并不是这么做的：
+> 这篇介绍 dsh-mini 最新版相对于上一版「没有用 React 的原生 DOM 版」的全部改动。
 >
-> - 它写的是 TypeScript + TSX；
-> - 每个浏览器插件用 **tsdown（底层 Rolldown）** 打包成调用 `window.__ModuleLoader__.load(...)` 的闭包工厂；
-> - React 19 不重复打进每个插件，而是由 `ui-react` 插件放进**共享模块表**；
-> - Web 外壳用 **Vite** 构建。
+> 上一版的特点：
 >
-> 这篇记录 dsh-mini 从「React 18 UMD 无构建」升级为「和真实 DSH 一样的做法」的完整改造。
+> - 浏览器插件是普通 JavaScript（`client.js`），没有 TypeScript，也没有 JSX；
+> - 界面用 `src/shared/dom.js` 里的 `h()` 手写 `document.createElement` 创建 DOM；
+> - 页面函数返回 DOM 节点，`renderSlot` 返回 `DocumentFragment`，`ui-renderer` 用 `container.replaceChildren(...)` 挂载；
+> - 侧边栏、面板切换、插件管理页都靠手动 `subscribe` + `replaceChildren` 重新画 DOM；
+> - 没有打包工具，浏览器直接 `import('/plugins/<id>/client.js')` 加载源文件；
+> - 依赖里只有 `yaml`。
+>
+> 最新版改成和真实 DeepSeek Harness（DSH）一样的做法：
+>
+> - **React 19 + TypeScript/TSX**；
+> - 每个浏览器插件用 **tsdown（Rolldown）** 打包成 `lib/client.js` 闭包工厂；
+> - React 由 **`ui-react` 插件**放进浏览器**共享模块表**；
+> - Web 外壳用 **Vite** 构建；
+> - 启动内核通过 `window.__ModuleLoader__` 加载并执行插件 bundle。
 
 ---
 
 ## 一、改造前后对比
 
-| 方面 | 改造前（doc 07） | 改造后（当前） | 真实 DSH |
+| 方面 | 旧版（没有用 React） | 最新版 | 真实 DSH |
 | --- | --- | --- | --- |
-| React 版本 | 18.3.1（UMD） | **19.3.1** | 19.3.1 |
-| 语言 | JS + 手写 `h(...)` | **TypeScript + TSX（JSX）** | TypeScript + TSX |
-| 插件构建 | 无，浏览器直接 import 源文件 | **tsdown → `src/plugins/<id>/lib/client.js`** | tsdown → 各包 `lib/client.js` |
+| 界面框架 | 无，纯原生 DOM | **React 19.3.1** | React 19.3.1 |
+| 语言 | JavaScript，无 JSX | **TypeScript + TSX（JSX）** | TypeScript + TSX |
+| 创建元素 | `dom.js` 的 `h()` → `document.createElement` | **JSX（tsdown 编译成 `jsx` / `jsxs` 调用）** | JSX |
+| 页面组件 | 普通函数，返回 DOM 节点 | **React 函数组件，返回 React 元素** | React 组件 |
+| 槽位 `renderSlot` | 返回 `DocumentFragment` | **返回 React 元素 `<SlotOutlet />`** | 返回 `<SlotOutlet />` |
+| 挂载页面 | `container.replaceChildren(renderSlot('root'))` | **`createRoot(container).render(...)`** | `createRoot` |
+| 侧边栏刷新 | 手动 `slots.subscribe(..., render)` + `replaceChildren` | **`useSyncExternalStore` 订阅，React 自动重新渲染** | store + `usePanels` |
+| 面板切换刷新 | 手动 `layout.subscribe(renderMain)` 重画 `main` | **`AppFrame` 用 `useSyncExternalStore` 订阅 `layout`** | React 订阅 |
+| 插件管理页 | 手动 `renderList()` 重建列表 DOM | **`useState` 保存插件列表，`setPlugins` 触发重渲染** | React 状态 |
+| 插件源码 | JS，浏览器直接加载源文件 | **TSX → tsdown 打包成 `lib/client.js`** | tsdown → `lib/client.js` |
 | 插件产物形式 | ES Module | **`window.__ModuleLoader__.load({ id, factory, provides })` 闭包工厂** | 同左 |
-| React 来源 | `index.html` 加载 UMD，全局 `window.React` | **`ui-react` 插件提供到共享模块表**，插件 `require("react")` | 同左 |
-| Web 外壳 | 直接静态提供 `index.html` + `boot.js` | **Vite 构建到 `dist/web/`** | Vite 构建 `apps/web` |
-| 模块加载 | `import('/plugins/<id>/client.js')` | **`<script>` 加载 bundle + 模块表 `import(id)`** | 模块系统 `ClientModuleSystem` |
+| React 来源 | 没有 React | **`ui-react` 插件提供到共享模块表**，插件 `require("react")` | 同左 |
+| Web 外壳 | 静态提供 `src/web/index.html` + `boot.js` | **Vite 构建到 `dist/web/`** | Vite 构建 `apps/web` |
+| 插件加载方式 | `import('/plugins/<id>/client.js')` | **`<script>` 加载 bundle + 模块表 `import(id)`** | 模块系统 |
 | 类型检查 | 无 | `npm run typecheck`（`tsc --noEmit`） | 严格 TypeScript |
 
-页面行为保持不变：左侧三个入口、点击切换、停用/启用 `ui-demo-a-panel` 都正常。
+页面行为保持不变：左侧三个入口、点击切换主区域、停用/启用 `ui-demo-a-panel` 都和旧版一样。
 
 ---
 
-## 二、新增的开发依赖
+## 二、依赖和脚本的变化
 
-`package.json` 现在是：
+旧版 `package.json` 只有：
+
+```json
+{
+  "scripts": {
+    "start": "node src/host/main.mjs"
+  },
+  "dependencies": {
+    "yaml": "^2.8.1"
+  }
+}
+```
+
+最新版 `package.json`：
 
 ```json
 {
@@ -59,22 +88,25 @@
 }
 ```
 
-`npm start` 会自动先构建再启动；构建产物 `dist/` 和 `src/plugins/*/lib/` 已加入 `.gitignore`。
-Host 端 `src/host/main.mjs` 直接 `import '../shared/context.ts'`，依赖 Node 24+ 原生的 TypeScript 类型擦除。
+- `npm start` 会先构建再启动；也可以 `npm run build` 后 `npm run serve`；
+- 构建产物 `dist/` 和 `src/plugins/*/lib/` 已加入 `.gitignore`；
+- Host 端 `src/host/main.mjs` 直接 `import '../shared/context.ts'`，依赖 Node 24+ 原生的 TypeScript 类型擦除；
+- 新增 `tsconfig.json`、`tsdown.config.ts`、`vite.config.ts`、`scripts/tsdown.client.ts`。
 
 ---
 
-## 三、插件源码改成 TSX
+## 三、源码从 JS + 原生 DOM 改成 TSX + React
 
 ### 1. 文件改名
 
 ```
-src/plugins/ui-sidebar/client.js  →  src/plugins/ui-sidebar/client.tsx
-src/plugins/ui-slots/client.js    →  src/plugins/ui-slots/client.ts
-src/plugins/ui-react/client.ts    ←  新增：提供 React 的插件
-src/shared/context.js             →  src/shared/context.ts
-src/shared/slots.js               →  src/shared/slots.tsx
-src/web/boot.js                   →  src/web/boot.ts
+src/plugins/ui-sidebar/client.js   →  src/plugins/ui-sidebar/client.tsx
+src/plugins/ui-slots/client.js     →  src/plugins/ui-slots/client.ts
+src/plugins/ui-react/client.ts     ←  新增：提供 React 的插件
+src/shared/context.js              →  src/shared/context.ts
+src/shared/slots.js                →  src/shared/slots.tsx
+src/shared/dom.js                  →  删除
+src/web/boot.js                    →  src/web/boot.ts
 ```
 
 `tsconfig.json` 打开 JSX 自动运行时：
@@ -96,9 +128,35 @@ src/web/boot.js                   →  src/web/boot.ts
 }
 ```
 
-### 2. 界面从 `h(...)` 变成 JSX
+### 2. 页面从「返回 DOM 节点」变成「返回 JSX」
 
-例如 `ui-demo-panel/client.tsx`：
+旧版 `ui-demo-panel/client.js`：
+
+```js
+import { h } from '/shared/dom.js'
+
+export const inject = ['slots']
+export const PANEL_ID = 'demo'
+
+export function apply(ctx) {
+  const slots = ctx.get('slots')
+
+  function DemoPage() {
+    return h('div', { className: 'page' },
+      h('h1', {}, '3这是我自己的面板'),
+      h('p', {}, '改改这个文件保存再刷新，看看效果。'),
+    )
+  }
+
+  ctx.effect(
+    () => slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, DemoPage)),
+    'ui-demo-panel: 注册 main 页面',
+  )
+  // ...注册侧边栏入口...
+}
+```
+
+最新版 `ui-demo-panel/client.tsx`：
 
 ```tsx
 import type { PluginScope } from '../../shared/context'
@@ -127,26 +185,135 @@ export function apply(ctx: PluginScope): void {
 }
 ```
 
-`slots.tsx` 里也改成了 JSX：
+组件从「调用 `h()` 返回一个 DOM 元素」变成「返回 JSX 描述的 React 元素」，组件返回值不再直接是页面上的 DOM 节点。
 
-```tsx
-nodes.push(
-  <Component
-    key={entry.options.key ?? entry.options.id ?? index}
-    {...props}
-    id={entry.options.id}
-    renderSlot={renderSlot}
-  />,
-)
-return <Fragment>{nodes}</Fragment>
+### 3. 槽位系统 `slots.js` → `slots.tsx`
+
+旧版 `renderSlot` 会立刻调用组件函数，把返回的 DOM 节点塞进 `DocumentFragment`：
+
+```js
+function renderSlot(name, props = {}, opts = {}) {
+  // ...
+  const fragment = document.createDocumentFragment()
+  for (const entry of list) {
+    if (!entry.component) continue
+    const node = entry.component({ ...props, id: entry.options.id, renderSlot })
+    if (node) fragment.append(node)
+  }
+  return fragment
+}
 ```
 
-`renderSlot` 依然返回 `<SlotOutlet ... />` 这个 React 元素；React 19 和 18 的这部分 API 用法一致。
+最新版 `slots.tsx` 改为返回 React 元素 `<SlotOutlet />`，真正调用组件的是 React：
 
-### 3. React 19 的组件写法有变化吗？
+```tsx
+function SlotOutlet({ name, props, opts }: { /* ... */ }): ReactElement {
+  const subscribeSlot = useCallback((onChange: () => void) => subscribe(name, onChange), [name])
+  const getSnapshot = useCallback(() => entriesOfSlot(name), [name])
+  const entries = useSyncExternalStore(subscribeSlot, getSnapshot)
 
-本项目用到的核心 API——`useState`、`useSyncExternalStore`、`createRoot`、`useCallback`、`Fragment`——在 React 19 里都保持兼容，所以组件逻辑不需要改写。
-真实 DSH 里还会用到 React 19 的新特性，但 mini 暂时用不到。
+  // 按 single / keyed / only 过滤出这次要渲染的条目 ...
+
+  const nodes: ReactNode[] = []
+  list.forEach((entry, index) => {
+    const Component = entry.component
+    if (!Component) return
+    nodes.push(
+      <Component
+        key={entry.options.key ?? entry.options.id ?? index}
+        {...props}
+        id={entry.options.id}
+        renderSlot={renderSlot}
+      />,
+    )
+  })
+  return <Fragment>{nodes}</Fragment>
+}
+
+function renderSlot(name, props = {}, opts = {}): ReactElement {
+  if (!slotKinds.has(name)) {
+    throw new Error(`槽位 "${name}" 还没有被声明，不能渲染`)
+  }
+  return createElement(SlotOutlet, { name, props, opts })
+}
+```
+
+还有两个配套变化：
+
+1. **槽位注册项的快照缓存**：`slotSnapshots` 只在注册/注销时换成新数组，内容不变时 `entriesOfSlot` 返回同一个引用。这样 `useSyncExternalStore` 比较新旧值时才不会误以为一直在变化，从而避免无限重渲染；
+2. **key**：React 渲染数组需要稳定的 key，这里优先用条目的 `key` / `id`，否则用下标。
+
+### 4. 侧边栏、面板切换、插件管理页改用 React 状态
+
+旧版 `ui-sidebar/client.js` 自己管理 DOM 和订阅：
+
+```js
+function SidebarRoot() {
+  const root = h('div', { className: 'sidebar' })
+
+  function render() {
+    root.replaceChildren(
+      h('button', { className: 'brand', onClick: () => layout.selectPanel(null) }, '迷你 Harness'),
+      h('nav', { className: 'sidebar-nav' },
+        ...slots.entriesOfSlot('sidebar.panellist').map(({ options }) => {
+          const { id, label = id } = options
+          const active = layout.activePanelId === id
+          return h('button', { className: active ? 'panel-row active' : 'panel-row', onClick: () => layout.selectPanel(id) }, label)
+        }),
+      ),
+    )
+  }
+
+  render()
+  ctx.effect(() => layout.subscribe(render), 'ui-sidebar: 订阅面板选中变化')
+  ctx.effect(() => slots.subscribe('sidebar.panellist', render), 'ui-sidebar: 订阅入口列表变化')
+  return root
+}
+```
+
+最新版 `ui-sidebar/client.tsx` 用 `useSyncExternalStore` 订阅两个外部数据源：
+
+```tsx
+const subscribePanels = (onChange: () => void) => slots.subscribe('sidebar.panellist', onChange)
+const getPanels = () => slots.entriesOfSlot('sidebar.panellist')
+
+function SidebarRoot() {
+  const panels = useSyncExternalStore(subscribePanels, getPanels)
+  const activePanelId = useSyncExternalStore(layout.subscribe, layout.getSnapshot)
+
+  return (
+    <div className="sidebar">
+      <button className="brand" onClick={() => layout.selectPanel(null)}>迷你 Harness</button>
+      <nav className="sidebar-nav">
+        {panels.map(({ options }) => {
+          const id = options.id ?? ''
+          const label = options.label ?? id
+          return (
+            <button
+              key={id}
+              className={`panel-row${activePanelId === id ? ' active' : ''}`}
+              onClick={() => layout.selectPanel(id)}
+            >
+              {label}
+            </button>
+          )
+        })}
+      </nav>
+    </div>
+  )
+}
+```
+
+因此 `layout` 服务也新增了 `getSnapshot()` 和 `subscribe()`，`AppFrame` 用同样的方式读取当前面板 id。
+`ui-plugin-manager` 的插件列表改用 `useState`：点击停用/启用后 `setPlugins(...)` 更新状态，React 自动重画列表。
+`ui-renderer` 则从 `container.replaceChildren(slots.renderSlot('root', {}))` 变成：
+
+```tsx
+container.replaceChildren()
+const root = createRoot(container)
+root.render(slots.renderSlot('root', {}))
+ctx.effect(() => () => root.unmount(), 'ui-renderer: 卸载 React 根节点')
+```
 
 ---
 
@@ -339,14 +506,14 @@ require("xxx") missed the module table — 没有插件提供它，也没有同�
 
 ## 七、启动内核 `boot.ts` 的变化
 
-改造前的 `boot.js`：
+旧版 `boot.js` 直接用浏览器动态 `import` 加载源文件：
 
 ```js
 const mod = await import(item.url)
 const def = { id: item.id, name: item.name, inject: mod.inject ?? [], apply: mod.apply }
 ```
 
-改造后的 `boot.ts`：
+最新版 `boot.ts` 改为「加载 bundle 脚本 → 从模块表取 exports」：
 
 ```ts
 // 创建模块表并挂到 window.__ModuleLoader__
@@ -419,20 +586,18 @@ dist/web/
     └── index-xxxx.css
 ```
 
-`dist/web/index.html` 里仍然保留 `{{SITE_TITLE}}` 和 `<!-- BOOT_DATA -->` 两个占位符（Vite 会保留 HTML 注释），
-`host-webserver` 在访问 `/` 时照样做替换，注入 `window.__DSH_BOOT__`。
+`dist/web/index.html` 里仍然保留 `{{SITE_TITLE}}` 和 `<!-- BOOT_DATA -->` 两个占位符，`host-webserver` 在访问 `/` 时照样做替换，注入 `window.__DSH_BOOT__`。
 
 ### 3. Host 端路由调整
 
-`src/plugins/host-webserver/host.mjs` 现在只负责：
+旧版 `host-webserver` 直接提供 `src/web/index.html`、`/web/*`、`/shared/*` 和插件源文件 `src/plugins/<id>/client.js`。
+最新版 `src/plugins/host-webserver/host.mjs` 只负责：
 
 | 路径 | 返回内容 |
 | --- | --- |
 | `/` | `dist/web/index.html` + 注入 `__DSH_BOOT__` |
 | `/plugins/<id>/client.js` | `src/plugins/<id>/lib/client.js`（tsdown 打包产物） |
 | `/assets/*` | `dist/web/assets/*`（Vite 打包产物） |
-
-原来的 `/vendor/react.js`、`/web/*`、`/shared/*` 路由都删掉了。
 
 `host-modules` 也同步调整：
 
@@ -485,20 +650,20 @@ npm run typecheck
 | Host 端 | TypeScript 编译 | 仍是 `.mjs`（只把浏览器半边迁到 TS/TSX） |
 | 渲染器绑定 | `bindInjectSources`、`observableHook`、`usePanels` | 组件自己用 `useSyncExternalStore` 订阅 |
 
-这套构建改造完成后，后续继续加功能（例如 doc 06 里的快照 store、`hooks` 绑定、启动审计）都可以直接写在 TS/TSX 里，和真实 DSH 的代码结构一一对应。
+这套改造完成后，后续继续加功能（例如 doc 06 里的快照 store、`hooks` 绑定、启动审计）都可以直接写在 TS/TSX 里，和真实 DSH 的代码结构一一对应。
 
 ---
 
 ## 十一、自测四问
 
-1. 为什么普通插件打包后的 `lib/client.js` 里是 `require("react")`，而不是把 React 一起打进去？`ui-react` 又为什么相反？
-2. `window.__ModuleLoader__.load({ id, factory, provides })` 里的 `factory` 是什么？boot 什么时候调用它？
-3. 为什么 `ui-react` 的 `plugin.json` 必须写 `"immediately": true`？如果去掉会发生什么？
-4. Vite 构建的 Web 外壳为什么不引入 React？
+1. 旧版用 `dom.js` 的 `h()` 和最新版用 JSX，本质上有什么关系？为什么新版 `renderSlot` 不再返回 DOM 节点？
+2. 为什么普通插件打包后的 `lib/client.js` 里是 `require("react")`，而不是把 React 一起打进去？`ui-react` 又为什么相反？
+3. `window.__ModuleLoader__.load({ id, factory, provides })` 里的 `factory` 是什么？boot 什么时候调用它？
+4. 和旧版相比，侧边栏和插件管理页为什么不再需要手动 `subscribe` + `replaceChildren`？现在由谁负责重新渲染？
 
 参考答案：
 
-1. 所有插件如果各自打包 React，页面里会出现多份 React 实例，Hooks 和 Context 无法共享。普通插件通过 `deps.neverBundle` 把 React 外置，运行时从共享模块表取；`ui-react` 是唯一的提供者，通过 `alwaysBundle` 把 React 打进自己的 bundle，并登记 `provides`。
-2. `factory` 是打包工具生成的闭包函数，执行时传入一个 `require`，返回插件模块的 exports（包含 `inject`、`apply`）。bundle 脚本执行时只是调用 `load` 登记；boot 在脚本 onload 后调用 `moduleTable.import(id)` 才第一次执行 factory，之后缓存 exports。
-3. `boot.ts` 按 `immediately` 先加载 `ui-react`，把 React 写进共享模块表；其它插件 bundle 加载和执行时会立刻 `require("react")`。如果去掉 `immediately`，`ui-react` 可能在其它插件之后才加载，后者就会报 `require("react") missed the module table`。
-4. 和真实 DSH 一样，Web 外壳只负责 boot 内核、模块表和挂载点管理；React 由 `ui-react` 插件在运行时提供，这样外壳可以保持框架无关，也能替换 React 运行时。
+1. 旧版 `h('div', ...)` 直接调用 `document.createElement` 得到 DOM；新版 JSX 由 tsdown 编译成 `jsx` / `jsxs` 调用（即 `React.createElement` 的等价物），得到的是 React 元素描述，由 React 负责创建和更新 DOM。因此 `renderSlot` 返回的是 `<SlotOutlet />` React 元素，挂载由 `ui-renderer` 的 `createRoot` 统一处理。
+2. 所有插件如果各自打包 React，页面里会出现多份 React 实例，Hooks 和 Context 无法共享。普通插件通过 `deps.neverBundle` 把 React 外置，运行时从共享模块表取；`ui-react` 是唯一的提供者，通过 `alwaysBundle` 把 React 打进自己的 bundle，并登记 `provides`。
+3. `factory` 是打包工具生成的闭包函数，执行时传入一个 `require`，返回插件模块的 exports（包含 `inject`、`apply`）。bundle 脚本执行时只是调用 `load` 登记；boot 在脚本 onload 后调用 `moduleTable.import(id)` 才第一次执行 factory，之后缓存 exports。
+4. 旧版要自己监听槽位和 `layout` 的变化，再清空容器重建 DOM。新版把外部数据用 `useSyncExternalStore` 接到 React 组件里，把插件列表放进 `useState`；数据或状态变化时由 React 计算新界面并更新 DOM，组件卸载时 React 自动取消订阅。

@@ -194,4 +194,4 @@ dsh-mini/
 - 真实 DSH 的 Host 和插件包都用 TypeScript 编写并参与完整构建；mini 只把浏览器半边改成了 TypeScript/TSX，Host 仍是 `.mjs`。
 - mini 还没有实现真实渲染器里的 `hooks: { panels } → usePanels` 自动绑定，组件直接用 `useSyncExternalStore` 订阅；也省略了多语言、Session、权限、Remote API、样式系统等能力。
 
-更多说明见 [doc/08-对齐真实DSH的构建方式.md](doc/08-对齐真实DSH的构建方式.md)。
+更多说明见 [doc/07-从原生DOM到React19与DSH构建.md](doc/07-从原生DOM到React19与DSH构建.md)。

@@ -31,7 +31,7 @@ dsh-mini 是一个**极小的 DeepSeek Harness 前端架构复刻版**。
 - 真实 DSH 的独立 npm 包、分块拆包、CSS 处理、HMR、预取等构建工程；
 - Cordis Loader / Fiber、Session、权限、Remote API、多语言、样式系统。
 
-> React 与构建方式的变化见 [07-mini改用React渲染.md](./07-mini改用React渲染.md) 和 [08-对齐真实DSH的构建方式.md](./08-对齐真实DSH的构建方式.md)。
+> React 与构建方式的变化见 [07-从原生DOM到React19与DSH构建.md](./07-从原生DOM到React19与DSH构建.md)。
 
 **骨架和完整版 DSH 是同一套。**
 

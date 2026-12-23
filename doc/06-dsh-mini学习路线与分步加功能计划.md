@@ -1,7 +1,7 @@
 # dsh-mini 学习路线：一步一步把 mini 加到真实 DSH
 
 > 这份文档是 dsh-mini 的「成长路线图」，也是后续每次加功能的备份索引。
-> 当前 mini 已经包含：插件清单、Host/浏览器半边、迷你 Cordis、槽位、`ctx.effect`、插件启停，以及 **React 19 + TypeScript/TSX + tsdown + Vite + 共享模块表**（2026-12-22 提前接入，见 [07-mini改用React渲染.md](./07-mini改用React渲染.md) 和 [08-对齐真实DSH的构建方式.md](./08-对齐真实DSH的构建方式.md)）。
+> 当前 mini 已经包含：插件清单、Host/浏览器半边、迷你 Cordis、槽位、`ctx.effect`、插件启停，以及 **React 19 + TypeScript/TSX + tsdown + Vite + 共享模块表**（2026-12-22 提前接入，见 [07-从原生DOM到React19与DSH构建.md](./07-从原生DOM到React19与DSH构建.md)）。
 > 接下来不追求一次做完，而是**每次只学一个概念，给 mini 加一小步，再对照真实 DSH 写一篇说明**。
 
 ---
@@ -21,7 +21,7 @@
 | 阶段 | 学什么 | 真实 DSH 对应 | mini 要加什么 | 验收方式 |
 | --- | --- | --- | --- | --- |
 | 已完成 | 插件清单、双半边、Cordis、槽位、effect、插件启停 | `cordis.patch.yml`、Host 模块、`ui-slots`、`ui-renderer`、`ui-sidebar` | 当前项目 | 页面可切换三个入口、可停用/启用 `ui-demo-a-panel` |
-| 已完成（先行） | React 19 渲染 + 对齐 DSH 的构建方式 | `packages/client/ui-react`、`packages/client/tsdown.client.ts`、`apps/web/vite.config.ts`、`packages/client/modules` | React 19 + TSX + tsdown 闭包工厂 + Vite 外壳 + `__ModuleLoader__` 共享模块表 + `ui-react` | 页面交互正常、无控制台报错（文档 07、08） |
+| 已完成（先行） | React 19 渲染 + 对齐 DSH 的构建方式 | `packages/client/ui-react`、`packages/client/tsdown.client.ts`、`apps/web/vite.config.ts`、`packages/client/modules` | React 19 + TSX + tsdown 闭包工厂 + Vite 外壳 + `__ModuleLoader__` 共享模块表 + `ui-react` | 页面交互正常、无控制台报错（文档 07） |
 | 第 1 步 | 快照数据仓库 | `packages/client/store` 的 `createSnapshotStore`、`ui-sidebar` 的 `panels` store | `shared/store.ts` + 改造 `ui-sidebar` 的读取方式 | 槽位变化先写入 store，再触发侧边栏重画 |
 | 第 2 步 | 槽位 `children` 声明 | `ui-slots` 的 `register({ children })`、`registerFactory` | 让 `register` 可以顺带声明子槽位，替换独立 `declare` | `sidebar.panellist` 由注册入口时声明 |
 | 第 3 步 | 更强的 `ctx.effect` | `vendor/cordis/src/fiber.ts` 的 `effect()` | 支持 `Promise`、生成器 `yield`、只执行一次的清理函数 | 插件里 `yield` 多个清理函数，停用时倒序全部执行 |
@@ -64,7 +64,7 @@
 - 停用/启用 `ui-demo-a-panel`，侧边栏照常增减入口；
 - 能画出数据流：`槽位 → syncPanels → panels store → SidebarRoot.render()`。
 
-**产出文档**：`doc/09-mini增加快照数据仓库.md`（07、08 已被 React 改造占用）。
+**产出文档**：`doc/08-mini增加快照数据仓库.md`（07 已被 React 改造占用）。
 
 ---
 
@@ -91,7 +91,7 @@
 - 重复声明同一个子槽位时报错；
 - 停用 `ui-sidebar`（若设为可停用）后，`sidebar.panellist` 槽位不存在了。
 
-**产出文档**：`doc/10-mini支持槽位children声明.md`。
+**产出文档**：`doc/09-mini支持槽位children声明.md`。
 
 ---
 
@@ -102,7 +102,7 @@
 **真实 DSH 参考**：
 
 - `vendor/cordis/src/fiber.ts`：`Effect` 类型支持单个清理函数、`Promise`、同步/异步可迭代对象；
-- 说明文档：之前关于 `ctx.effect` 对比的讨论可整理为 `doc/11-...`（与产出文档编号一致）。
+- 说明文档：之前关于 `ctx.effect` 对比的讨论可整理为 `doc/10-...`（与产出文档编号一致）。
 
 **mini 改动**：
 
@@ -119,7 +119,7 @@
 - 停用时能看到日志按相反顺序打印；
 - 手动提前调用清理函数不会导致 `dispose()` 时再执行一遍。
 
-**产出文档**：`doc/11-mini升级ctx.effect.md`。
+**产出文档**：`doc/10-mini升级ctx.effect.md`。
 
 ---
 
@@ -145,13 +145,13 @@
 - 在控制台或新增一个演示按钮，重新 `provide('slots', 新对象)`；
 - 控制台能看到依赖 `slots` 的插件依次打印「开始销毁 → 清理 → 重新激活」。
 
-**产出文档**：`doc/12-mini服务替换与插件重载.md`。
+**产出文档**：`doc/11-mini服务替换与插件重载.md`。
 
 ---
 
 ### 第 5 步：`hooks` → `useXxx`（对应真实渲染器的绑定逻辑）
 
-> 进展说明（2026-12-22）：React 渲染部分**已经完成**，见 [07-mini改用React渲染.md](./07-mini改用React渲染.md) 和 [08-对齐真实DSH的构建方式.md](./08-对齐真实DSH的构建方式.md)。当前 mini 用 React 19 + TSX + tsdown/Vite + `ui-react` 共享模块表 + `SlotOutlet` + `useSyncExternalStore` 跑通了 React 渲染；这一步剩下的是真实渲染器里的 `bindInjectSources` / `observableHook` / `bindSnapshotSelector` 那一层转换，让插件写 `hooks: { panels }`、组件自动拿到 `usePanels`。下面保留原始计划作为后续参考。
+> 进展说明（2026-12-22）：React 渲染部分**已经完成**，见 [07-从原生DOM到React19与DSH构建.md](./07-从原生DOM到React19与DSH构建.md)。当前 mini 用 React 19 + TSX + tsdown/Vite + `ui-react` 共享模块表 + `SlotOutlet` + `useSyncExternalStore` 跑通了 React 渲染；这一步剩下的是真实渲染器里的 `bindInjectSources` / `observableHook` / `bindSnapshotSelector` 那一层转换，让插件写 `hooks: { panels }`、组件自动拿到 `usePanels`。下面保留原始计划作为后续参考。
 
 **目的**：把 doc 04 里看到的真实数据链路在 mini 里跑通：`store → hooks: { panels } → usePanels → 组件读取`。
 
@@ -163,7 +163,7 @@
 - `packages/client/ui-slots/src/client/renderer.ts`：`standardHookPropName`；
 - 说明文档：`doc/04-panels-store与usePanels详解.md`。
 
-**mini 已完成的部分（见 doc 07、08）**：
+**mini 已完成的部分（见 doc 07）**：
 
 1. 已增加 `react`、`react-dom`（19.3.1）依赖，以及 `typescript`、`tsdown`、`vite` 构建工具；
 2. 浏览器插件已改成 `client.tsx` / `client.ts`，用 JSX 写界面，由 tsdown 打包成 `lib/client.js` 闭包工厂；Web 外壳由 Vite 构建到 `dist/web/`；
@@ -182,7 +182,7 @@
 - 切换/停用插件时侧边栏自动重渲染；
 - 控制台或 React DevTools 能看到 `SidebarRoot` 的 props 里有 `usePanels`。
 
-**产出文档**：`doc/13-mini实现hooks与useXxx绑定.md`（React 渲染与构建部分已在 07、08 完成）。
+**产出文档**：`doc/12-mini实现hooks与useXxx绑定.md`（React 渲染与构建部分已在 07 完成）。
 
 ---
 
@@ -194,7 +194,7 @@
 
 - `packages/client/web/src/boot.ts`：`AppWebEntry`、启动页、等待 `__DSH_BOOT_READY__`；
 - `packages/client/web/src/boot-client.ts`：`bootClient`、`assertEntriesActive`、必需插件集合；
-- 说明文档：之前 `boot.ts` 对比可整理成 `doc/14-...`。
+- 说明文档：之前 `boot.ts` 对比可整理成 `doc/13-...`。
 
 **mini 改动**：
 
@@ -212,7 +212,7 @@
 - 故意改坏一个必需插件，页面显示启动失败原因；
 - 启动页能看到各插件从 `loading` 到 `active` 的状态变化。
 
-**产出文档**：`doc/14-mini升级启动内核与插件审计.md`。
+**产出文档**：`doc/13-mini升级启动内核与插件审计.md`。
 
 ---
 
@@ -226,8 +226,7 @@
 | 04 | `04-panels-store与usePanels详解.md` | store → hooks → usePanels 全链路 |
 | 05 | `05-为什么真实项目要设计得这么复杂.md` | 复杂度背后的原因与取舍 |
 | 06 | `06-dsh-mini学习路线与分步加功能计划.md` | 本文档：后续成长路线 |
-| 07 | `07-mini改用React渲染.md` | React 改造第一阶段（历史记录）：原生 DOM → React、`SlotOutlet`、`useSyncExternalStore`、`createRoot` |
-| 08 | `08-对齐真实DSH的构建方式.md` | 升级到 React 19 + TSX + tsdown 闭包工厂 + Vite 外壳 + `__ModuleLoader__` 共享模块表 + `ui-react` |
-| 09+ | 后续按步骤补充 | 每完成一步写一篇，记录改了什么、对应真实项目哪里、怎么验证 |
+| 07 | `07-从原生DOM到React19与DSH构建.md` | 从原生 DOM 版改到 React 19 + TSX + tsdown 闭包工厂 + Vite 外壳 + `__ModuleLoader__` 共享模块表 + `ui-react` |
+| 08+ | 后续按步骤补充 | 每完成一步写一篇，记录改了什么、对应真实项目哪里、怎么验证 |
 
 以后每完成一步，就把对应文档补进这个表里，同时更新 `README.md` 和 `ARCHITECTURE.md` 的相关段落，让代码、文档和真实 DSH 的对照关系始终一致。

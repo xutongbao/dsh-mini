@@ -273,7 +273,7 @@ const injectProps = (): SidebarRootInjected => ({
 - 按钮里的图标通过 `PanelIcon` 工厂 → `renderSlot('sidebar.panellist', { size, active }, { only: id })`
   单独渲染出来（`PanelIcon.tsx` 第 11 行）。
 
-mini 同样用 React 组件渲染侧边栏，但简化掉了图标、快照 store 和 `hooks` 绑定：`SidebarRoot` 直接用 `useSyncExternalStore` 订阅 `slots`，再读 `options.id / options.label` 画文字按钮。改造过程见 [07-mini改用React渲染.md](./07-mini改用React渲染.md) 和 [08-对齐真实DSH的构建方式.md](./08-对齐真实DSH的构建方式.md)。
+mini 同样用 React 组件渲染侧边栏，但简化掉了图标、快照 store 和 `hooks` 绑定：`SidebarRoot` 直接用 `useSyncExternalStore` 订阅 `slots`，再读 `options.id / options.label` 画文字按钮。改造过程见 [07-从原生DOM到React19与DSH构建.md](./07-从原生DOM到React19与DSH构建.md)。
 
 ### 3. 真实 `entriesOfSlot` 的内部逻辑：`ui-slots/src/client/index.ts` 第 1430-1449 行
 
