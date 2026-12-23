@@ -6,51 +6,74 @@
  * 分工：
  *   - 面板插件只保存入口信息（id / order / label），不画按钮；
  *   - ui-sidebar 读取 sidebar.panellist 列表，统一画成按钮。
+ *
+ * 第 4 批：SidebarRoot 改成 React 组件；
+ * 不再用 h() 和 replaceChildren() 手动重画，而是用 useState 保存数据、用 useEffect 订阅变化。
  */
-import { h } from '/shared/dom.js'
 
-// 需要 slots 服务（注册入口、读取列表）和 layout 服务（切换面板、读取当前选中项）
-export const inject = ['slots', 'layout']
+// 需要 slots 服务（注册入口、读取列表）、layout 服务（切换面板、读取当前选中项）和 react 服务
+export const inject = ['slots', 'layout', 'react']
 
 export function apply(ctx) {
   const slots = ctx.get('slots')
   const layout = ctx.get('layout')
+  const { React } = ctx.get('react')
 
   // 声明入口列表槽位（sidebar 槽位由 ui-layout 声明）
   // list 类型：register 时会按 options.order 从小到大自动排序
   slots.declare('sidebar.panellist', 'list')
 
   function SidebarRoot() {
-    const root = h('div', { className: 'sidebar' })
+    // 状态 1：sidebar.panellist 槽位里的入口列表
+    const [entries, setEntries] = React.useState(() => slots.entriesOfSlot('sidebar.panellist'))
+    // 状态 2：当前选中的面板 id，用来决定哪个入口加高亮样式
+    const [activePanelId, setActivePanelId] = React.useState(() => layout.activePanelId)
 
-    // 重画整个侧边栏：上面一个品牌按钮，下面是所有入口按钮。
-    // 入口列表变化或当前选中的面板变化时，都会调用这个函数。
-    function render() {
-      root.replaceChildren(
-        // 品牌按钮：点击后 selectPanel(null)，回到默认的 conversation 页面
-        h('button', { className: 'brand', onClick: () => layout.selectPanel(null) }, '迷你 Harness'),
-        h('nav', { className: 'sidebar-nav' },
-          // 槽位记录表已经按 order 排好序。
-          // 这里只读取每条注册信息里的 id 和 label，不需要组件函数。
-          ...slots.entriesOfSlot('sidebar.panellist').map(({ options }) => {
-            const { id, label = id } = options // 没写 label 时就用 id 当按钮文字
-            const active = layout.activePanelId === id // 当前选中的入口加高亮样式
-            return h('button', {
+    // 订阅 1：当前选中的面板变化时更新 activePanelId，React 会自动重新渲染高亮
+    // useEffect 返回取消订阅函数，组件卸载时 React 会自动调用它
+    React.useEffect(
+      () => layout.subscribe(() => setActivePanelId(layout.activePanelId)),
+      [layout],
+    )
+
+    // 订阅 2：有插件注册或注销 sidebar.panellist 入口时马上读取新列表，更新 entries 状态
+    React.useEffect(
+      () => slots.subscribe('sidebar.panellist', () => {
+        setEntries(slots.entriesOfSlot('sidebar.panellist'))
+      }),
+      [slots],
+    )
+
+    return React.createElement(
+      'div',
+      { className: 'sidebar' },
+      // 品牌按钮：点击后 selectPanel(null)，回到默认的 conversation 页面
+      React.createElement(
+        'button',
+        { className: 'brand', onClick: () => layout.selectPanel(null) },
+        '迷你 Harness',
+      ),
+      React.createElement(
+        'nav',
+        { className: 'sidebar-nav' },
+        // 槽位记录表已经按 order 排好序。
+        // 这里只读取每条注册信息里的 id 和 label，不需要组件函数。
+        entries.map(({ options }) => {
+          const { id, label = id } = options // 没写 label 时就用 id 当按钮文字
+          const active = activePanelId === id // 当前选中的入口加高亮样式
+          return React.createElement(
+            'button',
+            {
+              // key 帮助 React 区分入口列表里的每一个按钮
+              key: id,
               className: `panel-row${active ? ' active' : ''}`,
               onClick: () => layout.selectPanel(id), // 用同一个 id 去 main 槽位找页面
-            }, label)
-          }),
-        ),
-      )
-    }
-
-    render()
-    // ctx.effect 会立刻执行传进去的函数，并保存它返回的函数，等插件停用时调用
-    // 订阅 1：当前选中的面板变化时重画（更新高亮）
-    ctx.effect(() => layout.subscribe(render), 'ui-sidebar: 订阅面板选中变化')
-    // 订阅 2：有插件注册或注销 sidebar.panellist 入口时重画（按钮多了或少了）
-    ctx.effect(() => slots.subscribe('sidebar.panellist', render), 'ui-sidebar: 订阅入口列表变化')
-    return root
+            },
+            label,
+          )
+        }),
+      ),
+    )
   }
 
   // sidebar 槽位由 ui-layout 声明。

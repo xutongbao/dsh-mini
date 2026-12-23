@@ -9,8 +9,8 @@
  *
  * 使用步骤：
  *   1. declare(name, kind)：先声明这个位置存在，以及它能放几个/怎么选
- *   2. register(options, component)：往这个位置里放页面或入口信息
- *   3. renderSlot(name, props, opts)：把位置里的页面画成 DOM（或由侧边栏自己读取列表）
+ *   2. register(options, component)：往这个位置里放 React 组件
+ *   3. renderSlot(name, props, opts)：返回 React 元素，交给上层 React 组件渲染
  *
  * 三种槽位类型：
  *   - single：只能渲染第一个注册项（例如 root、sidebar）
@@ -19,10 +19,18 @@
  *
  * 另外提供 inject(name, fn)：如果槽位还没被声明，就先等着；
  * 等 declare 声明它以后再执行 fn。这样插件加载顺序不同也不会出错。
+ *
+ * 第 4 批：槽位里保存的组件已经是 React 组件，renderSlot 不再拼 DOM，
+ * 而是通过 React.createElement 返回 React 元素，由 ui-renderer 的 React 根统一渲染。
  */
 
-/** 创建一份槽位记录表（整个页面只需要一份，由 ui-slots 插件创建并作为 slots 服务提供） */
-export function createSlotRegistry() {
+/**
+ * 创建一份槽位记录表（整个页面只需要一份，由 ui-slots 插件创建并作为 slots 服务提供）。
+ *
+ * @param {object} React 共享的 React 对象（由 ui-react 插件提供）
+ *         renderSlot 需要用 React.createElement 生成 React 元素，所以创建记录表时传进来。
+ */
+export function createSlotRegistry(React) {
   // ── 内部数据 ────────────────────────────────────────────────────────
 
   /**
@@ -42,7 +50,7 @@ export function createSlotRegistry() {
    *   - label：显示文字
    *   - key：keyed 槽位用来匹配的编号
    *
-   * component 可以是 null：表示只保存 id/order/label 这些文字信息，没有要画的函数。
+   * component 可以是 null：表示只保存 id/order/label 这些文字信息，没有要画的组件。
    * 例如 sidebar.panellist 的入口只存 label/id，按钮由侧边栏自己画。
    */
   const slotEntries = new Map()
@@ -50,7 +58,7 @@ export function createSlotRegistry() {
   /**
    * 记录每个槽位变化时，要通知哪些函数。
    * 数据结构：Map<槽位名, Set<函数>>
-   * 例：ui-sidebar 订阅了 sidebar.panellist，有新入口注册时就会收到通知并重画导航。
+   * 例：ui-sidebar 订阅了 sidebar.panellist，有新入口注册时就会收到通知并重新渲染导航。
    */
   const changeListeners = new Map()
 
@@ -156,18 +164,17 @@ export function createSlotRegistry() {
   /**
    * 往某个槽位里保存一项内容。
    *
-   * 这里的「组件」不是 React 组件，而是一个普通函数：
-   *   (props) => DOM 节点       // 一般用 h() 创建节点
-   * 调用这个函数就能得到一个 DOM 元素。真实 DSH 里对应的才是 React 组件。
+   * 这里的「组件」是 React 组件函数：
+   *   function MyPage() { return React.createElement(...) }
    *
    * register 只负责保存 { options, component }，不会立刻画到页面上；
-   * 之后由 renderSlot 或读取列表的代码（例如 ui-sidebar）来使用。
+   * 之后由 renderSlot 生成 React 元素，交给上层 React 组件渲染。
    *
    * 两种常见用法：
    *
-   *   1) 带页面函数：把「返回 DOM 的函数」放进槽位
+   *   1) 带 React 组件：把页面组件放进槽位
    *      slots.register({ name: 'main', key: 'demo-a' }, DemoPage)
-   *      → 之后 renderSlot('main', {}, { entryKey: 'demo-a' }) 会调用 DemoPage() 并渲染它返回的 DOM
+   *      → 之后 renderSlot('main', {}, { entryKey: 'demo-a' }) 会生成 DemoPage 的 React 元素
    *
    *   2) 只保存文字信息：不传 component
    *      slots.register({ name: 'sidebar.panellist', id: 'demo-a', order: 20, label: '我的演示a' })
@@ -179,7 +186,7 @@ export function createSlotRegistry() {
    *        - id:    这一项的编号（例如侧边栏入口 id，要和 main 的 key 一致）
    *        - order: list 槽位用，数字越小越靠前（例如 0、10、20）
    *        - label: list 槽位用，显示的文字（例如按钮文字）
-   * @param {Function | null} component 返回 DOM 的函数，会接收 props 参数；
+   * @param {Function | null} component React 组件函数；
    *        不传或传 null 表示只保存文字信息，renderSlot 渲染时会跳过这一项
    * @returns {() => void} 注销函数：调用后把这一项从槽位里删掉，并通知监听者重画
    *        （通常会交给 ctx.effect 保存，插件停用时自动执行）
@@ -192,7 +199,7 @@ export function createSlotRegistry() {
     }
 
     const entries = getEntries(name)
-    // 这一项保存的内容：options 是 id/order/label 等信息，component 是返回 DOM 的函数（可为 null）
+    // 这一项保存的内容：options 是 id/order/label 等信息，component 是 React 组件函数（可为 null）
     const entry = { options, component }
     entries.push(entry) // 放进槽位的列表里（只是保存，不会立刻渲染）
 
@@ -243,15 +250,20 @@ export function createSlotRegistry() {
   // ── 5. 渲染槽位 ─────────────────────────────────────────────────────
 
   /**
-   * 调用槽位里保存的函数，把返回的 DOM 节点收集到一个 DocumentFragment 里。
-   * 调用方（例如 AppFrame）可以把它直接 append 到页面容器中。
+   * 把槽位里的 React 组件生成 React 元素，调用方可以直接放进 React.createElement 的 children 里。
+   *
+   * 注意：这里不是直接调用组件函数 component(props)，而是交给 React.createElement。
+   * 原因是 React 组件里可能用 useState/useEffect 等 Hooks，
+   * Hooks 必须由 React 在渲染该组件时调用，不能在外面手动执行组件函数。
    *
    * @param {string} name 槽位名
-   * @param {object} props 传给槽位内函数的数据（例如 { size: 18 }）
+   * @param {object} props 传给槽位内组件的 props（例如 { size: 18 }）
    * @param {{ only?: string, entryKey?: string }} opts 选择条件：
    *        - only：list 槽位只渲染 id 等于它的那一项
    *        - entryKey：keyed 槽位按 key 选一项，例如 main 槽位按当前面板 id
-   * @returns {DocumentFragment} 装好 DOM 节点的片段（可能有 0 个、1 个或多个节点）
+   * @returns {import('react').ReactNode}
+   *          single 槽位返回第一个组件元素（没有组件时返回 null）；
+   *          list / keyed 槽位返回一个 React.Fragment，里面装着选中的组件元素。
    */
   function renderSlot(name, props = {}, opts = {}) {
     const kind = slotKinds.get(name)
@@ -270,20 +282,26 @@ export function createSlotRegistry() {
       list = list.filter((entry) => entry.options.id === opts.only)
     }
 
-    // 逐个调用保存的函数，把它们返回的 DOM 节点放进 fragment
-    const fragment = document.createDocumentFragment()
+    // 逐个把注册的组件变成 React 元素
+    const elements = []
     for (const entry of list) {
       // 只保存了文字信息、没有组件函数的项，跳过不渲染
       if (!entry.component) continue
 
-      const node = entry.component({
+      elements.push(React.createElement(entry.component, {
         ...props,             // 调用方传进来的数据，例如 size / active
+        // key 帮助 React 区分列表里的不同项；切换 main 面板时也会用 key 重新挂载新页面
+        key: entry.options.id ?? entry.options.key ?? elements.length,
         id: entry.options.id, // 当前这一项的 id，组件可能需要知道自己的编号
         renderSlot,           // 把 renderSlot 也传进去，组件内部可以继续渲染其他槽位
-      })
-      if (node) fragment.append(node)
+      }))
     }
-    return fragment
+
+    // single 槽位只可能有一个组件，直接返回这个 React 元素
+    if (kind === 'single') return elements[0] ?? null
+
+    // list / keyed 槽位可能有 0 个或多个组件，用 Fragment 包成一组 React 元素
+    return React.createElement(React.Fragment, null, ...elements)
   }
 
   // 对外提供的 6 个方法

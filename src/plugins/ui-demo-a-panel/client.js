@@ -7,23 +7,27 @@
  *
  * 它的 plugin.json 里写了 "mini": { "toggleable": true }，
  * 所以 Host 会把它标成可启停，插件管理页才会显示它的「停用 / 启用」按钮。
+ *
+ * 第 4 批：DemoPage 也改成 React 组件，直接返回 React 元素。
  */
-import { h } from '/shared/dom.js'
 
-// 只需要 slots 服务
-export const inject = ['slots']
+// 需要 slots 服务（注册页面和入口）和 react 服务
+export const inject = ['slots', 'react']
 
 // 面板编号：同时作为 main 的 key 和 sidebar.panellist 的 id
 export const PANEL_ID = 'demo-a'
 
 export function apply(ctx) {
   const slots = ctx.get('slots')
+  const { React } = ctx.get('react')
 
-  /** 页面函数：返回一个 DOM 元素 */
+  /** 页面 React 组件：返回 React 元素，由 ui-renderer 的 React 根渲染 */
   function DemoPage() {
-    return h('div', { className: 'page' },
-      h('h1', {}, '4这是我自己的面板'),
-      h('p', {}, '改改这个文件保存再刷新，看看效果。'),
+    return React.createElement(
+      'div',
+      { className: 'page' },
+      React.createElement('h1', {}, '4这是我自己的面板'),
+      React.createElement('p', {}, '改改这个文件保存再刷新，看看效果。'),
     )
   }
 
@@ -36,7 +40,7 @@ export function apply(ctx) {
   )
 
   // ── 注册侧边栏入口 ──────────────────────────────────────────────────
-  // 注意：这里没有传页面函数，只保存 id / order / label 这些信息，供 ui-sidebar 读取
+  // 注意：这里没有传组件函数，只保存 id / order / label 这些信息，供 ui-sidebar 读取
   // order: 20 表示排在 order:0「插件」和 order:10「我的演示」之后
   ctx.effect(
     () => slots.inject('sidebar.panellist', () => slots.register({
@@ -47,6 +51,9 @@ export function apply(ctx) {
 
   // ── 模拟一个持续运行、需要关闭的资源：每 5 秒打印一次的心跳定时器 ────
   // 停用插件时，下面 return 的函数会执行 clearInterval，日志停止就说明清理生效了。
+  //
+  // 注意：定时器仍然由插件的 ctx.effect 管理，而不是 React 的 useEffect，
+  // 因为“停用插件”是插件生命周期，不是 React 组件卸载。
   //
   // 保存清理函数的顺序：main 页面 → 侧边栏入口 → 心跳定时器
   // 停用时执行的顺序相反：心跳定时器 → 侧边栏入口 → main 页面
