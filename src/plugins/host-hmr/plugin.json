@@ -1,0 +1,4 @@
+{
+  "name": "host-hmr",
+  "host": "host.mjs"
+}

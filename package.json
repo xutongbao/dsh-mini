@@ -6,8 +6,10 @@
   "description": "一个极小的 DeepSeek Harness 架构复刻版，用来学习「插件清单 + 浏览器插件名单 + 槽位渲染」",
   "scripts": {
     "build:plugins": "node scripts/build-plugins.mjs",
+    "watch:plugins": "node scripts/build-plugins.mjs --watch",
     "build:web": "vite build",
     "typecheck": "tsc --noEmit",
+    "dev": "node scripts/dev.mjs",
     "start": "npm run build:plugins && npm run build:web && node src/host/main.mjs"
   },
   "dependencies": {

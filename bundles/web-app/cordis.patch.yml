@@ -16,6 +16,10 @@
     - id: host-modules
       name: host-modules
 
+    # Host 插件：监听插件文件变化，通过 SSE /__hmr 通知浏览器做插件级热替换
+    - id: host-hmr
+      name: host-hmr
+
     # ── 浏览器端插件名单（带 dsh.client 的插件）──────────────────────
     # ui-react：提供共享 React，放在最前面，让其他界面插件可以 inject: ['react']
     - id: ui-react

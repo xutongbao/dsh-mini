@@ -86,11 +86,18 @@ export function apply(ctx) {
   }
 
   // 注册主区域页面：key 用 PANEL_ID；slots.inject 会等 main 槽位声明后再注册
-  slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, PluginManagerPage))
+  // 用 ctx.effect 包住后，插件被停用或热替换时，旧的页面注册会自动注销
+  ctx.effect(
+    () => slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, PluginManagerPage)),
+    'ui-plugin-manager: 注册 main 页面',
+  )
 
   // 注册侧边栏入口：id 用同一个 PANEL_ID，不传组件函数（只保存 id/order/label 这些信息）
   // order: 0 表示排在入口列表的最前面
-  slots.inject('sidebar.panellist', () => slots.register({
-    name: 'sidebar.panellist', id: PANEL_ID, order: 0, label: '插件',
-  }))
+  ctx.effect(
+    () => slots.inject('sidebar.panellist', () => slots.register({
+      name: 'sidebar.panellist', id: PANEL_ID, order: 0, label: '插件',
+    })),
+    'ui-plugin-manager: 注册侧边栏入口',
+  )
 }
