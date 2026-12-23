@@ -35,12 +35,13 @@
         bundles/base + web-app + profiles/web 的 cordis.patch.yml
                          │  叠加成最终插件行
                          ▼
-       Host 加载 host-modules / host-webserver
+       Host 加载 host-modules / host-webserver / host-hmr
                          │
         host-modules 扫描插件行里带 dsh.client 的
                          │  生成浏览器插件名单
                          ▼
         host-webserver 注入 window.__DSH_BOOT__ 到 HTML
+        host-hmr 用 fs.watch 监听插件文件，提供 SSE /__hmr
                          │
                          ▼
               ② 浏览器：/assets/index-xxx.js（源码 src/web/boot.ts）
@@ -134,8 +135,8 @@
 
 1. `bundles/web-app/cordis.patch.yml` 里有一行 `ui-demo-a-panel`；
 2. `host-modules` 读它的 `plugin.json`，发现有 `dsh.client`，写进 `window.__DSH_BOOT__`；
-3. 浏览器 `boot.ts` 看到名单里有它，`import('/plugins/ui-demo-a-panel/client.js')`；
-4. 模块导出 `inject = ['slots']`，等 `ui-slots` 提供 `slots` 后执行 `apply`；
+3. 浏览器 `boot.ts` 看到名单里有它，`import('/plugins/ui-demo-a-panel/client.js')`；之后保存 `client.jsx` 时，`host-hmr` 推送 SSE，`boot.ts` 用带 `?rev=` 的新地址重新 import 并替换这个插件；
+4. 模块导出 `inject = ['slots', 'react']`，等 `ui-slots` 和 `ui-react` 提供服务后执行 `apply`；
 5. `apply` 里做了两次注册：
    - `main` 槽位，`key: 'demo-a'` → 页面组件 `DemoPage`；
    - `sidebar.panellist` 槽位，`id: 'demo-a'`，`order: 20`，`label: '我的演示a'`；
@@ -190,7 +191,10 @@ A：没有 URL 路由。主区域切换就是 `layout.activePanelId` 变了，�
 A：因为插件是「按名单开业」的。加一行 YAML 就多一个插件，删一行就少一个，宿主代码一行都不用改。
 
 **Q：为什么改完代码刷新就能看到？**
-A：因为 `host-webserver` 每次都从磁盘读 `entry` 指向的文件和静态文件，浏览器动态 import 也没有长期缓存；如果改了 `client.jsx`，需要先重新执行 `npm start`（或 `npm run build:plugins`）生成新的 `lib/client.js`。
+A：因为 `host-webserver` 每次都从磁盘读 `entry` 指向的文件和静态文件，而且插件响应带 `cache-control: no-store`；如果改了 `client.jsx`，需要先有新的 `lib/client.js`。用 `npm run dev` 时 esbuild 会自动重新生成，`host-hmr` 再通过 SSE 通知浏览器：面板插件直接热替换，基础插件整页刷新。
+
+**Q：热替换为什么不刷新整页？**
+A：浏览器收到 `{ type: 'rebuilt', id, rev }` 后，先 `import('/plugins/<id>/client.js?rev=' + rev)` 加载新模块，再对旧插件调用 `dispose()`（执行 `ctx.effect` 清理槽位注册和定时器），最后用新定义重新 `ctx.plugin()`。`AppFrame` 和 `ui-sidebar` 订阅了槽位变化，所以界面自动更新。
 
 ---
 

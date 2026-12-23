@@ -1,5 +1,5 @@
 /**
- * 插件 JSX 构建脚本（第 5 批）。
+ * 插件 JSX 构建脚本（第 5 批，第 6 批扩展为所有界面插件）。
  *
  * 当前浏览器直接加载插件的 client.js，浏览器不认识 JSX。
  * 所以这个脚本只做一件事：
@@ -7,11 +7,16 @@
  *   用 esbuild 转换成普通 JS
  *   输出到 src/plugins/<插件>/lib/client.js
  *
+ * 用法：
+ *   node scripts/build-plugins.mjs          # 构建一次后退出（npm run build:plugins）
+ *   node scripts/build-plugins.mjs --watch  # 监听变化，保存后自动重新生成（npm run watch:plugins）
+ *
  * 注意：
  *   - 只做 JSX -> JS 的语法转换
  *   - 不打包 npm 依赖（bundle: false）
  *   - 不处理 TypeScript
  *   - import 路径保持原样，例如 '/shared/dom.js'、'/assets/react.js'
+ *   - 监听模式下新增插件目录需要重启一次监听脚本
  *
  * 转换后 plugin.json 的 dsh.client.entry 要指向 lib/client.js，
  * host-modules 扫描时会把这个路径交给 host-webserver 读取。
@@ -20,15 +25,16 @@ import { existsSync } from 'node:fs'
 import { mkdir, readdir } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build } from 'esbuild'
+import { build as esbuildBuild, context } from 'esbuild'
 
 // 当前文件在 scripts/ 下，向上两级就是项目根目录
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pluginsDir = join(rootDir, 'src/plugins')
+const watchMode = process.argv.includes('--watch')
 
-// 扫描 src/plugins 下所有插件目录
+// 扫描 src/plugins 下所有包含 client.jsx 的插件目录
 const entries = await readdir(pluginsDir, { withFileTypes: true })
-let builtCount = 0
+const builds = []
 
 for (const entry of entries) {
   if (!entry.isDirectory()) continue
@@ -41,7 +47,12 @@ for (const entry of entries) {
   const outFile = join(pluginDir, 'lib/client.js')
   await mkdir(dirname(outFile), { recursive: true })
 
-  await build({
+  builds.push({ name: entry.name, sourceFile, outFile })
+}
+
+/** 每个插件共用的 esbuild 配置 */
+function createOptions(sourceFile, outFile) {
+  return {
     // 入口是 JSX 源文件
     entryPoints: [sourceFile],
     // 输出普通 JS 文件，给 host-webserver 直接返回给浏览器
@@ -60,12 +71,42 @@ for (const entry of entries) {
     banner: {
       js: '// 此文件由 scripts/build-plugins.mjs 根据 client.jsx 自动生成，请不要直接修改它',
     },
-  })
-
-  console.log(`[build-plugins] ${entry.name}: client.jsx -> lib/client.js`)
-  builtCount += 1
+  }
 }
 
-if (builtCount === 0) {
-  console.log('[build-plugins] 没有找到需要构建的 client.jsx')
+if (watchMode) {
+  // ── 监听模式：先构建一次，之后文件一保存就自动重新生成 ────────────────
+  for (const item of builds) {
+    const ctx = await context({
+      ...createOptions(item.sourceFile, item.outFile),
+      plugins: [{
+        name: 'watch-log',
+        setup(buildApi) {
+          // 每次构建完成后打印日志；有语法错误时 esbuild 会自己打印错误信息
+          buildApi.onEnd((result) => {
+            if (result.errors.length === 0) {
+              console.log(`[build-plugins] ${item.name}: client.jsx -> lib/client.js（已更新）`)
+            }
+          })
+        },
+      }],
+    })
+    await ctx.watch()
+  }
+
+  if (builds.length === 0) {
+    console.log('[build-plugins] 没有找到需要构建的 client.jsx')
+  } else {
+    console.log(`[build-plugins] 正在监听 ${builds.length} 个 client.jsx，保存后按浏览器刷新即可；按 Ctrl+C 退出`)
+  }
+} else {
+  // ── 单次构建模式：和以前一样，构建完就退出 ────────────────────────────
+  for (const item of builds) {
+    await esbuildBuild(createOptions(item.sourceFile, item.outFile))
+    console.log(`[build-plugins] ${item.name}: client.jsx -> lib/client.js`)
+  }
+
+  if (builds.length === 0) {
+    console.log('[build-plugins] 没有找到需要构建的 client.jsx')
+  }
 }

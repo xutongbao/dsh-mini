@@ -34,11 +34,29 @@ export function apply(ctx, { config, rootDir }) {
   const port = config.port ?? 3100             // YAML 没写 port 就用 3100
   const title = config.title ?? 'Mini Harness' // YAML 没写 title 就用默认标题
 
+  // 允许其他 Host 插件注册自定义路由，例如 host-hmr 的 /__hmr 热更新 SSE 通道。
+  // 对应 DSH 里 webserver 提供的路由注册能力，这里只保留最小的一个 Map。
+  const customRoutes = new Map() // 路径 → 处理函数 (req, res) => void
+  ctx.provide('webServer', {
+    /** 注册一个自定义路径；返回取消注册函数 */
+    route(pathname, handler) {
+      customRoutes.set(pathname, handler)
+      return () => customRoutes.delete(pathname)
+    },
+  })
+
   // 创建 HTTP 服务。每收到一个请求，就执行一次这个 async 函数
   const server = createServer(async (req, res) => {
     try {
       // 取出请求路径，例如 /assets/index-xxx.js；同时去掉查询参数、处理中文等编码
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
+
+      // ── 情况 0：其他插件注册的自定义路由（例如 /__hmr）──────────────
+      const customHandler = customRoutes.get(pathname)
+      if (customHandler) {
+        await customHandler(req, res)
+        return
+      }
 
       // ── 情况 1：请求首页 ───────────────────────────────────────────
       if (pathname === '/' || pathname === '/index.html') {
@@ -65,7 +83,11 @@ export function apply(ctx, { config, rootDir }) {
           res.end(`找不到插件：${id}`)
           return
         }
-        res.writeHead(200, { 'content-type': MIME['.js'] })
+        res.writeHead(200, {
+          'content-type': MIME['.js'],
+          // 不使用浏览器缓存：插件更新后，无论 URL 有没有带 ?rev=，都能拿到磁盘上的最新文件
+          'cache-control': 'no-store',
+        })
         res.end(await readFile(file)) // 每次请求都从磁盘读取，所以改完文件刷新页面就能看到
         return
       }

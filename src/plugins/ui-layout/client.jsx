@@ -81,6 +81,15 @@ export function apply(ctx) {
     // 用 useState 保存当前选中的面板 id，初始值来自 layout.activePanelId
     const [activePanelId, setActivePanelId] = React.useState(() => layout.activePanelId)
 
+    // 主区域槽位里的页面组件可能被插件级热替换：
+    // 旧插件 dispose 会注销 main 页面，新插件 apply 会重新注册 main 页面；
+    // 这里订阅 main 槽位的变化，让 AppFrame 重新执行 renderSlot('main', ...) 拿到新组件。
+    const [, setMainSlotVersion] = React.useState(0)
+    React.useEffect(
+      () => slots.subscribe('main', () => setMainSlotVersion((version) => version + 1)),
+      [slots],
+    )
+
     // useEffect 在组件挂载后订阅 layout 的变化：
     //   - 点击侧边栏切换面板时，layout.selectPanel 会通知这里
     //   - setActivePanelId 更新状态，React 自动重新渲染 AppFrame

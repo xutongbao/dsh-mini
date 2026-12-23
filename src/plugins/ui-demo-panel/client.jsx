@@ -36,7 +36,7 @@ export function apply(ctx) {
   function DemoPage() {
     return (
       <div className="page">
-        <h1>3这是我自己的面板</h1>
+        <h1>3这是我自己的面板16</h1>
         <p>改改这个文件保存再刷新，看看效果。</p>
         <p>这个页面由 JSX 编写，经 esbuild 转换后交给 React 槽位渲染。</p>
       </div>

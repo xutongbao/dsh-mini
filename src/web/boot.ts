@@ -48,6 +48,13 @@ interface PluginHandle {
   dispose: () => void
 }
 
+/** Host 通过 SSE 推过来的热更新消息 */
+interface HmrMessage {
+  type: string             // 目前只有 'rebuilt'：某个插件文件已重新生成
+  id?: string              // 更新的插件 id，例如 'ui-demo-panel'
+  rev?: string             // 这次构建的版本号，用来拼到 import 地址后避免命中缓存
+}
+
 // 告诉 TypeScript：window 上还有 Host 注入的启动名单和调试用的全局清理函数
 declare global {
   interface Window {
@@ -72,21 +79,34 @@ async function start() {
   // 1. 创建浏览器端的根 ctx（迷你 Cordis）
   const ctx = createContext()
 
-  // 插件文件只 import 一次，加载后的插件定义缓存起来，停用后再启用时直接复用
+  // 插件文件只 import 一次，加载后的插件定义缓存起来，停用后再启用时直接复用；
+  // 热更新时会把新代码的插件定义覆盖进这个缓存
   const defs = new Map<string, PluginDefinition>()    // 插件 id → 插件定义
   const handles = new Map<string, PluginHandle>()     // 插件 id → 正在运行的插件控制对象（停用后从这里删除）
+  const revisions = new Map<string, string>()         // 插件 id → 最近一次热替换的版本号（避免同一个版本重复替换）
+
+  // 只有“叶子面板插件”做插件级热替换：
+  // 它们用 ctx.effect 完整登记了槽位注册，dispose() 能把页面和入口清干净，重新 apply() 就会注册新组件。
+  // 其余插件负责提供全局服务或声明槽位，直接替换会破坏其他插件的依赖，改动时整页刷新更安全。
+  const HOT_RELOADABLE = new Set(['ui-demo-panel', 'ui-demo-a-panel', 'ui-plugin-manager'])
 
   /**
    * 按 id 取得插件定义：
-   *   - 已经在 defs 里缓存过，直接返回
+   *   - 没有传 rev 且 defs 里已经缓存过，直接返回
    *   - 否则从 bootData.plugins 里找到这个插件的 url，用浏览器动态 import 加载 client.js
    *   - 把模块导出的 inject、apply 组装成 context.js 需要的对象
    *
+   * rev 是热更新时 Host 给的版本号：
+   *   浏览器会按完整的 import 地址缓存模块，同一个地址不会再次下载执行；
+   *   所以热更新要在地址后拼 ?rev=版本号，让浏览器把它当成一个全新的模块文件。
+   *
    * 注意：浏览器端没有传 meta，所以浏览器插件的 apply 只有第一个参数 ctx。
    */
-  async function loadDefinition(id: string): Promise<PluginDefinition> {
-    const cached = defs.get(id)
-    if (cached) return cached
+  async function loadDefinition(id: string, rev?: string): Promise<PluginDefinition> {
+    if (rev === undefined) {
+      const cached = defs.get(id)
+      if (cached) return cached
+    }
 
     const item = bootData.plugins.find((p) => p.id === id)
     if (!item) throw new Error(`找不到插件：${id}`)
@@ -94,7 +114,8 @@ async function start() {
     // 浏览器的动态 import：请求 /plugins/<id>/client.js 并执行这个模块。
     // item.url 是运行时从 window.__DSH_BOOT__ 读出来的地址，Vite 打包时不需要分析它；
     // /* @vite-ignore */ 告诉 Vite 保留这行动态 import，不要尝试提前把插件打进外壳。
-    const mod: { inject?: string[]; apply: PluginDefinition['apply'] } = await import(/* @vite-ignore */ item.url)
+    const url = rev === undefined ? item.url : `${item.url}?rev=${encodeURIComponent(rev)}`
+    const mod: { inject?: string[]; apply: PluginDefinition['apply'] } = await import(/* @vite-ignore */ url)
 
     const def: PluginDefinition = {
       id: item.id,
@@ -147,6 +168,50 @@ async function start() {
   }
   ctx.provide('pluginControl', pluginControl)
 
+  // ── 插件级热替换：对应 DSH 的 entries.reload(id, rev) ────────────────
+  /**
+   * 用新版本代码替换一个正在运行的插件：
+   *   1. 先用带 ?rev= 的地址加载新代码（加载失败时旧插件还在运行）
+   *   2. dispose() 旧插件，执行它用 ctx.effect 登记的清理函数
+   *      → 槽位里的页面和入口被注销，槽位通知侧边栏和 AppFrame 重新渲染
+   *   3. 用新插件定义重新 ctx.plugin()，apply() 重新注册页面和入口
+   *
+   * 如果插件当前处于“已停用”状态（handles 里没有它）：
+   *   只更新 defs 里的新定义，保持停用，等用户点「启用」时直接用新代码。
+   */
+  async function reloadPlugin(id: string, rev: string): Promise<void> {
+    if (!HOT_RELOADABLE.has(id)) {
+      // 基础插件提供全局服务或声明槽位，不能简单 dispose 后重来；
+      // 它的文件更新时直接刷新整页，让所有插件从头加载一次
+      console.log(`[hmr] ${id} 是基础插件，整页刷新以加载新代码`)
+      location.reload()
+      return
+    }
+
+    if (revisions.get(id) === rev) return // 同一个版本已经替换过，忽略重复消息
+
+    // 先加载新代码：新旧模块地址不同，浏览器会重新请求并执行
+    const nextDef = await loadDefinition(id, rev)
+    const oldHandle = handles.get(id)
+    if (oldHandle) {
+      oldHandle.dispose()
+      handles.delete(id)
+      handles.set(id, ctx.plugin(nextDef))
+    }
+    revisions.set(id, rev)
+    console.log(`[hmr] 已热替换插件：${id}（rev=${rev}）`)
+  }
+
+  // 所有热替换排成队列依次执行，避免两个插件同时更新时互相打断
+  let reloadQueue: Promise<void> = Promise.resolve()
+  function enqueueReload(id: string, rev: string): void {
+    reloadQueue = reloadQueue
+      .then(() => reloadPlugin(id, rev))
+      .catch((error: unknown) => {
+        console.error(`[hmr] 热替换 ${id} 失败：`, error)
+      })
+  }
+
   // 3. 按 Host 给的名单逐个加载并启动插件
   //    虽然这里是按顺序调用 import，但插件什么时候执行 apply 由 inject 决定：
   //    例如 ui-renderer 声明 inject: ['slots']，它会等 ui-slots 调用 provide('slots', ...) 后才执行 apply。
@@ -167,9 +232,30 @@ async function start() {
     console.log('[boot] 界面挂载完成')
   })
 
-  // 5. 一次性停用整个页面里的所有插件（相当于退出应用）
+  // 5. 连接 Host 的热更新通道（SSE 长连接）
+  //    Host 的 host-hmr 插件发现插件文件变化后，会推送：
+  //      data: {"type":"rebuilt","id":"ui-demo-panel","rev":"a1b2c3d4e5"}
+  const source = new EventSource('/__hmr')
+  source.onopen = () => console.log('[hmr] 已连接热更新通道')
+  source.onmessage = (event: MessageEvent) => {
+    try {
+      const message = JSON.parse(event.data) as HmrMessage
+      if (message.type === 'rebuilt' && message.id && message.rev) {
+        console.log(`[hmr] 收到插件更新：${message.id}（rev=${message.rev}）`)
+        enqueueReload(message.id, message.rev)
+      }
+    } catch (error) {
+      console.error('[hmr] 无法解析热更新消息：', error)
+    }
+  }
+  source.onerror = () => console.warn('[hmr] 热更新连接断开，浏览器会自动重连')
+
+  // 6. 一次性停用整个页面里的所有插件（相当于退出应用）
   //    平时更常用的是上面 pluginControl 里的单个插件停用/启用
-  window.__miniDispose = () => ctx.dispose()
+  window.__miniDispose = () => {
+    source.close()
+    ctx.dispose()
+  }
   console.log('[boot] 打开「插件」页，可以停用/启用「我的演示a」，观察 ctx.effect 的真实清理过程')
 }
 
