@@ -4,6 +4,9 @@
  *   - src/web/boot.ts
  *   - src/web/styles.css
  *
+ * 另外还会把共享 React 单独打包成 dist/assets/react.js（固定文件名），
+ * 供 ui-react 插件在浏览器运行时 import。
+ *
  * 插件的 client.js 不由 Vite 打包，仍然由 host-webserver 原样返回，
  * 然后由 boot.ts 在浏览器里动态 import。
  *
@@ -27,8 +30,22 @@ export default defineConfig({
     // 每次构建前清空 dist，避免留下上一次的旧文件
     emptyOutDir: true,
     rollupOptions: {
-      // 入口 HTML：Vite 会沿着里面的 <script> 和 <link> 找到要打包的 js/css
-      input: fileURLToPath(new URL('./src/web/index.html', import.meta.url)),
+      // 保留入口文件 export 出来的内容：
+      // react-entry.js 导出的是给浏览器直接 import 的函数，不能被 Rollup 当成没用的代码删掉
+      preserveEntrySignatures: 'exports-only',
+      input: {
+        // 入口 1：页面 HTML。Vite 会沿着里面的 <script> 和 <link> 找到 boot.ts 和 CSS
+        index: fileURLToPath(new URL('./src/web/index.html', import.meta.url)),
+        // 入口 2：共享 React。打包后供 ui-react 插件直接 import
+        react: fileURLToPath(new URL('./src/web/react-entry.js', import.meta.url)),
+      },
+      output: {
+        // 页面入口保留 hash 文件名，修改后浏览器会重新下载；
+        // React 入口使用固定文件名 /assets/react.js，因为普通插件 client.js 里要写死这个地址
+        entryFileNames: (chunk) => (
+          chunk.name === 'react' ? 'assets/react.js' : 'assets/[name]-[hash].js'
+        ),
+      },
     },
   },
 })

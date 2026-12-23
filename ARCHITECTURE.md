@@ -47,7 +47,7 @@
    逐个 import('/plugins/<id>/client.js') → 放进迷你 Cordis
                          │  按 inject 依赖自动激活
                          ▼
-   ui-slots / ui-renderer / ui-layout / ui-sidebar / 各种面板插件
+   ui-react（提供共享 React）/ ui-slots / ui-renderer / ui-layout / ui-sidebar / 各种面板插件
                          │  各自 register 到槽位
                          ▼
         ui-renderer.mount(#root)

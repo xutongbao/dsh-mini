@@ -17,6 +17,10 @@
       name: host-modules
 
     # ── 浏览器端插件名单（带 dsh.client 的插件）──────────────────────
+    # ui-react：提供共享 React，放在最前面，让其他界面插件可以 inject: ['react']
+    - id: ui-react
+      name: ui-react
+
     - id: ui-slots
       name: ui-slots
 

@@ -1,0 +1,4 @@
+{
+  "name": "ui-react",
+  "dsh": { "client": { "platform": "web", "entry": "client.js" } }
+}
