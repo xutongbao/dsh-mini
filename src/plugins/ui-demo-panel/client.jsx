@@ -7,8 +7,12 @@
  *   2. 往 main 槽位注册 React 页面组件（key = PANEL_ID）
  *   3. 往 sidebar.panellist 槽位保存入口信息（id = PANEL_ID，order 决定显示顺序）
  *
- * 第 4 批：槽位系统本身已经改成 React 渲染，
- * 所以这里不再需要先建 div 再 createRoot 的临时桥接，DemoPage 直接返回 React 元素即可。
+ * 第 5 批：这个插件改用 JSX 写 React 组件。
+ * 浏览器不认识 JSX，所以源码是 client.jsx，需要先执行 npm run build:plugins，
+ * 由 scripts/build-plugins.mjs 用 esbuild 转换成 lib/client.js；
+ * plugin.json 里的 entry 也指向 lib/client.js。
+ *
+ * 转换只影响 JSX 语法，仍然不需要 TypeScript。
  */
 
 // 需要 slots 服务（注册页面和入口）和 react 服务（由 ui-react 提供）
@@ -20,21 +24,22 @@ export const PANEL_ID = 'demo'
 export function apply(ctx) {
   const slots = ctx.get('slots')
   // 从 ui-react 提供的 react 服务里取出共享 React
+  // 下面 JSX 会被 esbuild 转换成 React.createElement(...)，所以需要这个 React 变量
   const { React } = ctx.get('react')
 
   /**
-   * 页面 React 组件：用 React.createElement 创建元素。
+   * 页面 React 组件：直接使用 JSX 写元素。
    *
-   * 目前插件 client.js 没有经过构建，浏览器不认识 JSX（<div>...</div>），
-   * 所以先用 React.createElement 的写法。以后加 JSX 构建时可以换成 JSX。
+   * 构建后大约会变成：
+   *   React.createElement('div', { className: 'page' }, ...)
    */
   function DemoPage() {
-    return React.createElement(
-      'div',
-      { className: 'page' },
-      React.createElement('h1', {}, '3这是我自己的面板'),
-      React.createElement('p', {}, '改改这个文件保存再刷新，看看效果。'),
-      React.createElement('p', {}, '这个页面由 React 槽位直接渲染，不再需要临时容器桥接。'),
+    return (
+      <div className="page">
+        <h1>3这是我自己的面板</h1>
+        <p>改改这个文件保存再刷新，看看效果。</p>
+        <p>这个页面由 JSX 编写，经 esbuild 转换后交给 React 槽位渲染。</p>
+      </div>
     )
   }
 
