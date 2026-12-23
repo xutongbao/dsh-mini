@@ -9,6 +9,7 @@
  *
  * 第 4 批：SidebarRoot 改成 React 组件；
  * 不再用 h() 和 replaceChildren() 手动重画，而是用 useState 保存数据、用 useEffect 订阅变化。
+ * 第 6 批：源码从 client.js（React.createElement）改成 client.jsx（JSX）。
  */
 
 // 需要 slots 服务（注册入口、读取列表）、layout 服务（切换面板、读取当前选中项）和 react 服务
@@ -44,35 +45,32 @@ export function apply(ctx) {
       [slots],
     )
 
-    return React.createElement(
-      'div',
-      { className: 'sidebar' },
-      // 品牌按钮：点击后 selectPanel(null)，回到默认的 conversation 页面
-      React.createElement(
-        'button',
-        { className: 'brand', onClick: () => layout.selectPanel(null) },
-        '迷你 Harness',
-      ),
-      React.createElement(
-        'nav',
-        { className: 'sidebar-nav' },
-        // 槽位记录表已经按 order 排好序。
-        // 这里只读取每条注册信息里的 id 和 label，不需要组件函数。
-        entries.map(({ options }) => {
-          const { id, label = id } = options // 没写 label 时就用 id 当按钮文字
-          const active = activePanelId === id // 当前选中的入口加高亮样式
-          return React.createElement(
-            'button',
-            {
+    return (
+      <div className="sidebar">
+        {/* 品牌按钮：点击后 selectPanel(null)，回到默认的 conversation 页面 */}
+        <button className="brand" onClick={() => layout.selectPanel(null)}>
+          迷你 Harness
+        </button>
+        <nav className="sidebar-nav">
+          {/* 槽位记录表已经按 order 排好序。
+              这里只读取每条注册信息里的 id 和 label，不需要组件函数。 */}
+          {entries.map(({ options }) => {
+            const { id, label = id } = options // 没写 label 时就用 id 当按钮文字
+            const active = activePanelId === id // 当前选中的入口加高亮样式
+            return (
               // key 帮助 React 区分入口列表里的每一个按钮
-              key: id,
-              className: `panel-row${active ? ' active' : ''}`,
-              onClick: () => layout.selectPanel(id), // 用同一个 id 去 main 槽位找页面
-            },
-            label,
-          )
-        }),
-      ),
+              // onClick 用同一个 id 去 main 槽位找页面
+              <button
+                key={id}
+                className={`panel-row${active ? ' active' : ''}`}
+                onClick={() => layout.selectPanel(id)}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </nav>
+      </div>
     )
   }
 

@@ -132,7 +132,7 @@ dsh-mini/
 {
   "name": "ui-demo-a-panel",
   "mini": { "toggleable": true },
-  "dsh": { "client": { "platform": "web", "entry": "client.js" } }
+  "dsh": { "client": { "platform": "web", "entry": "lib/client.js" } }
 }
 ```
 
@@ -183,7 +183,7 @@ Node（Host）                               浏览器
 │ host-webserver      │  HTTP 响应 HTML  │ ui-slots             │
 │ host-modules        │ ───────────────→ │ ui-renderer          │
 │ src/plugins/*/host  │  注入 __DSH_BOOT__│ ui-layout / ui-sidebar│
-└─────────────────────┘                  │ ui-*-panel/client.js │
+└─────────────────────┘                  │ ui-*-panel/client.jsx│
                                          └──────────────────────┘
 ```
 
@@ -309,9 +309,9 @@ layout.selectPanel: main panel "xxx" is not registered
 
 别从 `main.mjs` 开始啃，容易迷路。按「界面 → 注册 → 渲染 → 启动」倒推：
 
-1. **最小插件** `src/plugins/ui-demo-panel/client.js`：两次 `slots.register`，看懂它就看懂了所有入口；
-2. **侧边栏怎么接客** `src/plugins/ui-sidebar/client.js`：`entriesOfSlot`、`selectPanel`、`subscribe`；
-3. **舞台怎么换节目** `src/plugins/ui-layout/client.js`：三个 `declare`、`AppFrame`、带 `entryKey` 的 `renderSlot`；
+1. **最小插件** `src/plugins/ui-demo-panel/client.jsx`：两次 `slots.register`，看懂它就看懂了所有入口；
+2. **侧边栏怎么接客** `src/plugins/ui-sidebar/client.jsx`：`entriesOfSlot`、`selectPanel`、`subscribe`；
+3. **舞台怎么换节目** `src/plugins/ui-layout/client.jsx`：三个 `declare`、`AppFrame`、带 `entryKey` 的 `renderSlot`；
 4. **拼图板本身** `src/shared/slots.js`：`declare` / `register` / `inject` / `renderSlot` 的实现；
 5. **插件运行时** `src/shared/context.js` + `src/web/boot.ts`：`provide` / `inject` / `plugin` / `scope` / `effect`；
 6. **物业** `src/host/main.mjs`、`patch.mjs`、`host-modules`、`host-webserver` 和三份 YAML。

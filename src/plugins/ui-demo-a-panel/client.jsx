@@ -8,7 +8,9 @@
  * 它的 plugin.json 里写了 "mini": { "toggleable": true }，
  * 所以 Host 会把它标成可启停，插件管理页才会显示它的「停用 / 启用」按钮。
  *
- * 第 4 批：DemoPage 也改成 React 组件，直接返回 React 元素。
+ * 第 4 批：DemoPage 改成 React 组件。
+ * 第 6 批：源码从 client.js（React.createElement）改成 client.jsx（JSX），
+ *          由 scripts/build-plugins.mjs 转换成 lib/client.js 后再交给浏览器。
  */
 
 // 需要 slots 服务（注册页面和入口）和 react 服务
@@ -21,13 +23,13 @@ export function apply(ctx) {
   const slots = ctx.get('slots')
   const { React } = ctx.get('react')
 
-  /** 页面 React 组件：返回 React 元素，由 ui-renderer 的 React 根渲染 */
+  /** 页面 React 组件：返回 JSX 写成的 React 元素，由 ui-renderer 的 React 根渲染 */
   function DemoPage() {
-    return React.createElement(
-      'div',
-      { className: 'page' },
-      React.createElement('h1', {}, '4这是我自己的面板'),
-      React.createElement('p', {}, '改改这个文件保存再刷新，看看效果。'),
+    return (
+      <div className="page">
+        <h1>4这是我自己的面板</h1>
+        <p>改改这个文件保存再刷新，看看效果。</p>
+      </div>
     )
   }
 

@@ -9,9 +9,10 @@
  *
  * 第 4 批：AppFrame 和 ConversationPage 改成 React 组件；
  * 不再用 h() 手动创建 DOM，也不再在 AppFrame 内部用 ctx.effect 订阅 layout。
+ * 第 6 批：源码从 client.js（React.createElement）改成 client.jsx（JSX）。
  */
 
-// 需要 slots 服务（声明槽位、注册页面）和 react 服务（创建 React 元素、使用 Hooks）
+// 需要 slots 服务（声明槽位、注册页面）和 react 服务（使用 Hooks；JSX 会转成 React.createElement）
 export const inject = ['slots', 'react']
 
 export function apply(ctx) {
@@ -65,11 +66,11 @@ export function apply(ctx) {
   // ── 3. 默认对话页 ───────────────────────────────────────────────────
   // key 为 'conversation'；activePanelId 为 null 时 AppFrame 就显示这一页
   function ConversationPage() {
-    return React.createElement(
-      'div',
-      { className: 'page' },
-      React.createElement('h1', {}, '1欢迎使用迷你版 Harness'),
-      React.createElement('p', {}, '点击左侧的「插件」或「我的演示」，观察主区域怎么切换。'),
+    return (
+      <div className="page">
+        <h1>1欢迎使用迷你版 Harness</h1>
+        <p>点击左侧的「插件」或「我的演示」，观察主区域怎么切换。</p>
+      </div>
     )
   }
   slots.register({ name: 'main', key: 'conversation' }, ConversationPage)
@@ -89,22 +90,18 @@ export function apply(ctx) {
       [layout],
     )
 
-    return React.createElement(
-      'div',
-      { className: 'app-frame' },
-      // 左边的容器：里面放 sidebar 槽位返回的 React 组件元素
-      React.createElement(
-        'aside',
-        { className: 'sidebar-column' },
-        renderSlot('sidebar', {}),
-      ),
-      // 右边的容器：里面放 main 槽位返回的 React 组件元素
-      // activePanelId 为 null 时用 'conversation' 作为 key
-      React.createElement(
-        'main',
-        { className: 'main-column' },
-        renderSlot('main', {}, { entryKey: activePanelId ?? 'conversation' }),
-      ),
+    return (
+      <div className="app-frame">
+        {/* 左边的容器：里面放 sidebar 槽位返回的 React 组件元素 */}
+        <aside className="sidebar-column">
+          {renderSlot('sidebar', {})}
+        </aside>
+        {/* 右边的容器：里面放 main 槽位返回的 React 组件元素
+            activePanelId 为 null 时用 'conversation' 作为 key */}
+        <main className="main-column">
+          {renderSlot('main', {}, { entryKey: activePanelId ?? 'conversation' })}
+        </main>
+      </div>
     )
   }
   slots.register({ name: 'root' }, AppFrame)

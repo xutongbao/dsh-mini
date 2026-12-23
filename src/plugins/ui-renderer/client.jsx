@@ -9,6 +9,7 @@
  * 对应 DSH 的 packages/client/ui-renderer：整个应用只有这一个挂载入口。
  *
  * 第 4 批：从 container.replaceChildren(renderSlot(...)) 改成 ReactDOMClient.createRoot(container).render(...)。
+ * 第 6 批：源码从 client.js 改成 client.jsx（JSX）。
  */
 export const inject = ['slots', 'react']
 
@@ -32,7 +33,7 @@ export function apply(ctx) {
       container.replaceChildren()
       const root = ReactDOMClient.createRoot(container)
       // RootView 返回 root 槽位里的组件（也就是 ui-layout 的 AppFrame）
-      root.render(React.createElement(RootView))
+      root.render(<RootView />)
     },
   })
 }
