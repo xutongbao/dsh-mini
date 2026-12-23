@@ -1,3 +1,6 @@
 node_modules/
 .DS_Store
 *.log
+# 构建产物（npm start 会自动重新生成）
+dist/
+src/plugins/*/lib/
