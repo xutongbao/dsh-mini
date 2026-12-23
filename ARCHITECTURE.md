@@ -43,7 +43,7 @@
         host-webserver 注入 window.__DSH_BOOT__ 到 HTML
                          │
                          ▼
-              ② 浏览器：/assets/index-xxx.js（源码 src/web/boot.js）
+              ② 浏览器：/assets/index-xxx.js（源码 src/web/boot.ts）
    逐个 import('/plugins/<id>/client.js') → 放进迷你 Cordis
                          │  按 inject 依赖自动激活
                          ▼
@@ -133,7 +133,7 @@
 
 1. `bundles/web-app/cordis.patch.yml` 里有一行 `ui-demo-a-panel`；
 2. `host-modules` 读它的 `plugin.json`，发现有 `dsh.client`，写进 `window.__DSH_BOOT__`；
-3. 浏览器 `boot.js` 看到名单里有它，`import('/plugins/ui-demo-a-panel/client.js')`；
+3. 浏览器 `boot.ts` 看到名单里有它，`import('/plugins/ui-demo-a-panel/client.js')`；
 4. 模块导出 `inject = ['slots']`，等 `ui-slots` 提供 `slots` 后执行 `apply`；
 5. `apply` 里做了两次注册：
    - `main` 槽位，`key: 'demo-a'` → 页面组件 `DemoPage`；
@@ -162,7 +162,7 @@ layout.selectPanel: main panel "xxx" is not registered
 3. **看舞台怎么换节目**：`src/plugins/ui-layout/client.js`
    看 `declare` 的三个槽位和 `renderSlot('main', ..., { entryKey })`；
 4. **看拼图板本身**：`src/shared/slots.js`（不到 60 行）；
-5. **看插件的自我修养**：`src/shared/context.js` + `src/web/boot.js`；
+5. **看插件的自我修养**：`src/shared/context.js` + `src/web/boot.ts`；
 6. **最后再看物业**：`src/host/main.mjs`、`patch.mjs`、`host-modules`、`host-webserver` 和三个 YAML。
 
 读的时候带着三个问题：

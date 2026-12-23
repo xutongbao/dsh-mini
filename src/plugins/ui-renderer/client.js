@@ -2,7 +2,7 @@
  * ui-renderer：负责把页面真正画到 DOM 上的插件。
  * 它只做一件事：把 root 槽位里的组件渲染到 #root 容器里。
  *
- * 它提供 uiRenderer 服务；boot.js 等这个服务可用后调用 uiRenderer.mount(#root)。
+ * 它提供 uiRenderer 服务；boot.ts 等这个服务可用后调用 uiRenderer.mount(#root)。
  * 页面上的侧边栏和主区域不是在这里直接画的，而是由 root 槽位里的 AppFrame
  * 再调用 renderSlot('sidebar') 和 renderSlot('main') 一步步画出来。
  *

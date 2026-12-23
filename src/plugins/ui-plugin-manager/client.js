@@ -12,7 +12,7 @@
  */
 import { h } from '/shared/dom.js'
 
-// 需要 slots 服务（注册页面和入口）和 boot.js 提供的插件启停服务
+// 需要 slots 服务（注册页面和入口）和 boot.ts 提供的插件启停服务
 export const inject = ['slots', 'pluginControl']
 
 // 统一编号：main 的 key 和侧边栏入口的 id 都必须用这个值，否则点击时会报错

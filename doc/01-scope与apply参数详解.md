@@ -93,7 +93,7 @@ ctx.plugin({
 
 ### 2. 浏览器端
 
-`src/web/boot.js` 里：
+`src/web/boot.ts` 里：
 
 ```js
 const mod = await import(item.url)
@@ -104,7 +104,7 @@ const def = { id: item.id, name: item.name, inject: mod.inject ?? [], apply: mod
 
 > 这也是为什么浏览器插件的 `apply` 都只写一个参数 `apply(ctx)`。
 > 如果浏览器插件写 `apply(ctx, { config })` 就会报错：`undefined` 不能解构。
-> （想让浏览器插件也拿配置，需要以后在 `boot.js` 组装 `def` 时补一个 `meta` 字段。）
+> （想让浏览器插件也拿配置，需要以后在 `boot.ts` 组装 `def` 时补一个 `meta` 字段。）
 
 ### 3. 千万别混淆两个 `meta`
 
@@ -268,7 +268,7 @@ export function apply(ctx) {
 }
 ```
 
-因为浏览器端 `boot.js` 没有给 `def` 加 `meta`，第二个参数是 `undefined`。插件只声明一个参数，就不会碰到它。
+因为浏览器端 `boot.ts` 没有给 `def` 加 `meta`，第二个参数是 `undefined`。插件只声明一个参数，就不会碰到它。
 
 ### 4. 如果插件不接第二个参数
 
@@ -305,4 +305,4 @@ JavaScript 允许函数只声明需要的参数，调用时多传的 `def.meta` 
 
 1. 是 `scope`。每个插件的 `effect` 闭包各自绑定自己的 `cleanups`。
 2. `config.port` 来自 YAML 插件行的 `config`，经 `main.mjs` 放进 `def.meta`；`rootDir` 是 `main.mjs` 计算的项目根目录，也在 `def.meta` 里。
-3. 会报错。浏览器端 `boot.js` 构造的 `def` 没有 `meta`，第二个参数是 `undefined`，解构会抛 `TypeError`；浏览器插件应只写 `apply(ctx)`。
+3. 会报错。浏览器端 `boot.ts` 构造的 `def` 没有 `meta`，第二个参数是 `undefined`，解构会抛 `TypeError`；浏览器插件应只写 `apply(ctx)`。

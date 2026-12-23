@@ -1,5 +1,7 @@
 # 06 用 Vite 构建前端外壳（只改构建这一步）
 
+> 说明：这一篇完成时浏览器入口还是 `boot.js`；下一篇 [07-用TypeScript编写Vite外壳.md](./07-用TypeScript编写Vite外壳.md) 会把入口改成 `boot.ts`，Vite 构建流程和本文讲的内容不变。
+
 这一篇只做一件事：**给 dsh-mini 加上 Vite，用 Vite 打包浏览器外壳 `index.html + boot.js + styles.css`**。
 
 不引入 React，不引入 TypeScript，不改槽位、Cordis、插件逻辑。

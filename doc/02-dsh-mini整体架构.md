@@ -64,7 +64,7 @@ dsh-mini 是**一个美食城**：
              └─ host-webserver：启动 HTTP 服务
                               访问 / 时把 window.__DSH_BOOT__ 注入 HTML
 
-② 浏览器启动：src/web/boot.js
+② 浏览器启动：src/web/boot.ts
         │
         ├─ 读 window.__DSH_BOOT__，拿到浏览器插件名单
         ├─ 创建浏览器上下文 ctx
@@ -112,7 +112,7 @@ dsh-mini/
     │   └── dom.js                     # 极简 DOM 工具 h()
     ├── web/
     │   ├── index.html                 # 页面壳
-    │   ├── boot.js                    # 浏览器启动内核
+    │   ├── boot.ts                    # 浏览器启动内核
     │   └── styles.css
     └── plugins/
         ├── host-modules/              # Host：生成浏览器插件名单
@@ -241,7 +241,7 @@ layout.selectPanel: main panel "xxx" is not registered
 
 ### 5. 插件启停：真实可观察的 `effect` 清理
 
-`src/web/boot.js` 额外提供两个服务/能力：
+`src/web/boot.ts` 额外提供两个服务/能力：
 
 - `pluginControl`：`list()` / `disable(id)` / `enable(id)`；
 - 全局函数 `window.__miniDispose()`：一次性销毁整个浏览器上下文（相当于页面退出）。
@@ -292,7 +292,7 @@ layout.selectPanel: main panel "xxx" is not registered
 
 1. `bundles/web-app/cordis.patch.yml` 里有一行 `ui-demo-a-panel`；
 2. `host-modules` 读它的 `plugin.json`，发现 `dsh.client.platform === 'web'`，写进 `window.__DSH_BOOT__`；
-3. 浏览器 `boot.js` 看到名单里有它，`import('/plugins/ui-demo-a-panel/client.js')`；
+3. 浏览器 `boot.ts` 看到名单里有它，`import('/plugins/ui-demo-a-panel/client.js')`；
 4. 模块导出 `inject = ['slots']`，等 `ui-slots` 提供 `slots` 服务后执行 `apply(scope)`；
 5. `apply` 里用 `ctx.effect` 做了三件事：
    - `main` 槽位注册 `key: 'demo-a'` 的页面；
@@ -313,7 +313,7 @@ layout.selectPanel: main panel "xxx" is not registered
 2. **侧边栏怎么接客** `src/plugins/ui-sidebar/client.js`：`entriesOfSlot`、`selectPanel`、`subscribe`；
 3. **舞台怎么换节目** `src/plugins/ui-layout/client.js`：三个 `declare`、`AppFrame`、带 `entryKey` 的 `renderSlot`；
 4. **拼图板本身** `src/shared/slots.js`：`declare` / `register` / `inject` / `renderSlot` 的实现；
-5. **插件运行时** `src/shared/context.js` + `src/web/boot.js`：`provide` / `inject` / `plugin` / `scope` / `effect`；
+5. **插件运行时** `src/shared/context.js` + `src/web/boot.ts`：`provide` / `inject` / `plugin` / `scope` / `effect`；
 6. **物业** `src/host/main.mjs`、`patch.mjs`、`host-modules`、`host-webserver` 和三份 YAML。
 
 读任何一条功能链时问自己三个问题：
@@ -339,7 +339,7 @@ layout.selectPanel: main panel "xxx" is not registered
 | `src/shared/dom.js` | React + `ui-renderer` |
 | `src/plugins/host-modules/host.mjs` | `packages/client/modules`（Node 半边） |
 | `src/plugins/host-webserver/host.mjs` | `packages/host/webserver` + web-app 胶水插件 |
-| `src/web/boot.js` | `packages/client/web/src/boot.ts` + `boot-client.ts` + `mount.ts` |
+| `src/web/boot.ts` | `packages/client/web/src/boot.ts` + `boot-client.ts` + `mount.ts` |
 | `src/plugins/ui-*` | `packages/client/ui-*` |
 
 真实版在同样的骨架上多了：Cordis Loader、Fiber 状态机、启动页与启动审计、预取、React 渲染器、Session/权限/Remote、多语言、构建与热更新等。

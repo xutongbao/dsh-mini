@@ -1,14 +1,14 @@
 /**
  * Vite 构建配置：只负责打包浏览器「外壳」：
  *   - src/web/index.html
- *   - src/web/boot.js
+ *   - src/web/boot.ts
  *   - src/web/styles.css
  *
  * 插件的 client.js 不由 Vite 打包，仍然由 host-webserver 原样返回，
- * 然后由 boot.js 在浏览器里动态 import。
+ * 然后由 boot.ts 在浏览器里动态 import。
  *
  * 为什么把 root 设为 src：
- *   页面和启动脚本里写的是 `/web/styles.css`、`/web/boot.js`、`/shared/context.js`，
+ *   页面和启动脚本里写的是 `/web/styles.css`、`/web/boot.ts`、`../shared/context.js`，
  *   Vite 会把以 / 开头的地址当成「相对 root 的路径」；
  *   root 设为 src 后，这些路径刚好对应 src/web/* 和 src/shared/*。
  */
