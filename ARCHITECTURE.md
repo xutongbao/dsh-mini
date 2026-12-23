@@ -27,6 +27,9 @@
 ## 全景图
 
 ```
+       npm start 先执行 vite build
+       src/web/* → dist/web/index.html + dist/assets/*（只打包网页外壳）
+                         │
               ① 启动：node src/host/main.mjs
                          │
         bundles/base + web-app + profiles/web 的 cordis.patch.yml
@@ -40,7 +43,7 @@
         host-webserver 注入 window.__DSH_BOOT__ 到 HTML
                          │
                          ▼
-              ② 浏览器：src/web/boot.js
+              ② 浏览器：/assets/index-xxx.js（源码 src/web/boot.js）
    逐个 import('/plugins/<id>/client.js') → 放进迷你 Cordis
                          │  按 inject 依赖自动激活
                          ▼

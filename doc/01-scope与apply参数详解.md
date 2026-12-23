@@ -223,7 +223,7 @@ export function apply(ctx, { config, rootDir }) {
   const port = config.port ?? 3100
   const title = config.title ?? 'Mini Harness'
   ...
-  const html = await readFile(join(rootDir, 'src/web/index.html'), 'utf8')
+  const html = await readFile(join(rootDir, 'dist/web/index.html'), 'utf8')
   ...
 }
 ```
@@ -232,7 +232,7 @@ export function apply(ctx, { config, rootDir }) {
 
 - `config.port` → 监听哪个端口；
 - `config.title` → 替换 HTML 里的 `{{SITE_TITLE}}`；
-- `rootDir` → 找到 `src/web/index.html`。
+- `rootDir` → 找到 `dist/web/index.html`（Vite 构建产物；源码是 `src/web/index.html`）。
 
 这些值正是 `bundles/web-app/cordis.patch.yml` 里配置的：
 

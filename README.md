@@ -67,17 +67,18 @@ dsh-mini/
 | `src/shared/slots.js` | `packages/client/ui-slots` |
 | `src/plugins/host-modules/host.mjs` | `packages/client/modules`（Node 半边） |
 | `src/plugins/host-webserver/host.mjs` | `packages/host/webserver` + web-app 胶水插件 |
+| `vite.config.js` | `apps/web/vite.config.ts`（只构建网页外壳，不打包插件） |
 | `src/web/boot.js` | `packages/client/web/src/boot.ts` |
 | `src/plugins/ui-*` | `packages/client/ui-*` |
 
 ## 启动流程
 
-1. `npm start` 运行 `src/host/main.mjs`；
+1. `npm start` 先执行 `npm run build:web`（`vite build` 把 `src/web/index.html`、`boot.js`、`styles.css` 打包到 `dist/`），再运行 `src/host/main.mjs`；
 2. 依次应用 `bundles/base` → `bundles/web-app` → `profiles/web` 三份补丁，得到最终插件行；
 3. Host 加载有 `host` 字段的插件：
    - `host-modules` 扫描插件行，找出带 `dsh.client` 的行，生成浏览器清单；
    - `host-webserver` 启动 HTTP 服务，访问 `/` 时把 `window.__DSH_BOOT__` 注入 `index.html`；
-4. 浏览器执行 `src/web/boot.js`，读取名单，逐个 `import('/plugins/<id>/client.js')`；
+4. 浏览器执行 Vite 打包出的 `/assets/index-xxx.js`（源码是 `src/web/boot.js`），读取名单，逐个 `import('/plugins/<id>/client.js')`；
 5. 插件按 `inject` 依赖依次激活（Console 会打印顺序）；
 6. 最后等 `uiRenderer` 服务就绪，调用 `mount(#root)`，它只渲染 `root` 槽位；
 7. `AppFrame` 渲染 `sidebar` 和 `main`；点侧边栏某一行 → `layout.selectPanel(id)` → 用同一个 id 作为 `key` 渲染 `main` 槽位里的页面。

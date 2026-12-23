@@ -41,8 +41,10 @@ async function start() {
     const item = boot.plugins.find((p) => p.id === id)
     if (!item) throw new Error(`找不到插件：${id}`)
 
-    // 浏览器的动态 import：请求 /plugins/<id>/client.js 并执行这个模块
-    const mod = await import(item.url)
+    // 浏览器的动态 import：请求 /plugins/<id>/client.js 并执行这个模块。
+    // item.url 是运行时从 window.__DSH_BOOT__ 读出来的地址，Vite 打包时不需要分析它；
+    // /* @vite-ignore */ 告诉 Vite 保留这行动态 import，不要尝试提前把插件打进外壳。
+    const mod = await import(/* @vite-ignore */ item.url)
 
     const def = {
       id: item.id,

@@ -2,9 +2,11 @@
  * host-webserver：对应 DSH 的 host-webserver + web-app 衔接插件。
  *
  * 它启动一个本地 HTTP 服务（默认 http://127.0.0.1:3100），负责：
- *   1. 访问 / 时返回 src/web/index.html，并把标题和 window.__DSH_BOOT__ 写进 HTML
- *   2. 访问 /plugins/<id>/client.js 时，读取对应插件文件并返回给浏览器
- *   3. 访问 /web/* 和 /shared/* 时，返回静态文件（页面、样式、共享 JS）
+ *   1. 访问 / 时返回 Vite 构建出的 dist/web/index.html，
+ *      并把标题和 window.__DSH_BOOT__ 写进 HTML
+ *   2. 访问 /assets/* 时，返回 Vite 构建出的 js/css 文件（文件名带 hash）
+ *   3. 访问 /plugins/<id>/client.js 时，读取对应插件文件并返回给浏览器
+ *   4. 访问 /shared/* 时，返回插件 client.js 直接 import 的共享 JS
  *
  * 浏览器端的插件文件不是在这里执行的，而是作为普通文件通过 HTTP 发给浏览器去 import。
  */
@@ -35,15 +37,16 @@ export function apply(ctx, { config, rootDir }) {
   // 创建 HTTP 服务。每收到一个请求，就执行一次这个 async 函数
   const server = createServer(async (req, res) => {
     try {
-      // 取出请求路径，例如 /web/boot.js；同时去掉查询参数、处理中文等编码
+      // 取出请求路径，例如 /assets/index-xxx.js；同时去掉查询参数、处理中文等编码
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
 
       // ── 情况 1：请求首页 ───────────────────────────────────────────
       if (pathname === '/' || pathname === '/index.html') {
         // 生成一段 <script>，把浏览器插件名单赋给 window.__DSH_BOOT__
         const boot = `<script>window.__DSH_BOOT__ = ${JSON.stringify({ plugins: manifest.plugins })}</script>`
-        const html = (await readFile(join(rootDir, 'src/web/index.html'), 'utf8'))
-          .replaceAll('{{SITE_TITLE}}', title) // 替换 <title> 里的占位文字
+        // 读取 Vite 构建产物中的首页（npm start 会先执行 vite build 生成它）
+        const html = (await readFile(join(rootDir, 'dist/web/index.html'), 'utf8'))
+          .replace('{{SITE_TITLE}}', title) // 替换 <title> 里的占位文字
           .replace('<!-- BOOT_DATA -->', boot) // 把启动清单脚本放进 HTML
         res.writeHead(200, { 'content-type': MIME['.html'] })
         res.end(html)
@@ -67,14 +70,18 @@ export function apply(ctx, { config, rootDir }) {
         return
       }
 
-      // ── 情况 3：请求静态文件 /web/* 和 /shared/* ──────────────────
-      // 例如 /web/boot.js、/web/styles.css、/shared/context.js
-      if (pathname.startsWith('/web/') || pathname.startsWith('/shared/')) {
+      // ── 情况 3：请求静态文件 /assets/* 和 /shared/* ─────────────────
+      // /assets/index-xxx.js：Vite 打包出的外壳脚本和样式
+      // /shared/dom.js：插件 client.js 直接 import 的共享代码（这些文件不经过 Vite）
+      if (pathname.startsWith('/assets/') || pathname.startsWith('/shared/')) {
         const [folder, ...rest] = pathname.split('/').filter(Boolean)
-        const base = join(rootDir, 'src', folder)
+        // assets 来自 Vite 构建产物 dist/assets；shared 仍然直接读取源码 src/shared
+        const base = folder === 'assets'
+          ? join(rootDir, 'dist/assets')
+          : join(rootDir, 'src/shared')
         const file = normalize(join(base, ...rest))
 
-        // 安全检查：防止请求里带 ../ 跳出 src/web 或 src/shared，去读项目其他文件
+        // 安全检查：防止请求里带 ../ 跳出 assets 或 shared 目录，去读项目其他文件
         if (!file.startsWith(base)) {
           res.writeHead(403)
           res.end()
