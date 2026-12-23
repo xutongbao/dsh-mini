@@ -10,7 +10,7 @@
 4. 浏览器里的迷你 Cordis 上下文：`provide` 提供服务，`inject` 等依赖就绪再激活插件；
 5. 界面靠槽位（slot）拼起来：`ui-renderer` 只渲染 `root`，其他组件往槽位里注册。
 
-为了让项目足够小，省略了 React（改用原生 DOM）、多语言、Session/权限/Remote 等；浏览器外壳已经用 Vite 构建，入口 `boot.ts` 使用 TypeScript，插件的 `client.js` 暂时仍是浏览器直接加载的普通 JS。要看完整实现，对照 `D:\source\deepseek-harness`。
+为了让项目足够小，界面目前仍用原生 DOM 渲染；React 19 已经由 `ui-react` 插件作为共享模块提供，后续再分批把界面组件改过去。后端和插件继续使用普通 JS，不强制 TypeScript；浏览器外壳已经用 Vite 构建，入口 `boot.ts` 使用 TypeScript。要看完整实现，对照 `D:\source\deepseek-harness`。
 
 ## 运行
 
@@ -43,10 +43,12 @@ dsh-mini/
     ├── web/
     │   ├── index.html                 # 页面壳
     │   ├── boot.ts                    # 浏览器启动内核
+    │   ├── react-entry.js             # 共享 React 构建入口（打包成 /assets/react.js）
     │   └── styles.css
     └── plugins/
         ├── host-modules/              # Host：扫描插件行，生成浏览器名单
         ├── host-webserver/            # Host：HTTP 服务、注入 __DSH_BOOT__
+        ├── ui-react/                  # 浏览器：提供共享 React 服务
         ├── ui-slots/                  # 浏览器：槽位服务
         ├── ui-renderer/               # 浏览器：唯一渲染入口
         ├── ui-layout/                 # 浏览器：root/sidebar/main 槽位 + selectPanel
@@ -72,11 +74,12 @@ dsh-mini/
 | `src/plugins/host-webserver/host.mjs` | `packages/host/webserver` + web-app 胶水插件 |
 | `vite.config.js` | `apps/web/vite.config.ts`（只构建网页外壳，不打包插件） |
 | `src/web/boot.ts` | `packages/client/web/src/boot.ts` |
+| `src/plugins/ui-react` | `packages/client/ui-react` |
 | `src/plugins/ui-*` | `packages/client/ui-*` |
 
 ## 启动流程
 
-1. `npm start` 先执行 `npm run build:web`（`vite build` 把 `src/web/index.html`、`boot.ts`、`styles.css` 打包到 `dist/`），再运行 `src/host/main.mjs`；
+1. `npm start` 先执行 `npm run build:web`（`vite build` 把 `src/web/index.html`、`boot.ts`、`styles.css` 打包到 `dist/`，并把共享 React 打成 `dist/assets/react.js`），再运行 `src/host/main.mjs`；
 2. 依次应用 `bundles/base` → `bundles/web-app` → `profiles/web` 三份补丁，得到最终插件行；
 3. Host 加载有 `host` 字段的插件：
    - `host-modules` 扫描插件行，找出带 `dsh.client` 的行，生成浏览器清单；
@@ -148,7 +151,7 @@ dsh-mini/
 
 ## 与 DSH 的差异
 
-- DSH 用 React，本项目用原生 DOM；但「只有 renderer 调 `renderSlot('root')`」的结构一致。
+- DSH 的界面已经全面使用 React；本项目目前由 `ui-react` 提供共享 React 19，但界面仍用原生 DOM，下一步再分批迁移；「只有 renderer 调 `renderSlot('root')`」的结构一致。
 - DSH 每个插件是独立 npm 包并打包成 `lib/client.js`；本项目是单目录里的 `client.js`。
 - DSH 的 Cordis 服务注入、槽位系统有完整实现；本项目只保留最核心的同步逻辑。
 - 省略了多语言、Session、权限、Remote API、样式系统等能力。
