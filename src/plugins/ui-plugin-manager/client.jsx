@@ -9,6 +9,7 @@
  *
  * 第 3 批已经用 useState 保存插件列表；
  * 第 4 批槽位系统改成 React 渲染后，页面组件可以直接注册，不再需要临时 createRoot 桥接。
+ * 第 6 批：源码从 client.js（React.createElement）改成 client.jsx（JSX）。
  */
 
 // 需要 slots 服务（注册页面和入口）、pluginControl 服务（启停插件）和 react 服务
@@ -20,7 +21,7 @@ export const PANEL_ID = 'plugins'
 export function apply(ctx) {
   const slots = ctx.get('slots')
   const pluginControl = ctx.get('pluginControl')
-  // 从 ui-react 提供的服务里取出共享 React
+  // 从 ui-react 提供的服务里取出共享 React（JSX 也会转成 React.createElement）
   const { React } = ctx.get('react')
 
   /** 只读取允许用户停用/启用的插件，基础插件不显示在列表里 */
@@ -60,34 +61,27 @@ export function apply(ctx) {
       refresh()
     }
 
-    return React.createElement(
-      'div',
-      { className: 'page' },
-      React.createElement('h1', {}, '2插件管理'),
-      React.createElement('p', {}, '这个页面和左侧入口，都是 ui-plugin-manager 自己注册到槽位里的。'),
-      React.createElement('p', {}, '看 src/plugins/ui-plugin-manager/client.js，只有两次 slots.register。'),
-      React.createElement('h2', {}, '插件启停（观察 ctx.effect 清理）'),
-      React.createElement('p', {}, '停用「我的演示a」：侧边栏入口消失、心跳定时器停止、Console 打印清理日志；再启用会重新注册。'),
-      // 插件列表：plugins 状态变化时，React 会自动重新生成下面的每一行
-      React.createElement(
-        'div',
-        { className: 'plugin-list' },
-        plugins.map((plugin) => React.createElement(
-          'div',
-          // key 是 React 用来区分列表每一项的编号，数据变化时能准确更新对应的一行
-          { className: 'plugin-item', key: plugin.id },
-          React.createElement('span', { className: 'plugin-id' }, plugin.id),
-          React.createElement('span', { className: 'plugin-status' }, plugin.active ? '运行中' : '已停用'),
-          React.createElement(
-            'button',
-            {
-              className: 'toggle-button',
-              onClick: () => togglePlugin(plugin),
-            },
-            plugin.active ? '停用' : '启用',
-          ),
-        )),
-      ),
+    return (
+      <div className="page">
+        <h1>2插件管理</h1>
+        <p>这个页面和左侧入口，都是 ui-plugin-manager 自己注册到槽位里的。</p>
+        <p>看 src/plugins/ui-plugin-manager/client.jsx，只有两次 slots.register。</p>
+        <h2>插件启停（观察 ctx.effect 清理）</h2>
+        <p>停用「我的演示a」：侧边栏入口消失、心跳定时器停止、Console 打印清理日志；再启用会重新注册。</p>
+        {/* 插件列表：plugins 状态变化时，React 会自动重新生成下面的每一行 */}
+        <div className="plugin-list">
+          {plugins.map((plugin) => (
+            // key 是 React 用来区分列表每一项的编号，数据变化时能准确更新对应的一行
+            <div className="plugin-item" key={plugin.id}>
+              <span className="plugin-id">{plugin.id}</span>
+              <span className="plugin-status">{plugin.active ? '运行中' : '已停用'}</span>
+              <button className="toggle-button" onClick={() => togglePlugin(plugin)}>
+                {plugin.active ? '停用' : '启用'}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
     )
   }
 

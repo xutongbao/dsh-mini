@@ -27,8 +27,8 @@
 ## 全景图
 
 ```
-       npm start 先执行 vite build
-       src/web/* → dist/web/index.html + dist/assets/*（只打包网页外壳）
+       npm start 先执行 build:plugins（esbuild 把 client.jsx 转成 lib/client.js）
+       再执行 vite build（src/web/* → dist/web/index.html + dist/assets/*）
                          │
               ① 启动：node src/host/main.mjs
                          │
@@ -92,13 +92,14 @@
 每个插件目录下都有 `plugin.json`：
 
 ```json
-{ "name": "ui-demo-a-panel", "dsh": { "client": { "platform": "web", "entry": "client.js" } } }
+{ "name": "ui-demo-a-panel", "dsh": { "client": { "platform": "web", "entry": "lib/client.js" } } }
 ```
 
 - 有 `host` 字段的（`host-modules`、`host-webserver`）：Host 在 Node 里加载；
-- 有 `dsh.client` 字段的：`host-modules` 把它收进浏览器名单，浏览器再去加载 `client.js`。
+- 有 `dsh.client` 字段的：`host-modules` 把它收进浏览器名单，浏览器再去加载 `/plugins/<id>/client.js`；
+- `entry` 是该插件实际提供给浏览器的文件：用 JSX 写的插件源码是 `client.jsx`，先由 `scripts/build-plugins.mjs` 转成 `lib/client.js`，所以 `entry` 写 `lib/client.js`；不画界面的 `ui-react`、`ui-slots` 直接写 `client.js`。
 
-**浏览器加载的是通过 HTTP 取的 `client.js`，不是 Host 直接执行它。**
+**浏览器加载的是通过 HTTP 取的 `client.js`（由 Host 按 `entry` 找到对应文件），不是 Host 直接执行它。**
 
 ### 3. 迷你 Cordis：插件怎么启动
 
@@ -155,11 +156,11 @@ layout.selectPanel: main panel "xxx" is not registered
 
 别从 `main.mjs` 开始啃，容易迷路。按「界面 → 注册 → 渲染 → 启动」倒推：
 
-1. **先看最小插件**：`src/plugins/ui-demo-a-panel/client.js`
+1. **先看最小插件**：`src/plugins/ui-demo-a-panel/client.jsx`
    只有两次 `slots.register`，看懂它就看懂了所有入口；
-2. **看侧边栏怎么接客**：`src/plugins/ui-sidebar/client.js`
+2. **看侧边栏怎么接客**：`src/plugins/ui-sidebar/client.jsx`
    读 `entriesOfSlot`、`selectPanel`、`slots.subscribe`；
-3. **看舞台怎么换节目**：`src/plugins/ui-layout/client.js`
+3. **看舞台怎么换节目**：`src/plugins/ui-layout/client.jsx`
    看 `declare` 的三个槽位和 `renderSlot('main', ..., { entryKey })`；
 4. **看拼图板本身**：`src/shared/slots.js`（不到 60 行）；
 5. **看插件的自我修养**：`src/shared/context.js` + `src/web/boot.ts`；
@@ -189,13 +190,13 @@ A：没有 URL 路由。主区域切换就是 `layout.activePanelId` 变了，�
 A：因为插件是「按名单开业」的。加一行 YAML 就多一个插件，删一行就少一个，宿主代码一行都不用改。
 
 **Q：为什么改完代码刷新就能看到？**
-A：因为 `host-webserver` 每次都从磁盘读 `client.js` 和静态文件，浏览器动态 import 也没有长期缓存。
+A：因为 `host-webserver` 每次都从磁盘读 `entry` 指向的文件和静态文件，浏览器动态 import 也没有长期缓存；如果改了 `client.jsx`，需要先重新执行 `npm start`（或 `npm run build:plugins`）生成新的 `lib/client.js`。
 
 ---
 
 ## 动手 3 分钟
 
-1. **加一个入口**：复制 `ui-demo-a-panel` → `ui-x-panel`，改目录名、`plugin.json` 的 `name`、`PANEL_ID`，在 `bundles/web-app/cordis.patch.yml` 的 `insert` 末尾加一行 `- id: ui-x-panel / name: ui-x-panel`，重启 `npm start`。
+1. **加一个入口**：复制 `ui-demo-a-panel` → `ui-x-panel`，改目录名、`plugin.json` 的 `name`、`client.jsx` 里的 `PANEL_ID`（`plugin.json` 的 `entry` 保持 `lib/client.js`），在 `bundles/web-app/cordis.patch.yml` 的 `insert` 末尾加一行 `- id: ui-x-panel / name: ui-x-panel`，重启 `npm start`。
 2. **关掉一个入口**：在 `profiles/web/cordis.patch.yml` 加上：
 
    ```yaml

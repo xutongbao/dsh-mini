@@ -134,7 +134,7 @@ ctx.plugin({
 `scope` 是每个插件**独享**的上下文对象。插件代码里的 `ctx` 参数，接到的就是它：
 
 ```js
-// src/plugins/ui-demo-a-panel/client.js
+// src/plugins/ui-demo-a-panel/client.jsx
 export function apply(ctx) {   // 这里的 ctx === context.js 里的 scope
   ctx.effect(...)              // 清理函数记到 ui-demo-a-panel 自己的清单
 }
@@ -259,7 +259,7 @@ export function apply(ctx, { rootDir }) {
 
 ### 3. 浏览器插件不用第二个参数
 
-`src/plugins/ui-demo-a-panel/client.js`：
+`src/plugins/ui-demo-a-panel/client.jsx`：
 
 ```js
 export function apply(ctx) {
