@@ -5,9 +5,10 @@
   "type": "module",
   "description": "一个极小的 DeepSeek Harness 架构复刻版，用来学习「插件清单 + 浏览器插件名单 + 槽位渲染」",
   "scripts": {
+    "build:plugins": "node scripts/build-plugins.mjs",
     "build:web": "vite build",
     "typecheck": "tsc --noEmit",
-    "start": "npm run build:web && node src/host/main.mjs"
+    "start": "npm run build:plugins && npm run build:web && node src/host/main.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -15,6 +16,7 @@
     "yaml": "^2.8.1"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "typescript": "^7.1.2",
     "vite": "^6.4.3"
   }

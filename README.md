@@ -10,7 +10,7 @@
 4. 浏览器里的迷你 Cordis 上下文：`provide` 提供服务，`inject` 等依赖就绪再激活插件；
 5. 界面靠槽位（slot）拼起来：`ui-renderer` 只渲染 `root`，其他组件往槽位里注册。
 
-为了让项目足够小，界面已经全部由 React 槽位渲染（第 4 批完成）；但插件仍用普通 JS 和 `React.createElement`，还没有引入 JSX，也不需要 TypeScript。后端继续使用普通 JS，浏览器外壳已经用 Vite 构建，入口 `boot.ts` 使用 TypeScript。要看完整实现，对照 `D:\source\deepseek-harness`。
+为了让项目足够小，界面已经全部由 React 槽位渲染（第 4 批完成）；第 5 批开始，`ui-demo-panel` 用 JSX 编写，由 esbuild 转成普通 JS 后再加载，其他插件仍使用 `React.createElement`。后端和插件继续使用普通 JS，不强制 TypeScript；浏览器外壳已经用 Vite 构建，入口 `boot.ts` 使用 TypeScript。要看完整实现，对照 `D:\source\deepseek-harness`。
 
 ## 运行
 
@@ -28,6 +28,8 @@ npm start           # 先 vite build，再启动 Host
 dsh-mini/
 ├── vite.config.js                     # Vite：只打包网页外壳
 ├── tsconfig.json                      # TypeScript 类型检查配置
+├── scripts/
+│   └── build-plugins.mjs              # 用 esbuild 把 client.jsx 转成 lib/client.js
 ├── bundles/
 │   ├── base/cordis.patch.yml          # 基础层插件行
 │   └── web-app/cordis.patch.yml       # Web 层：覆盖配置 + 插入浏览器插件名单
@@ -54,7 +56,7 @@ dsh-mini/
         ├── ui-layout/                 # 浏览器：root/sidebar/main 槽位 + selectPanel
         ├── ui-sidebar/                # 浏览器：侧边栏 + 收集 sidebar.panellist
         ├── ui-plugin-manager/         # 浏览器：插件管理面板（React）
-        └── ui-demo-panel/             # 浏览器：示例面板（React）
+        └── ui-demo-panel/             # 浏览器：示例面板（client.jsx，JSX 试点）
 ```
 
 每个插件目录里的 `plugin.json` 声明它是哪半边：
@@ -79,7 +81,7 @@ dsh-mini/
 
 ## 启动流程
 
-1. `npm start` 先执行 `npm run build:web`（`vite build` 把 `src/web/index.html`、`boot.ts`、`styles.css` 打包到 `dist/`，并把共享 React 打成 `dist/assets/react.js`），再运行 `src/host/main.mjs`；
+1. `npm start` 先执行 `npm run build:plugins`（用 esbuild 把插件的 `client.jsx` 转成 `lib/client.js`），再执行 `npm run build:web`（`vite build` 把 `src/web/index.html`、`boot.ts`、`styles.css` 打包到 `dist/`，并把共享 React 打成 `dist/assets/react.js`），最后运行 `src/host/main.mjs`；
 2. 依次应用 `bundles/base` → `bundles/web-app` → `profiles/web` 三份补丁，得到最终插件行；
 3. Host 加载有 `host` 字段的插件：
    - `host-modules` 扫描插件行，找出带 `dsh.client` 的行，生成浏览器清单；
@@ -151,7 +153,7 @@ dsh-mini/
 
 ## 与 DSH 的差异
 
-- DSH 的界面已经全面使用 React；本项目现在也由 `ui-react` 提供共享 React 19，并通过 React 槽位渲染全部界面，但插件仍用 `React.createElement` 而不是 JSX；「只有 renderer 调 `renderSlot('root')`」的结构一致。
+- DSH 的界面已经全面使用 React；本项目现在也由 `ui-react` 提供共享 React 19，并通过 React 槽位渲染全部界面；`ui-demo-panel` 已使用 JSX（由 esbuild 转换），其他插件暂时仍用 `React.createElement`，还没有引入模块表；「只有 renderer 调 `renderSlot('root')`」的结构一致。
 - DSH 每个插件是独立 npm 包并打包成 `lib/client.js`；本项目是单目录里的 `client.js`。
 - DSH 的 Cordis 服务注入、槽位系统有完整实现；本项目只保留最核心的同步逻辑。
 - 省略了多语言、Session、权限、Remote API、样式系统等能力。
