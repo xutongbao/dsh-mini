@@ -10,13 +10,13 @@
 4. 浏览器里的迷你 Cordis 上下文：`provide` 提供服务，`inject` 等依赖就绪再激活插件；
 5. 界面靠槽位（slot）拼起来：`ui-renderer` 只渲染 `root`，其他组件往槽位里注册。
 
-为了让项目足够小，界面全部由 React 槽位渲染；需要画界面的浏览器插件都用 JSX（`client.jsx`）编写，由 esbuild 转成普通 JS 后再加载；只有不画界面的 `ui-react`、`ui-slots` 保持普通 `client.js`。开发模式支持**插件级热替换**：保存 `client.jsx` 后，Host 通过 SSE 通知浏览器销毁并重新加载对应插件，不需要刷新整页。后端和插件继续使用普通 JS，不强制 TypeScript；浏览器外壳用 Vite 构建，入口 `boot.ts` 使用 TypeScript。要看完整实现，对照 `D:\source\deepseek-harness`。
+为了让项目足够小，界面全部由 React 槽位渲染；需要画界面的浏览器插件大多用 JSX（`client.jsx`）编写，`ui-demo-panel` 使用 TypeScript + JSX（`client.tsx`），两者都由 esbuild 转成普通 JS 后再加载；只有不画界面的 `ui-react`、`ui-slots` 保持普通 `client.js`。开发模式支持**插件级热替换**：保存 `client.jsx` 或 `client.tsx` 后，Host 通过 SSE 通知浏览器销毁并重新加载对应插件，不需要刷新整页。后端和其他插件继续使用普通 JS，TypeScript 先在 `boot.ts` 和 `ui-demo-panel` 试点；浏览器外壳用 Vite 构建，入口 `boot.ts` 使用 TypeScript。要看完整实现，对照 `D:\source\deepseek-harness`。
 
 ## 运行
 
 ```bash
 npm install
-npm run typecheck   # 可选：检查 src/web/boot.ts 的 TypeScript 类型
+npm run typecheck   # 可选：检查 boot.ts 和 TS 插件（如 ui-demo-panel/client.tsx）的类型
 npm start           # 生产式启动：只构建一次，然后启动 Host
 ```
 
@@ -27,7 +27,7 @@ npm run dev                      # 首次构建 + 监听插件 JSX + 监听网�
 npm run dev -- --skip-build      # 跳过首次构建，直接启动监听和 Host（已有产物时更快）
 ```
 
-`npm run dev` 会一次性启动三个常驻进程：插件 JSX 监听、网页外壳监听和 Host。保存 `client.jsx` 后：
+`npm run dev` 会一次性启动三个常驻进程：插件监听、网页外壳监听和 Host。保存 `client.jsx` 或 `client.tsx` 后：
 
 - 面板插件（`ui-demo-panel`、`ui-demo-a-panel`、`ui-plugin-manager`）会在浏览器里被**插件级热替换**，不刷新整页；
 - 基础插件（`ui-react`、`ui-slots`、`ui-renderer`、`ui-layout`、`ui-sidebar`）改动后会整页刷新；
@@ -50,7 +50,7 @@ dsh-mini/
 ├── vite.config.js                     # Vite：只打包网页外壳
 ├── tsconfig.json                      # TypeScript 类型检查配置
 ├── scripts/
-│   ├── build-plugins.mjs              # 用 esbuild 把 client.jsx 转成 lib/client.js
+│   ├── build-plugins.mjs              # 用 esbuild 把 client.tsx / client.jsx 转成 lib/client.js
 │   └── dev.mjs                        # npm run dev：构建 + 监听 + 启动 Host
 ├── bundles/
 │   ├── base/cordis.patch.yml          # 基础层插件行
@@ -63,6 +63,7 @@ dsh-mini/
     ├── shared/
     │   ├── context.js                 # 迷你 Cordis（provide / inject / plugin / effect）
     │   ├── slots.js                   # 迷你槽位系统（declare / register / renderSlot）
+    │   ├── plugin-types.ts            # 浏览器插件的公共 TypeScript 类型
     │   └── dom.js                     # 极简 DOM 工具 h()
     ├── web/
     │   ├── index.html                 # 页面壳
@@ -79,7 +80,7 @@ dsh-mini/
         ├── ui-layout/                 # 浏览器：root/sidebar/main 槽位 + selectPanel（client.jsx）
         ├── ui-sidebar/                # 浏览器：侧边栏 + 收集 sidebar.panellist（client.jsx）
         ├── ui-plugin-manager/         # 浏览器：插件管理面板（client.jsx）
-        ├── ui-demo-panel/             # 浏览器：示例面板（client.jsx）
+        ├── ui-demo-panel/             # 浏览器：示例面板（client.tsx）
         └── ui-demo-a-panel/           # 浏览器：可停用示例面板（client.jsx）
 ```
 
@@ -106,7 +107,7 @@ dsh-mini/
 
 ## 启动流程
 
-1. `npm start` 先执行 `npm run build:plugins`（用 esbuild 把插件的 `client.jsx` 转成 `lib/client.js`），再执行 `npm run build:web`（`vite build` 把 `src/web/index.html`、`boot.ts`、`styles.css` 打包到 `dist/`，并把共享 React 打成 `dist/assets/react.js`），最后运行 `src/host/main.mjs`；
+1. `npm start` 先执行 `npm run build:plugins`（用 esbuild 把插件的 `client.tsx` / `client.jsx` 转成 `lib/client.js`），再执行 `npm run build:web`（`vite build` 把 `src/web/index.html`、`boot.ts`、`styles.css` 打包到 `dist/`，并把共享 React 打成 `dist/assets/react.js`），最后运行 `src/host/main.mjs`；
 2. 依次应用 `bundles/base` → `bundles/web-app` → `profiles/web` 三份补丁，得到最终插件行；
 3. Host 加载有 `host` 字段的插件：
    - `host-modules` 扫描插件行，找出带 `dsh.client` 的行，生成浏览器清单；
@@ -120,7 +121,7 @@ dsh-mini/
 
 ## 建议阅读顺序
 
-1. `src/plugins/ui-demo-panel/client.jsx`：最小示例，看懂「注册页面 + 注册入口」；
+1. `src/plugins/ui-demo-panel/client.tsx`：最小示例，看懂「注册页面 + 注册入口」；
 2. `src/plugins/ui-sidebar/client.jsx`：看 `sidebar.panellist` 怎么被收集、排序、画成导航行；
 3. `src/plugins/ui-layout/client.jsx`：看槽位声明和 `selectPanel` 怎么切 `main`；
 4. `src/shared/slots.js`：槽位注册表实现；
@@ -132,7 +133,7 @@ dsh-mini/
 ## 动手练习
 
 **练习 1：改演示面板**
-改 `src/plugins/ui-demo-panel/client.jsx` 里的文字或把 `order: 10` 改成 `-1`，重新执行 `npm start`（会自动重新生成 `lib/client.js`，再刷新浏览器）看侧边栏顺序变化。
+改 `src/plugins/ui-demo-panel/client.tsx` 里的文字或把 `order: 10` 改成 `-1`，重新执行 `npm start`（会自动重新生成 `lib/client.js`，再刷新浏览器）看侧边栏顺序变化。
 
 **练习 2：禁用一个入口**
 打开 `profiles/web/cordis.patch.yml`，取消注释：
@@ -145,7 +146,7 @@ dsh-mini/
 重启 `npm start`，侧边栏只剩「插件」。
 
 **练习 3：新增自己的插件**
-复制 `src/plugins/ui-demo-panel` 为 `src/plugins/ui-my-panel`，改 `plugin.json` 的 `name`、改 `client.jsx` 里的 `PANEL_ID` 和文案（`plugin.json` 的 `entry` 保持 `lib/client.js`），再在 `bundles/web-app/cordis.patch.yml` 的 `insert:` 末尾加：
+复制 `src/plugins/ui-demo-panel` 为 `src/plugins/ui-my-panel`，改 `plugin.json` 的 `name`、改 `client.tsx` 里的 `PANEL_ID` 和文案（`plugin.json` 的 `entry` 保持 `lib/client.js`），再在 `bundles/web-app/cordis.patch.yml` 的 `insert:` 末尾加：
 
 ```yaml
     - id: ui-my-panel
@@ -182,7 +183,7 @@ dsh-mini/
 ## 与 DSH 的差异
 
 - DSH 的界面已经全面使用 React；本项目现在也由 `ui-react` 提供共享 React 19，并通过 React 槽位渲染全部界面；需要画界面的浏览器插件已经全部使用 JSX（由 esbuild 转换成 `lib/client.js`），还没有引入模块表；「只有 renderer 调 `renderSlot('root')`」的结构一致。
-- DSH 每个插件是独立 npm 包并打包成 `lib/client.js`；本项目是单目录里的 `client.jsx`，由 `scripts/build-plugins.mjs` 转换成 `lib/client.js`。
+- DSH 每个插件是独立 npm 包并打包成 `lib/client.js`；本项目是单目录里的 `client.jsx` / `client.tsx`，由 `scripts/build-plugins.mjs` 转换成 `lib/client.js`。
 - 热替换方面：DSH 用定时 stat 轮询 + Remote/WebSocket 流，支持所有插件的替换和模块图同步；本项目用 `fs.watch` + SSE，只对面板插件做局部替换，基础插件改动时整页刷新兜底。
 - DSH 的 Cordis 服务注入、槽位系统有完整实现；本项目只保留最核心的同步逻辑。
 - 省略了多语言、Session、权限、Remote API、样式系统等能力。

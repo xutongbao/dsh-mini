@@ -7,13 +7,15 @@
  *   2. 往 main 槽位注册 React 页面组件（key = PANEL_ID）
  *   3. 往 sidebar.panellist 槽位保存入口信息（id = PANEL_ID，order 决定显示顺序）
  *
- * 这个插件使用 JSX 写 React 组件。
- * 浏览器不认识 JSX，所以源码是 client.jsx，需要先执行 npm run build:plugins，
- * 由 scripts/build-plugins.mjs 用 esbuild 转换成 lib/client.js；
- * plugin.json 里的 entry 也指向 lib/client.js。
+ * 这个插件使用 TypeScript + JSX（client.tsx）编写。
+ * 浏览器不认识 TypeScript 和 JSX，所以需要先执行 npm run build:plugins，
+ * 由 scripts/build-plugins.mjs 用 esbuild 去掉类型、把 JSX 转成普通 JS，
+ * 输出 lib/client.js；plugin.json 里的 entry 也指向 lib/client.js。
  *
- * 转换只影响 JSX 语法，仍然不需要 TypeScript。
+ * TypeScript 类型只在编写代码和运行 npm run typecheck 时使用，
+ * 构建后的 lib/client.js 里不会保留类型。
  */
+import type { PluginContext } from '../../shared/plugin-types.js'
 
 // 需要 slots 服务（注册页面和入口）和 react 服务（由 ui-react 提供）
 export const inject = ['slots', 'react']
@@ -21,7 +23,7 @@ export const inject = ['slots', 'react']
 // 面板编号：同时作为 main 的 key 和 sidebar.panellist 的 id
 export const PANEL_ID = 'demo'
 
-export function apply(ctx) {
+export function apply(ctx: PluginContext) {
   const slots = ctx.get('slots')
   // 从 ui-react 提供的 react 服务里取出共享 React
   // 下面 JSX 会被 esbuild 转换成 React.createElement(...)，所以需要这个 React 变量
@@ -38,7 +40,7 @@ export function apply(ctx) {
       <div className="page">
         <h1>3这是我自己的面板16</h1>
         <p>改改这个文件保存再刷新，看看效果。</p>
-        <p>这个页面由 JSX 编写，经 esbuild 转换后交给 React 槽位渲染。</p>
+        <p>这个页面由 TSX 编写，经 esbuild 去掉类型并转换 JSX 后交给 React 槽位渲染。</p>
       </div>
     )
   }

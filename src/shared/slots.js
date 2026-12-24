@@ -36,7 +36,7 @@
  *     注册 main 的 conversation 页面和 root 的 AppFrame，并用 renderSlot 渲染 sidebar 和 main
  *   - ui-sidebar/client.jsx：声明 sidebar.panellist，
  *     注册 sidebar 的 SidebarRoot，并用 entriesOfSlot 读出入口列表、subscribe 监听变化
- *   - ui-demo-panel/client.jsx、ui-demo-a-panel/client.jsx、ui-plugin-manager/client.jsx：
+ *   - ui-demo-panel/client.tsx、ui-demo-a-panel/client.jsx、ui-plugin-manager/client.jsx：
  *     每个面板插件都往 main 注册页面组件，同时往 sidebar.panellist 注册一条入口信息
  *   - ui-renderer/client.jsx：调用 renderSlot('root', {}) 挂载整个页面
  *
