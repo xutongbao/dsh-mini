@@ -94,7 +94,7 @@ export function apply(ctx, { config, rootDir }) {
 
       // ── 情况 3：请求静态文件 /assets/* 和 /shared/* ─────────────────
       // /assets/index-xxx.js：Vite 打包出的外壳脚本和样式
-      // /shared/dom.js：插件 client.js 直接 import 的共享代码（这些文件不经过 Vite）
+      // /shared/slots.js：插件 client.js 直接 import 的共享代码（这些文件不经过 Vite）
       if (pathname.startsWith('/assets/') || pathname.startsWith('/shared/')) {
         const [folder, ...rest] = pathname.split('/').filter(Boolean)
         // assets 来自 Vite 构建产物 dist/assets；shared 仍然直接读取源码 src/shared

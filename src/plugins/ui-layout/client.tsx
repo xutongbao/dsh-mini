@@ -7,14 +7,20 @@
  *
  * 它只负责画外框和切换，不关心各个面板是谁注册的。
  *
- * AppFrame 和 ConversationPage 是使用 JSX 编写的 React 组件，
- * 由 React Hooks 管理状态和订阅；源码由 scripts/build-plugins.mjs 转换后交给浏览器。
+ * AppFrame 和 ConversationPage 是使用 TypeScript + JSX（client.tsx）编写的 React 组件，
+ * 由 React Hooks 管理状态和订阅；源码由 scripts/build-plugins.mjs 去掉类型并转换 JSX 后交给浏览器。
  */
+import type { PluginContext, SlotsService } from '../../shared/plugin-types.js'
 
 // 需要 slots 服务（声明槽位、注册页面）和 react 服务（使用 Hooks；JSX 会转成 React.createElement）
 export const inject = ['slots', 'react']
 
-export function apply(ctx) {
+/** AppFrame 收到的 props：槽位渲染时会把 renderSlot 一起传进来 */
+interface AppFrameProps {
+  renderSlot: SlotsService['renderSlot']
+}
+
+export function apply(ctx: PluginContext) {
   const slots = ctx.get('slots')
   const { React } = ctx.get('react')
 
@@ -29,8 +35,8 @@ export function apply(ctx) {
 
   // ── 2. layout 服务：记录主区域当前显示哪个面板 ──────────────────────
   // activePanelId 为 null 时，主区域显示默认的 conversation 页面
-  let activePanelId = null
-  const listeners = new Set() // 所有订阅「面板切换」的函数
+  let activePanelId: string | null = null
+  const listeners = new Set<() => void>() // 所有订阅「面板切换」的函数
   const layout = {
     get activePanelId() {
       return activePanelId
@@ -40,7 +46,7 @@ export function apply(ctx) {
      * 切换主区域显示的面板。传 null 表示回到默认对话页。
      * 切换前先检查 main 槽位里有没有 key 对应的页面，避免切过去后主区域空白。
      */
-    selectPanel(id) {
+    selectPanel(id: string | null) {
       if (id !== null && !slots.entriesOfSlot('main').some((e) => e.options.key === id)) {
         throw new Error(`layout.selectPanel: main panel "${id}" is not registered`)
       }
@@ -51,13 +57,14 @@ export function apply(ctx) {
 
     /**
      * 订阅面板切换：以后每次 selectPanel 都会调用 fn。
-     * @returns {() => void} 取消订阅函数；
-     *          由 React 的 useEffect 保存并在组件卸载时自动调用
+     * 返回取消订阅函数；由 React 的 useEffect 保存并在组件卸载时自动调用
      */
-    subscribe(fn) {
+    subscribe(fn: () => void): () => void {
       listeners.add(fn)
       // 返回取消订阅函数
-      return () => listeners.delete(fn)
+      return () => {
+        listeners.delete(fn)
+      }
     },
   }
   ctx.provide('layout', layout)
@@ -76,7 +83,7 @@ export function apply(ctx) {
 
   // ── 4. AppFrame：注册到 root 槽位 ───────────────────────────────────
   // renderSlot 会作为 props 传给槽位里的 React 组件，所以这里可以解构出 { renderSlot }
-  function AppFrame({ renderSlot }) {
+  function AppFrame({ renderSlot }: AppFrameProps) {
     // 用 useState 保存当前选中的面板 id，初始值来自 layout.activePanelId
     const [activePanelId, setActivePanelId] = React.useState(() => layout.activePanelId)
 

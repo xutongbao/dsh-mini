@@ -2,7 +2,7 @@
  * host-hmr：插件级热更新的 Host 半边（对应 DSH 的 packages/client/hmr 的 Host 半边）。
  *
  * 它做两件事：
- *   1. 用 fs.watch 监听每个浏览器插件的真实文件（lib/client.js 或 client.js）
+ *   1. 用 fs.watch 监听每个浏览器插件的真实文件（entry 指向的 lib/client.js）
  *   2. 发现文件内容变化后，计算版本号 rev，通过 SSE 长连接 /__hmr 推给浏览器：
  *        data: {"type":"rebuilt","id":"ui-demo-panel","rev":"a1b2c3d4e5"}
  *

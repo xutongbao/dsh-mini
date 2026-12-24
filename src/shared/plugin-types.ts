@@ -40,6 +40,34 @@ export interface SlotEntry {
   component: unknown
 }
 
+/** ui-layout 插件提供的外框服务 */
+export interface LayoutService {
+  /** 当前选中的面板 id；null 表示显示默认的 conversation 页面 */
+  readonly activePanelId: string | null
+  /** 切换主区域显示的面板，传 null 回到默认对话页 */
+  selectPanel(id: string | null): void
+  /** 订阅面板切换，返回取消订阅函数 */
+  subscribe(fn: () => void): () => void
+}
+
+/** boot.ts 提供的插件启停服务里的一行插件信息 */
+export interface PluginInfo {
+  id: string
+  name: string
+  active: boolean
+  toggleable: boolean
+}
+
+/** boot.ts 提供的插件启停服务 */
+export interface PluginControlService {
+  /** 列出所有浏览器插件及其运行状态 */
+  list(): PluginInfo[]
+  /** 停用某个正在运行的插件 */
+  disable(id: string): void
+  /** 启用某个已停用的插件 */
+  enable(id: string): Promise<void>
+}
+
 /** ui-slots 插件提供的槽位服务 */
 export interface SlotsService {
   /** 声明槽位；同一个槽位只能声明一次 */
@@ -60,6 +88,8 @@ export interface SlotsService {
 export interface PluginContext {
   get(name: 'slots'): SlotsService
   get(name: 'react'): ReactService
+  get(name: 'layout'): LayoutService
+  get(name: 'pluginControl'): PluginControlService
   get(name: string): unknown
   provide(name: string, value: unknown): void
   inject(deps: string[], fn: (ctx: PluginContext) => void): () => void

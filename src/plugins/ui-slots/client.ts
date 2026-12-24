@@ -8,14 +8,17 @@
  *   - 渲染槽位：renderSlot
  *
  * 具体实现都在 /shared/slots.js 里；这里只是创建一份记录表，作为 slots 服务提供出去。
+ *
+ * 这个插件使用 TypeScript（client.ts）编写，由 scripts/build-plugins.mjs 去掉类型后输出 lib/client.js。
  */
 import { createSlotRegistry } from '/shared/slots.js'
+import type { PluginContext } from '../../shared/plugin-types.js'
 
 // 槽位里的组件是 React 组件，renderSlot 需要 React.createElement 生成 React 元素，
 // 所以要先等 ui-react 提供 react 服务，再创建槽位记录表
 export const inject = ['react']
 
-export function apply(ctx) {
+export function apply(ctx: PluginContext) {
   // 取出共享 React，传给 createSlotRegistry，供 renderSlot 创建 React 元素使用
   const { React } = ctx.get('react')
 

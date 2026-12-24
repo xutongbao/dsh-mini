@@ -27,7 +27,7 @@
 ## 全景图
 
 ```
-       npm start 先执行 build:plugins（esbuild 把 client.tsx / client.jsx 转成 lib/client.js）
+       npm start 先执行 build:plugins（esbuild 把 client.ts / client.tsx 转成 lib/client.js）
        再执行 vite build（src/web/* → dist/web/index.html + dist/assets/*）
                          │
               ① 启动：node src/host/main.mjs
@@ -98,7 +98,7 @@
 
 - 有 `host` 字段的（`host-modules`、`host-webserver`）：Host 在 Node 里加载；
 - 有 `dsh.client` 字段的：`host-modules` 把它收进浏览器名单，浏览器再去加载 `/plugins/<id>/client.js`；
-- `entry` 是该插件实际提供给浏览器的文件：用 JSX 或 TSX 写的插件源码是 `client.jsx` / `client.tsx`，先由 `scripts/build-plugins.mjs` 转成 `lib/client.js`，所以 `entry` 写 `lib/client.js`；不画界面的 `ui-react`、`ui-slots` 直接写 `client.js`。
+- `entry` 是该插件实际提供给浏览器的文件：所有浏览器插件的源码都是 TypeScript（画界面的用 `client.tsx`，不画界面的用 `client.ts`），先由 `scripts/build-plugins.mjs` 转成 `lib/client.js`，所以 `entry` 统一写 `lib/client.js`。
 
 **浏览器加载的是通过 HTTP 取的 `client.js`（由 Host 按 `entry` 找到对应文件），不是 Host 直接执行它。**
 
@@ -135,7 +135,7 @@
 
 1. `bundles/web-app/cordis.patch.yml` 里有一行 `ui-demo-a-panel`；
 2. `host-modules` 读它的 `plugin.json`，发现有 `dsh.client`，写进 `window.__DSH_BOOT__`；
-3. 浏览器 `boot.ts` 看到名单里有它，`import('/plugins/ui-demo-a-panel/client.js')`；之后保存 `client.jsx` 时，`host-hmr` 推送 SSE，`boot.ts` 用带 `?rev=` 的新地址重新 import 并替换这个插件；
+3. 浏览器 `boot.ts` 看到名单里有它，`import('/plugins/ui-demo-a-panel/client.js')`；之后保存 `client.tsx` 时，`host-hmr` 推送 SSE，`boot.ts` 用带 `?rev=` 的新地址重新 import 并替换这个插件；
 4. 模块导出 `inject = ['slots', 'react']`，等 `ui-slots` 和 `ui-react` 提供服务后执行 `apply`；
 5. `apply` 里做了两次注册：
    - `main` 槽位，`key: 'demo-a'` → 页面组件 `DemoPage`；
@@ -157,11 +157,11 @@ layout.selectPanel: main panel "xxx" is not registered
 
 别从 `main.mjs` 开始啃，容易迷路。按「界面 → 注册 → 渲染 → 启动」倒推：
 
-1. **先看最小插件**：`src/plugins/ui-demo-a-panel/client.jsx`
+1. **先看最小插件**：`src/plugins/ui-demo-a-panel/client.tsx`
    只有两次 `slots.register`，看懂它就看懂了所有入口；
-2. **看侧边栏怎么接客**：`src/plugins/ui-sidebar/client.jsx`
+2. **看侧边栏怎么接客**：`src/plugins/ui-sidebar/client.tsx`
    读 `entriesOfSlot`、`selectPanel`、`slots.subscribe`；
-3. **看舞台怎么换节目**：`src/plugins/ui-layout/client.jsx`
+3. **看舞台怎么换节目**：`src/plugins/ui-layout/client.tsx`
    看 `declare` 的三个槽位和 `renderSlot('main', ..., { entryKey })`；
 4. **看拼图板本身**：`src/shared/slots.js`；
 5. **看插件的自我修养**：`src/shared/context.js` + `src/web/boot.ts`；
@@ -191,7 +191,7 @@ A：没有 URL 路由。主区域切换就是 `layout.activePanelId` 变了，�
 A：因为插件是「按名单开业」的。加一行 YAML 就多一个插件，删一行就少一个，宿主代码一行都不用改。
 
 **Q：为什么改完代码刷新就能看到？**
-A：因为 `host-webserver` 每次都从磁盘读 `entry` 指向的文件和静态文件，而且插件响应带 `cache-control: no-store`；如果改了 `client.jsx` 或 `client.tsx`，需要先有新的 `lib/client.js`。用 `npm run dev` 时 esbuild 会自动重新生成，`host-hmr` 再通过 SSE 通知浏览器：面板插件直接热替换，基础插件整页刷新。
+A：因为 `host-webserver` 每次都从磁盘读 `entry` 指向的文件和静态文件，而且插件响应带 `cache-control: no-store`；如果改了 `client.ts` 或 `client.tsx`，需要先有新的 `lib/client.js`。用 `npm run dev` 时 esbuild 会自动重新生成，`host-hmr` 再通过 SSE 通知浏览器：面板插件直接热替换，基础插件整页刷新。
 
 **Q：热替换为什么不刷新整页？**
 A：浏览器收到 `{ type: 'rebuilt', id, rev }` 后，先 `import('/plugins/<id>/client.js?rev=' + rev)` 加载新模块，再对旧插件调用 `dispose()`（执行 `ctx.effect` 清理槽位注册和定时器），最后用新定义重新 `ctx.plugin()`。`AppFrame` 和 `ui-sidebar` 订阅了槽位变化，所以界面自动更新。
@@ -200,7 +200,7 @@ A：浏览器收到 `{ type: 'rebuilt', id, rev }` 后，先 `import('/plugins/<
 
 ## 动手 3 分钟
 
-1. **加一个入口**：复制 `ui-demo-a-panel` → `ui-x-panel`，改目录名、`plugin.json` 的 `name`、`client.jsx` 里的 `PANEL_ID`（`plugin.json` 的 `entry` 保持 `lib/client.js`），在 `bundles/web-app/cordis.patch.yml` 的 `insert` 末尾加一行 `- id: ui-x-panel / name: ui-x-panel`，重启 `npm start`。
+1. **加一个入口**：复制 `ui-demo-a-panel` → `ui-x-panel`，改目录名、`plugin.json` 的 `name`、`client.tsx` 里的 `PANEL_ID`（`plugin.json` 的 `entry` 保持 `lib/client.js`），在 `bundles/web-app/cordis.patch.yml` 的 `insert` 末尾加一行 `- id: ui-x-panel / name: ui-x-panel`，重启 `npm start`。
 2. **关掉一个入口**：在 `profiles/web/cordis.patch.yml` 加上：
 
    ```yaml
