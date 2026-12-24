@@ -8,9 +8,8 @@
  * 它的 plugin.json 里写了 "mini": { "toggleable": true }，
  * 所以 Host 会把它标成可启停，插件管理页才会显示它的「停用 / 启用」按钮。
  *
- * 第 4 批：DemoPage 改成 React 组件。
- * 第 6 批：源码从 client.js（React.createElement）改成 client.jsx（JSX），
- *          由 scripts/build-plugins.mjs 转换成 lib/client.js 后再交给浏览器。
+ * DemoPage 是使用 JSX 编写的 React 组件，由 scripts/build-plugins.mjs
+ * 转换成 lib/client.js 后再交给浏览器。
  */
 
 // 需要 slots 服务（注册页面和入口）和 react 服务

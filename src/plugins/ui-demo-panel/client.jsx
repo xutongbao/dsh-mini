@@ -7,7 +7,7 @@
  *   2. 往 main 槽位注册 React 页面组件（key = PANEL_ID）
  *   3. 往 sidebar.panellist 槽位保存入口信息（id = PANEL_ID，order 决定显示顺序）
  *
- * 第 5 批：这个插件改用 JSX 写 React 组件。
+ * 这个插件使用 JSX 写 React 组件。
  * 浏览器不认识 JSX，所以源码是 client.jsx，需要先执行 npm run build:plugins，
  * 由 scripts/build-plugins.mjs 用 esbuild 转换成 lib/client.js；
  * plugin.json 里的 entry 也指向 lib/client.js。

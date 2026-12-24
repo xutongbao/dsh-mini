@@ -12,8 +12,6 @@
  *   const { React, ReactDOMClient } = ctx.get('react')
  *
  * 整页只共用这一份 React，避免出现两份 React 导致 Hooks 报错。
- *
- * 第 1 批只负责“提供 React”，不改任何现有界面。
  */
 import { React, ReactDOMClient, JsxRuntime } from '/assets/react.js'
 

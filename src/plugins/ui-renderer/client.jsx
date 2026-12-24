@@ -8,14 +8,14 @@
  *
  * 对应 DSH 的 packages/client/ui-renderer：整个应用只有这一个挂载入口。
  *
- * 第 4 批：从 container.replaceChildren(renderSlot(...)) 改成 ReactDOMClient.createRoot(container).render(...)。
- * 第 6 批：源码从 client.js 改成 client.jsx（JSX）。
+ * 使用 ReactDOMClient.createRoot(container).render(...) 把 root 槽位的组件挂载到容器；
+ * 源码使用 JSX（client.jsx），由 scripts/build-plugins.mjs 转换成 lib/client.js。
  */
 export const inject = ['slots', 'react']
 
 export function apply(ctx) {
   const slots = ctx.get('slots')
-  // 第 1 批由 ui-react 提供的共享 React 和 ReactDOMClient
+  // 由 ui-react 插件提供的共享 React 和 ReactDOMClient
   const { React, ReactDOMClient } = ctx.get('react')
 
   // 这个 React 组件只做一件事：读取并返回 root 槽位的 React 元素

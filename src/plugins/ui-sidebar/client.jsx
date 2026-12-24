@@ -7,9 +7,8 @@
  *   - 面板插件只保存入口信息（id / order / label），不画按钮；
  *   - ui-sidebar 读取 sidebar.panellist 列表，统一画成按钮。
  *
- * 第 4 批：SidebarRoot 改成 React 组件；
- * 不再用 h() 和 replaceChildren() 手动重画，而是用 useState 保存数据、用 useEffect 订阅变化。
- * 第 6 批：源码从 client.js（React.createElement）改成 client.jsx（JSX）。
+ * SidebarRoot 是使用 JSX 编写的 React 组件：
+ * 用 useState 保存数据、用 useEffect 订阅变化，由 scripts/build-plugins.mjs 转换后交给浏览器。
  */
 
 // 需要 slots 服务（注册入口、读取列表）、layout 服务（切换面板、读取当前选中项）和 react 服务

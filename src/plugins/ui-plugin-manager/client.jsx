@@ -7,9 +7,8 @@
  *   2. sidebar.panellist 槽位：id='plugins'，order=0，label='插件'
  *      → 左侧导航栏出现「插件」按钮
  *
- * 第 3 批已经用 useState 保存插件列表；
- * 第 4 批槽位系统改成 React 渲染后，页面组件可以直接注册，不再需要临时 createRoot 桥接。
- * 第 6 批：源码从 client.js（React.createElement）改成 client.jsx（JSX）。
+ * 页面使用 useState 保存插件列表，页面组件直接注册到槽位，由槽位系统交给 React 渲染。
+ * 源码使用 JSX（client.jsx），由 scripts/build-plugins.mjs 转换成 lib/client.js。
  */
 
 // 需要 slots 服务（注册页面和入口）、pluginControl 服务（启停插件）和 react 服务
