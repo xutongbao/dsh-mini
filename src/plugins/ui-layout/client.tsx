@@ -8,7 +8,7 @@
  * 它只负责画外框和切换，不关心各个面板是谁注册的。
  *
  * AppFrame 和 ConversationPage 是使用 TypeScript + JSX（client.tsx）编写的 React 组件，
- * 由 React Hooks 管理状态和订阅；源码由 scripts/build-plugins.mjs 去掉类型并转换 JSX 后交给浏览器。
+ * 由 React Hooks 管理状态和订阅；源码由 tsdown 去掉类型并转换 JSX 后交给浏览器。
  */
 import type { PluginContext, SlotsService } from '../../shared/plugin-types.js'
 

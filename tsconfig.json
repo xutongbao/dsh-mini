@@ -14,15 +14,18 @@
     "allowJs": true,
     // 不检查 .js 文件内部的类型，只检查我们自己写的 .ts / .tsx 文件
     "checkJs": false,
-    // tsc 只做类型检查，不生成文件；真正生成 JS 的工作交给 Vite 和 esbuild
+    // tsc 只做类型检查，不生成文件；真正生成 JS 的工作交给 Vite 和 tsdown
     "noEmit": true,
     // 跳过 node_modules 里第三方类型文件的检查，避免无关报错
     "skipLibCheck": true,
+    // 构建配置 tsdown.config.ts 会用到 Node 内置模块，需要加载 @types/node
+    "types": ["node"],
     // 浏览器环境可用的全局类型：DOM 元素、window、document 等
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  // 检查浏览器外壳、所有 TypeScript 插件和公共类型文件
+  // 检查浏览器外壳、TypeScript 插件、公共类型文件和 tsdown 构建配置
   "include": [
+    "tsdown.config.ts",
     "src/web/**/*.ts",
     "src/plugins/**/*.ts",
     "src/plugins/**/*.tsx",

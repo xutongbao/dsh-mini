@@ -27,7 +27,7 @@
 ## 全景图
 
 ```
-       npm start 先执行 build:plugins（esbuild 把 client.ts / client.tsx 转成 lib/client.js）
+       npm start 先执行 build:plugins（tsdown 把 client.ts / client.tsx 转成 lib/client.js）
        再执行 vite build（src/web/* → dist/web/index.html + dist/assets/*）
                          │
               ① 启动：node src/host/main.mjs
@@ -100,7 +100,7 @@
 - 有 `host` 字段的（`host-modules`、`host-webserver`、`host-hmr`）：Host 在 Node 里加载；
 - 有 `dsh.client` 字段的：`host-modules` 把它收进浏览器名单，浏览器再去加载 `/plugins/<id>/client.js`；
 - 两个字段都有（`host-hmr`）：同时作为 Host 插件和浏览器插件运行，这就是 DSH 的「双半边插件」；
-- `entry` 是该插件实际提供给浏览器的文件：所有浏览器插件的源码都是 TypeScript（画界面的用 `client.tsx`，不画界面的用 `client.ts`），先由 `scripts/build-plugins.mjs` 转成 `lib/client.js`，所以 `entry` 统一写 `lib/client.js`。
+- `entry` 是该插件实际提供给浏览器的文件：所有浏览器插件的源码都是 TypeScript（画界面的用 `client.tsx`，不画界面的用 `client.ts`），先由 `tsdown.config.ts` 配置的 tsdown 转成 `lib/client.js`，所以 `entry` 统一写 `lib/client.js`。
 
 **浏览器加载的是通过 HTTP 取的 `client.js`（由 Host 按 `entry` 找到对应文件），不是 Host 直接执行它。**
 
@@ -193,7 +193,7 @@ A：没有 URL 路由。主区域切换就是 `layout.activePanelId` 变了，�
 A：因为插件是「按名单开业」的。加一行 YAML 就多一个插件，删一行就少一个，宿主代码一行都不用改。
 
 **Q：为什么改完代码刷新就能看到？**
-A：因为 `host-webserver` 每次都从磁盘读 `entry` 指向的文件和静态文件，而且插件响应带 `cache-control: no-store`；如果改了 `client.ts` 或 `client.tsx`，需要先有新的 `lib/client.js`。用 `npm run dev` 时 esbuild 会自动重新生成，`host-hmr` 再通过 SSE 通知浏览器：面板插件直接热替换，基础插件整页刷新。
+A：因为 `host-webserver` 每次都从磁盘读 `entry` 指向的文件和静态文件，而且插件响应带 `cache-control: no-store`；如果改了 `client.ts` 或 `client.tsx`，需要先有新的 `lib/client.js`。用 `npm run dev` 时 tsdown 会自动重新生成，`host-hmr` 再通过 SSE 通知浏览器：面板插件直接热替换，基础插件整页刷新。
 
 **Q：热替换为什么不刷新整页？**
 A：`host-hmr` 的浏览器半边（`client.ts`）收到 `{ type: 'rebuilt', id, rev }` 后调用 `appRuntime.reloadPlugin(id, rev)`，`boot.ts` 先 `import('/plugins/<id>/client.js?rev=' + rev)` 加载新模块，再对旧插件调用 `dispose()`（执行 `ctx.effect` 清理槽位注册和定时器），最后用新定义重新 `ctx.plugin()`。`AppFrame` 和 `ui-sidebar` 订阅了槽位变化，所以界面自动更新。

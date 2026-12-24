@@ -8,7 +8,7 @@
  *      → 左侧导航栏出现「插件」按钮
  *
  * 页面使用 useState 保存插件列表，页面组件直接注册到槽位，由槽位系统交给 React 渲染。
- * 源码使用 TypeScript + JSX（client.tsx），由 scripts/build-plugins.mjs 去掉类型并转换 JSX 成 lib/client.js。
+ * 源码使用 TypeScript + JSX（client.tsx），由 tsdown 去掉类型并转换 JSX 成 lib/client.js。
  */
 import type { PluginContext, PluginInfo } from '../../shared/plugin-types.js'
 

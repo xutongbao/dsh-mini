@@ -8,7 +8,7 @@
  * 供 ui-react 插件在浏览器运行时 import。
  *
  * 插件的 client.ts / client.tsx 源码不由 Vite 打包：
- * scripts/build-plugins.mjs 把插件源码转成 lib/client.js，再由 host-webserver 原样返回，
+ * tsdown.config.ts 配置的 tsdown 把插件源码转成 lib/client.js，再由 host-webserver 原样返回，
  * 然后由 boot.ts 在浏览器里动态 import。
  *
  * 为什么把 root 设为 src：

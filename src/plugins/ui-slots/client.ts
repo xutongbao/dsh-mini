@@ -9,7 +9,7 @@
  *
  * 具体实现都在 /shared/slots.js 里；这里只是创建一份记录表，作为 slots 服务提供出去。
  *
- * 这个插件使用 TypeScript（client.ts）编写，由 scripts/build-plugins.mjs 去掉类型后输出 lib/client.js。
+ * 这个插件使用 TypeScript（client.ts）编写，由 tsdown 去掉类型后输出 lib/client.js。
  */
 import { createSlotRegistry } from '/shared/slots.js'
 import type { PluginContext } from '../../shared/plugin-types.js'

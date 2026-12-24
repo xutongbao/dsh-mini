@@ -5,8 +5,8 @@
   "type": "module",
   "description": "一个极小的 DeepSeek Harness 架构复刻版，用来学习「插件清单 + 浏览器插件名单 + 槽位渲染」",
   "scripts": {
-    "build:plugins": "node scripts/build-plugins.mjs",
-    "watch:plugins": "node scripts/build-plugins.mjs --watch",
+    "build:plugins": "tsdown",
+    "watch:plugins": "tsdown --watch",
     "build:web": "vite build",
     "typecheck": "tsc --noEmit",
     "dev": "node scripts/dev.mjs",
@@ -18,9 +18,10 @@
     "yaml": "^2.8.1"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "esbuild": "^0.28.2",
+    "tsdown": "^0.22.14",
     "typescript": "^7.1.2",
     "vite": "^6.4.3"
   }
