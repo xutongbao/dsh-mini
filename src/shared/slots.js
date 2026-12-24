@@ -22,6 +22,85 @@
  *
  * 整个槽位记录表只有一个 Map：每个槽位对应一个记录对象，
  * 类型、注册项、订阅者和等待声明的函数都放在这个对象里。
+ *
+ * ── mini 项目里实际使用的 4 个槽位 ───────────────────────────────────
+ *
+ * 槽位名             类型     谁声明                谁往里注册                        谁读取/渲染
+ * root               single   ui-layout             ui-layout(AppFrame)              ui-renderer
+ * sidebar            single   ui-layout             ui-sidebar(SidebarRoot)          ui-layout(AppFrame)
+ * main               keyed    ui-layout             ui-layout / 三个面板插件          ui-layout(AppFrame)
+ * sidebar.panellist  list     ui-sidebar            三个面板插件（只存入口信息）      ui-sidebar
+ *
+ * 这些名字在源码里的实际位置：
+ *   - ui-layout/client.jsx：声明 root、sidebar、main，
+ *     注册 main 的 conversation 页面和 root 的 AppFrame，并用 renderSlot 渲染 sidebar 和 main
+ *   - ui-sidebar/client.jsx：声明 sidebar.panellist，
+ *     注册 sidebar 的 SidebarRoot，并用 entriesOfSlot 读出入口列表、subscribe 监听变化
+ *   - ui-demo-panel/client.jsx、ui-demo-a-panel/client.jsx、ui-plugin-manager/client.jsx：
+ *     每个面板插件都往 main 注册页面组件，同时往 sidebar.panellist 注册一条入口信息
+ *   - ui-renderer/client.jsx：调用 renderSlot('root', {}) 挂载整个页面
+ *
+ * ── 跟着「我的演示」走一遍完整流程 ───────────────────────────────────
+ *
+ * 1. ui-layout 声明外框需要的槽位：
+ *
+ *      slots.declare('root', 'single')
+ *      slots.declare('sidebar', 'single')
+ *      slots.declare('main', 'keyed')
+ *      slots.register({ name: 'main', key: 'conversation' }, ConversationPage)
+ *      slots.register({ name: 'root' }, AppFrame)
+ *
+ * 2. ui-sidebar 声明入口列表槽位，并把自己注册到 sidebar：
+ *
+ *      slots.declare('sidebar.panellist', 'list')
+ *      slots.inject('sidebar', () => slots.register({ name: 'sidebar' }, SidebarRoot))
+ *
+ * 3. ui-demo-panel 启动时用同一个 PANEL_ID 注册两次：
+ *
+ *      const PANEL_ID = 'demo'
+ *
+ *      // ① 主区域页面：key 用 PANEL_ID
+ *      ctx.effect(
+ *        () => slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, DemoPage)),
+ *        'ui-demo-panel: 注册 main 页面',
+ *      )
+ *
+ *      // ② 侧边栏入口：id 也用 PANEL_ID，不传组件，只保存入口信息
+ *      ctx.effect(
+ *        () => slots.inject('sidebar.panellist', () => slots.register({
+ *          name: 'sidebar.panellist', id: PANEL_ID, order: 10, label: '我的演示',
+ *        })),
+ *        'ui-demo-panel: 注册侧边栏入口',
+ *      )
+ *
+ * 4. 执行结果：
+ *   - sidebar.panellist 里有 3 条入口，list 槽位按 order 排序后是：
+ *       插件(order: 0)、我的演示(order: 10)、我的演示a(order: 20)
+ *   - ui-sidebar 用 entriesOfSlot('sidebar.panellist') 读出这 3 条信息，
+ *     自己画成左侧按钮；点击按钮时调用 layout.selectPanel('demo')
+ *   - AppFrame 用 renderSlot('main', {}, { entryKey: 'demo' }) 渲染主区域，
+ *     槽位系统在 main 里找到 key === 'demo' 的那一项，生成 DemoPage 的 React 元素
+ *
+ * ── 几个容易混的点 ───────────────────────────────────────────────────
+ *
+ * 1. main 的 key 和 sidebar.panellist 的 id 必须相同：
+ *    侧边栏按钮点击时传的是 id，AppFrame 按同一个值去 main 里找 key；
+ *    如果写成两个不同的值，点击就会报错「main panel "xxx" is not registered」。
+ *
+ * 2. 为什么面板插件都用 slots.inject，而不是直接 slots.register？
+ *    浏览器插件加载顺序不固定，ui-demo-panel 可能比 ui-layout 先执行 apply，
+ *    那时 main 或 sidebar.panellist 还没被声明；
+ *    inject 会先把注册函数排进 waiting，等 declare 时再自动执行。
+ *
+ * 3. 为什么注册要放在 ctx.effect 里？
+ *    插件被停用或热替换时，迷你 Cordis 会执行清理函数；
+ *    inject 返回的取消函数会调用 register 返回的注销函数，
+ *    把页面和入口从槽位里删掉，并通知 ui-sidebar / AppFrame 重新渲染。
+ *
+ * 4. 两类注册项的区别：
+ *    - 往 main / root / sidebar 注册：带组件函数，renderSlot 会渲染成 React 元素；
+ *    - 往 sidebar.panellist 注册：不带组件，只保存 id / order / label，
+ *      由 ui-sidebar 读取这些数据后自己画按钮。
  */
 
 /**
@@ -68,6 +147,15 @@ export function createSlotRegistry(React) {
    * 声明一个槽位：这个位置存在，类型是 single / list / keyed。
    * 同一个槽位只能声明一次。
    *
+   * mini 项目里的例子：
+   *   ui-layout 声明页面外框需要的三个槽位：
+   *     slots.declare('root', 'single')
+   *     slots.declare('sidebar', 'single')
+   *     slots.declare('main', 'keyed')
+   *   ui-sidebar 声明侧边栏入口列表：
+   *     slots.declare('sidebar.panellist', 'list')
+   *   声明之后，其他插件才能往对应的槽位 register。
+   *
    * @param {string} name 槽位名，例如 'root'、'main'、'sidebar.panellist'
    * @param {'single' | 'list' | 'keyed'} kind 槽位类型
    */
@@ -95,6 +183,18 @@ export function createSlotRegistry(React) {
    * 返回一个取消函数：
    *   - 如果还在等待：把等待项删掉，以后不再执行 fn
    *   - 如果已经执行过：调用 fn 返回的注销函数，把注册项删掉
+   *
+   * mini 项目里的例子：
+   *   ui-demo-panel 启动时，main 可能还没被 ui-layout 声明：
+   *     ctx.effect(
+   *       () => slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, DemoPage)),
+   *       'ui-demo-panel: 注册 main 页面',
+   *     )
+   *   - 如果 main 已经声明：里面的 register 立即执行
+   *   - 如果 main 还没声明：先把注册函数放进 waiting 排队，
+   *     等 ui-layout 调用 declare('main', 'keyed') 时再自动执行
+   *   - 插件停用或热替换时，ctx.effect 会调用 inject 返回的取消函数：
+   *     还没注册就取消等待，已经注册就执行 register 返回的注销函数
    *
    * 插件里常写：
    *   ctx.effect(() => slots.inject('main', () => slots.register(...)), '说明')
@@ -151,6 +251,21 @@ export function createSlotRegistry(React) {
    *      slots.register({ name: 'sidebar.panellist', id: 'demo-a', order: 20, label: '我的演示a' })
    *      → ui-sidebar 用 entriesOfSlot 读出这条信息，自己画成左侧按钮
    *
+   * mini 项目注册完成后的实际结果：
+   *   root               ← ui-layout 的 AppFrame
+   *   sidebar            ← ui-sidebar 的 SidebarRoot
+   *   main               ← key='conversation'（ui-layout 的 ConversationPage）
+   *                        key='plugins'（ui-plugin-manager 的 PluginManagerPage）
+   *                        key='demo'（ui-demo-panel 的 DemoPage）
+   *                        key='demo-a'（ui-demo-a-panel 的 DemoPage）
+   *   sidebar.panellist  ← id='plugins' order=0 label='插件'
+   *                        id='demo' order=10 label='我的演示'
+   *                        id='demo-a' order=20 label='我的演示a'
+   *
+   * 返回值是注销函数，mini 里通常交给 ctx.effect 保存：
+   *   const off = slots.register({ name: 'root' }, AppFrame)
+   *   off() // 把 AppFrame 从 root 槽位里删掉，并通知订阅者
+   *
    * @param {object} options 这一项的信息，至少要有 name（要放进哪个槽位）：
    *        - key:   keyed 槽位用，用来找对应页面
    *        - id:    这一项的编号（例如侧边栏入口 id，要和 main 的 key 一致）
@@ -189,6 +304,24 @@ export function createSlotRegistry(React) {
   /**
    * 取得某个槽位里的所有注册项。
    * 返回的是复制出来的新数组，防止外部代码直接修改内部数组。
+   *
+   * 每一项的结构是 { options, component }：
+   *   - options：注册时传进来的 name / key / id / order / label 等信息
+   *   - component：React 组件函数；只保存文字信息的入口项是 null
+   *
+   * mini 项目里的例子：
+   *   ui-sidebar 读取入口列表：
+   *     const entries = slots.entriesOfSlot('sidebar.panellist')
+   *     // list 槽位已经按 order 排好序，读出的是：
+   *     // [
+   *     //   { options: { name: 'sidebar.panellist', id: 'plugins', order: 0, label: '插件' }, component: null },
+   *     //   { options: { name: 'sidebar.panellist', id: 'demo', order: 10, label: '我的演示' }, component: null },
+   *     //   { options: { name: 'sidebar.panellist', id: 'demo-a', order: 20, label: '我的演示a' }, component: null },
+   *     // ]
+   *
+   *   ui-layout 检查 main 里有没有 key='demo' 的页面：
+   *     const exists = slots.entriesOfSlot('main')
+   *       .some((entry) => entry.options.key === 'demo')
    */
   function entriesOfSlot(name) {
     const entries = slotRecords.get(name)?.entries
@@ -198,6 +331,25 @@ export function createSlotRegistry(React) {
   /**
    * 订阅某个槽位的变化：有人注册或注销时，调用 listener。
    * @returns {() => void} 取消订阅函数
+   *
+   * mini 项目里的例子：
+   *   1) ui-sidebar 监听入口列表变化：
+   *        React.useEffect(
+   *          () => slots.subscribe('sidebar.panellist', () => {
+   *            setEntries(slots.entriesOfSlot('sidebar.panellist'))
+   *          }),
+   *          [slots],
+   *        )
+   *      停用或启用「我的演示a」时，会删除或重新注册 sidebar.panellist 的入口，
+   *      这里收到通知后重新读取列表，侧边栏自动增减按钮。
+   *
+   *   2) ui-layout 的 AppFrame 监听 main 槽位变化：
+   *        React.useEffect(
+   *          () => slots.subscribe('main', () => setMainSlotVersion((version) => version + 1)),
+   *          [slots],
+   *        )
+   *      插件级热替换时，旧插件注销 main 页面、新插件重新注册 main 页面，
+   *      AppFrame 收到通知后重新执行 renderSlot('main', ...) 拿到新组件。
    */
   function subscribe(name, listener) {
     const record = ensureRecord(name)
@@ -207,7 +359,16 @@ export function createSlotRegistry(React) {
 
   // ── 5. 渲染槽位 ─────────────────────────────────────────────────────
 
-  /** 根据槽位类型和 opts，挑出这次要渲染的注册项 */
+  /**
+   * 根据槽位类型和 opts，挑出这次要渲染的注册项。
+   *
+   * mini 项目里的例子：
+   *   - single：root 槽位取第一个注册项 → ui-layout 的 AppFrame
+   *   - list：  sidebar.panellist 取全部注册项，按 order 排序后交给 ui-sidebar 画按钮
+   *   - keyed： main 槽位按 entryKey 匹配 key：
+   *             entryKey='demo' 时取到 ui-demo-panel 注册的 DemoPage
+   *             entryKey='conversation' 时取到 ui-layout 注册的 ConversationPage
+   */
   function selectEntries(record, opts) {
     if (record.kind === 'single') return record.entries.slice(0, 1)
     if (record.kind === 'keyed') {
@@ -222,6 +383,24 @@ export function createSlotRegistry(React) {
    * 注意：这里不是直接调用组件函数 component(props)，而是交给 React.createElement。
    * 原因是 React 组件里可能用 useState/useEffect 等 Hooks，
    * Hooks 必须由 React 在渲染该组件时调用，不能在外面手动执行组件函数。
+   *
+   * mini 项目里的例子：
+   *   1) ui-renderer 挂载整个页面：
+   *        slots.renderSlot('root', {})
+   *        // 返回 ui-layout 的 AppFrame 的 React 元素
+   *
+   *   2) ui-layout 的 AppFrame 渲染左侧导航和主区域：
+   *        {renderSlot('sidebar', {})}
+   *        {renderSlot('main', {}, { entryKey: activePanelId ?? 'conversation' })}
+   *      - activePanelId 为 null 时，entryKey 是 'conversation'，
+   *        返回 ui-layout 的 ConversationPage
+   *      - activePanelId 为 'demo' 时，返回 ui-demo-panel 的 DemoPage
+   *      - activePanelId 为 'plugins' 时，返回 ui-plugin-manager 的 PluginManagerPage
+   *
+   *   3) 组件收到的 props：
+   *      - 调用 renderSlot 时传入的 props（例如上面 AppFrame 传的空对象）
+   *      - id：注册项里的 options.id（如果注册时写了）
+   *      - renderSlot：让 AppFrame 这类组件可以继续渲染子槽位
    *
    * @param {string} name 槽位名
    * @param {object} props 传给槽位内组件的 props
