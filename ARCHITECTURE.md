@@ -41,13 +41,14 @@
                          │  生成浏览器插件名单
                          ▼
         host-webserver 注入 window.__DSH_BOOT__ 到 HTML
-        host-hmr 用 fs.watch 监听插件文件，提供 SSE /__hmr
+        host-hmr（Host 半边）用 fs.watch 监听插件文件，提供 SSE /__hmr
                          │
                          ▼
               ② 浏览器：/assets/index-xxx.js（源码 src/web/boot.ts）
    逐个 import('/plugins/<id>/client.js') → 放进迷你 Cordis
                          │  按 inject 依赖自动激活
                          ▼
+   host-hmr/client.ts（连接 SSE，调用 appRuntime 触发热替换）
    ui-react（提供共享 React）/ ui-slots / ui-renderer / ui-layout / ui-sidebar / 各种面板插件
                          │  各自 register 到槽位
                          ▼
@@ -96,8 +97,9 @@
 { "name": "ui-demo-a-panel", "dsh": { "client": { "platform": "web", "entry": "lib/client.js" } } }
 ```
 
-- 有 `host` 字段的（`host-modules`、`host-webserver`）：Host 在 Node 里加载；
+- 有 `host` 字段的（`host-modules`、`host-webserver`、`host-hmr`）：Host 在 Node 里加载；
 - 有 `dsh.client` 字段的：`host-modules` 把它收进浏览器名单，浏览器再去加载 `/plugins/<id>/client.js`；
+- 两个字段都有（`host-hmr`）：同时作为 Host 插件和浏览器插件运行，这就是 DSH 的「双半边插件」；
 - `entry` 是该插件实际提供给浏览器的文件：所有浏览器插件的源码都是 TypeScript（画界面的用 `client.tsx`，不画界面的用 `client.ts`），先由 `scripts/build-plugins.mjs` 转成 `lib/client.js`，所以 `entry` 统一写 `lib/client.js`。
 
 **浏览器加载的是通过 HTTP 取的 `client.js`（由 Host 按 `entry` 找到对应文件），不是 Host 直接执行它。**
@@ -135,7 +137,7 @@
 
 1. `bundles/web-app/cordis.patch.yml` 里有一行 `ui-demo-a-panel`；
 2. `host-modules` 读它的 `plugin.json`，发现有 `dsh.client`，写进 `window.__DSH_BOOT__`；
-3. 浏览器 `boot.ts` 看到名单里有它，`import('/plugins/ui-demo-a-panel/client.js')`；之后保存 `client.tsx` 时，`host-hmr` 推送 SSE，`boot.ts` 用带 `?rev=` 的新地址重新 import 并替换这个插件；
+3. 浏览器 `boot.ts` 看到名单里有它，`import('/plugins/ui-demo-a-panel/client.js')`；之后保存 `client.tsx` 时，`host-hmr` 推送 SSE 给它的浏览器半边 `client.ts`，后者通过 `boot.ts` 的 `appRuntime` 服务用带 `?rev=` 的新地址重新 import 并替换这个插件；
 4. 模块导出 `inject = ['slots', 'react']`，等 `ui-slots` 和 `ui-react` 提供服务后执行 `apply`；
 5. `apply` 里做了两次注册：
    - `main` 槽位，`key: 'demo-a'` → 页面组件 `DemoPage`；
@@ -164,7 +166,7 @@ layout.selectPanel: main panel "xxx" is not registered
 3. **看舞台怎么换节目**：`src/plugins/ui-layout/client.tsx`
    看 `declare` 的三个槽位和 `renderSlot('main', ..., { entryKey })`；
 4. **看拼图板本身**：`src/shared/slots.js`；
-5. **看插件的自我修养**：`src/shared/context.js` + `src/web/boot.ts`；
+5. **看插件的自我修养**：`src/shared/context.js` + `src/web/boot.ts`，以及双半边插件示例 `src/plugins/host-hmr/host.mjs` + `client.ts`；
 6. **最后再看物业**：`src/host/main.mjs`、`patch.mjs`、`host-modules`、`host-webserver` 和三个 YAML。
 
 读的时候带着三个问题：
@@ -194,7 +196,7 @@ A：因为插件是「按名单开业」的。加一行 YAML 就多一个插件�
 A：因为 `host-webserver` 每次都从磁盘读 `entry` 指向的文件和静态文件，而且插件响应带 `cache-control: no-store`；如果改了 `client.ts` 或 `client.tsx`，需要先有新的 `lib/client.js`。用 `npm run dev` 时 esbuild 会自动重新生成，`host-hmr` 再通过 SSE 通知浏览器：面板插件直接热替换，基础插件整页刷新。
 
 **Q：热替换为什么不刷新整页？**
-A：浏览器收到 `{ type: 'rebuilt', id, rev }` 后，先 `import('/plugins/<id>/client.js?rev=' + rev)` 加载新模块，再对旧插件调用 `dispose()`（执行 `ctx.effect` 清理槽位注册和定时器），最后用新定义重新 `ctx.plugin()`。`AppFrame` 和 `ui-sidebar` 订阅了槽位变化，所以界面自动更新。
+A：`host-hmr` 的浏览器半边（`client.ts`）收到 `{ type: 'rebuilt', id, rev }` 后调用 `appRuntime.reloadPlugin(id, rev)`，`boot.ts` 先 `import('/plugins/<id>/client.js?rev=' + rev)` 加载新模块，再对旧插件调用 `dispose()`（执行 `ctx.effect` 清理槽位注册和定时器），最后用新定义重新 `ctx.plugin()`。`AppFrame` 和 `ui-sidebar` 订阅了槽位变化，所以界面自动更新。
 
 ---
 

@@ -68,6 +68,12 @@ export interface PluginControlService {
   enable(id: string): Promise<void>
 }
 
+/** boot.ts 提供的运行时服务：给 host-hmr 浏览器半边触发热替换用 */
+export interface AppRuntimeService {
+  /** 把一次插件热替换任务排进 boot.ts 的队列 */
+  reloadPlugin(id: string, rev: string): void
+}
+
 /** ui-slots 插件提供的槽位服务 */
 export interface SlotsService {
   /** 声明槽位；同一个槽位只能声明一次 */
@@ -88,6 +94,7 @@ export interface SlotsService {
 export interface PluginContext {
   get(name: 'slots'): SlotsService
   get(name: 'react'): ReactService
+  get(name: 'appRuntime'): AppRuntimeService
   get(name: 'layout'): LayoutService
   get(name: 'pluginControl'): PluginControlService
   get(name: string): unknown
