@@ -9,7 +9,7 @@
  * 所以 Host 会把它标成可启停，插件管理页才会显示它的「停用 / 启用」按钮。
  *
  * DemoPage 是使用 TypeScript + JSX（client.tsx）编写的 React 组件，
- * 由 scripts/build-plugins.mjs 去掉类型并转换 JSX 成 lib/client.js 后再交给浏览器。
+ * 由 tsdown 去掉类型并转换 JSX 成 lib/client.js 后再交给浏览器。
  */
 import type { PluginContext } from '../../shared/plugin-types.js'
 

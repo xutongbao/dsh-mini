@@ -9,7 +9,7 @@
  *   - host.mjs  ：Host 半边，监听插件文件并广播 SSE
  *   - client.ts ：浏览器半边，接收 SSE 并触发热替换
  *
- * 源码使用 TypeScript（client.ts），由 scripts/build-plugins.mjs 去掉类型后输出 lib/client.js。
+ * 源码使用 TypeScript（client.ts），由 tsdown 去掉类型后输出 lib/client.js。
  */
 import type { PluginContext } from '../../shared/plugin-types.js'
 

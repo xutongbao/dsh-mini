@@ -8,7 +8,7 @@
  *   - ui-sidebar 读取 sidebar.panellist 列表，统一画成按钮。
  *
  * SidebarRoot 是使用 TypeScript + JSX（client.tsx）编写的 React 组件：
- * 用 useState 保存数据、用 useEffect 订阅变化，由 scripts/build-plugins.mjs 去掉类型并转换 JSX 后交给浏览器。
+ * 用 useState 保存数据、用 useEffect 订阅变化，由 tsdown 去掉类型并转换 JSX 后交给浏览器。
  */
 import type { PluginContext } from '../../shared/plugin-types.js'
 

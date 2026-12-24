@@ -9,7 +9,7 @@
  * 对应 DSH 的 packages/client/ui-renderer：整个应用只有这一个挂载入口。
  *
  * 使用 ReactDOMClient.createRoot(container).render(...) 把 root 槽位的组件挂载到容器；
- * 源码使用 TypeScript + JSX（client.tsx），由 scripts/build-plugins.mjs 去掉类型并转换 JSX 成 lib/client.js。
+ * 源码使用 TypeScript + JSX（client.tsx），由 tsdown 去掉类型并转换 JSX 成 lib/client.js。
  */
 import type { PluginContext } from '../../shared/plugin-types.js'
 

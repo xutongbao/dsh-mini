@@ -13,7 +13,7 @@
  *
  * 整页只共用这一份 React，避免出现两份 React 导致 Hooks 报错。
  *
- * 这个插件使用 TypeScript（client.ts）编写，由 scripts/build-plugins.mjs 去掉类型后输出 lib/client.js。
+ * 这个插件使用 TypeScript（client.ts）编写，由 tsdown 去掉类型后输出 lib/client.js。
  */
 import { React, ReactDOMClient, JsxRuntime } from '/assets/react.js'
 import type { PluginContext } from '../../shared/plugin-types.js'

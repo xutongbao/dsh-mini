@@ -9,7 +9,7 @@
  *
  * 这个插件使用 TypeScript + JSX（client.tsx）编写。
  * 浏览器不认识 TypeScript 和 JSX，所以需要先执行 npm run build:plugins，
- * 由 scripts/build-plugins.mjs 用 esbuild 去掉类型、把 JSX 转成普通 JS，
+ * 由 tsdown 去掉类型、把 JSX 转成普通 JS，
  * 输出 lib/client.js；plugin.json 里的 entry 也指向 lib/client.js。
  *
  * TypeScript 类型只在编写代码和运行 npm run typecheck 时使用，
@@ -26,7 +26,7 @@ export const PANEL_ID = 'demo'
 export function apply(ctx: PluginContext) {
   const slots = ctx.get('slots')
   // 从 ui-react 提供的 react 服务里取出共享 React
-  // 下面 JSX 会被 esbuild 转换成 React.createElement(...)，所以需要这个 React 变量
+  // 下面 JSX 会被 tsdown 转换成 React.createElement(...)，所以需要这个 React 变量
   const { React } = ctx.get('react')
 
   /**
@@ -40,7 +40,7 @@ export function apply(ctx: PluginContext) {
       <div className="page">
         <h1>3这是我自己的面板</h1>
         <p>改改这个文件保存再刷新，看看效果。</p>
-        <p>这个页面由 TSX 编写，经 esbuild 去掉类型并转换 JSX 后交给 React 槽位渲染。</p>
+        <p>这个页面由 TSX 编写，经 tsdown 去掉类型并转换 JSX 后交给 React 槽位渲染。</p>
       </div>
     )
   }
