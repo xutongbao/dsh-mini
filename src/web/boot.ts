@@ -1,7 +1,9 @@
 /**
  * 浏览器启动内核（简化版 DSH packages/client/web/src/boot.ts）：
  * 读取 window.__DSH_BOOT__ → 加载每个插件的 client.js → 等 uiRenderer 服务就绪后挂载页面。
- * 同时提供 pluginControl 服务，让插件管理页可以真实地"停用/启用"某个插件。
+ * 同时提供两个服务：
+ *   - pluginControl：让插件管理页可以真实地"停用/启用"某个插件；
+ *   - appRuntime：给 host-hmr 的浏览器半边调用，触发插件级热替换。
  *
  * 这个文件是 TypeScript，会先经过 Vite 构建（转成普通 JS）再发给浏览器；
  * 浏览器不会直接认识 .ts 文件。
@@ -15,6 +17,7 @@
  *   }
  */
 import { createContext } from '../shared/context.js'
+import type { AppRuntimeService } from '../shared/plugin-types.js'
 
 // ── 类型声明：只描述本文件用到的数据结构 ──────────────────────────────
 // TypeScript 的类型只在开发/检查阶段存在，Vite 构建后会被完全删掉，不会影响运行结果。
@@ -46,13 +49,6 @@ interface PluginHandle {
   id: string
   name: string
   dispose: () => void
-}
-
-/** Host 通过 SSE 推过来的热更新消息 */
-interface HmrMessage {
-  type: string             // 目前只有 'rebuilt'：某个插件文件已重新生成
-  id?: string              // 更新的插件 id，例如 'ui-demo-panel'
-  rev?: string             // 这次构建的版本号，用来拼到 import 地址后避免命中缓存
 }
 
 // 告诉 TypeScript：window 上还有 Host 注入的启动名单和调试用的全局清理函数
@@ -212,6 +208,15 @@ async function start() {
       })
   }
 
+  // 把热替换入口作为 appRuntime 服务提供给浏览器插件：
+  // host-hmr 的浏览器半边（client.ts）收到 SSE 后调用它，把任务排进上面的队列
+  const appRuntime: AppRuntimeService = {
+    reloadPlugin(id: string, rev: string) {
+      enqueueReload(id, rev)
+    },
+  }
+  ctx.provide('appRuntime', appRuntime)
+
   // 3. 按 Host 给的名单逐个加载并启动插件
   //    虽然这里是按顺序调用 import，但插件什么时候执行 apply 由 inject 决定：
   //    例如 ui-renderer 声明 inject: ['slots']，它会等 ui-slots 调用 provide('slots', ...) 后才执行 apply。
@@ -232,28 +237,10 @@ async function start() {
     console.log('[boot] 界面挂载完成')
   })
 
-  // 5. 连接 Host 的热更新通道（SSE 长连接）
-  //    Host 的 host-hmr 插件发现插件文件变化后，会推送：
-  //      data: {"type":"rebuilt","id":"ui-demo-panel","rev":"a1b2c3d4e5"}
-  const source = new EventSource('/__hmr')
-  source.onopen = () => console.log('[hmr] 已连接热更新通道')
-  source.onmessage = (event: MessageEvent) => {
-    try {
-      const message = JSON.parse(event.data) as HmrMessage
-      if (message.type === 'rebuilt' && message.id && message.rev) {
-        console.log(`[hmr] 收到插件更新：${message.id}（rev=${message.rev}）`)
-        enqueueReload(message.id, message.rev)
-      }
-    } catch (error) {
-      console.error('[hmr] 无法解析热更新消息：', error)
-    }
-  }
-  source.onerror = () => console.warn('[hmr] 热更新连接断开，浏览器会自动重连')
-
-  // 6. 一次性停用整个页面里的所有插件（相当于退出应用）
-  //    平时更常用的是上面 pluginControl 里的单个插件停用/启用
+  // 5. 一次性停用整个页面里的所有插件（相当于退出应用）
+  //    平时更常用的是上面 pluginControl 里的单个插件停用/启用。
+  //    ctx.dispose() 也会销毁 host-hmr 的浏览器半边，由它的 ctx.effect 清理函数关闭 SSE 连接。
   window.__miniDispose = () => {
-    source.close()
     ctx.dispose()
   }
   console.log('[boot] 打开「插件」页，可以停用/启用「我的演示a」，观察 ctx.effect 的真实清理过程')

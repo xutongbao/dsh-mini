@@ -1,12 +1,16 @@
 /**
  * host-hmr：插件级热更新的 Host 半边（对应 DSH 的 packages/client/hmr 的 Host 半边）。
  *
- * 它做两件事：
+ * 它和同目录下的 client.ts 组成一个「双半边插件」：
+ *   - host.mjs  ：Host 半边，监听插件文件并广播 SSE；
+ *   - client.ts ：浏览器半边，连接 SSE，收到消息后调用 boot.ts 的 appRuntime 服务。
+ *
+ * Host 半边做两件事：
  *   1. 用 fs.watch 监听每个浏览器插件的真实文件（entry 指向的 lib/client.js）
  *   2. 发现文件内容变化后，计算版本号 rev，通过 SSE 长连接 /__hmr 推给浏览器：
  *        data: {"type":"rebuilt","id":"ui-demo-panel","rev":"a1b2c3d4e5"}
  *
- * 浏览器 boot.ts 用 EventSource('/__hmr') 接收消息，然后做插件级热替换。
+ * 浏览器半边（client.ts）用 EventSource('/__hmr') 接收消息，然后触发热替换。
  *
  * 和 DSH 的差异：
  *   - DSH 用定时 stat 轮询，为了兼容收不到 inotify 事件的网络盘；

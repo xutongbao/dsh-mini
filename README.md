@@ -5,7 +5,7 @@
 保留的五个核心机制：
 
 1. `cordis.patch.yml` 插件清单：`insert` 插入行、按 `id` 覆盖、多层叠加；
-2. 一个插件可以分 Host 半边（Node）和浏览器半边（`client.js`）；
+2. 一个插件可以分 Host 半边（Node）和浏览器半边（`client.js`），也可以同时拥有两半（如 `host-hmr`）；
 3. Host 扫描清单生成 `window.__DSH_BOOT__`，浏览器按名单逐个加载插件；
 4. 浏览器里的迷你 Cordis 上下文：`provide` 提供服务，`inject` 等依赖就绪再激活插件；
 5. 界面靠槽位（slot）拼起来：`ui-renderer` 只渲染 `root`，其他组件往槽位里注册。
@@ -30,7 +30,7 @@ npm run dev -- --skip-build      # 跳过首次构建，直接启动监听和 Ho
 `npm run dev` 会一次性启动三个常驻进程：插件监听、网页外壳监听和 Host。保存 `client.ts` 或 `client.tsx` 后：
 
 - 面板插件（`ui-demo-panel`、`ui-demo-a-panel`、`ui-plugin-manager`）会在浏览器里被**插件级热替换**，不刷新整页；
-- 基础插件（`ui-react`、`ui-slots`、`ui-renderer`、`ui-layout`、`ui-sidebar`）改动后会整页刷新；
+- 基础插件（`host-hmr`、`ui-react`、`ui-slots`、`ui-renderer`、`ui-layout`、`ui-sidebar`）改动后会整页刷新；
 - 修改 `src/web/*` 时 Vite 会重新构建网页外壳，需要手动刷新页面。
 
 `--skip-build` 对应 DSH 的 `dev-web.ts --skip-build`：跳过启动时的一次性全量构建，适合已经有 `dist/` 和 `lib/` 产物、只是反复改代码时使用。按 `Ctrl+C` 会一起关闭所有子进程。
@@ -73,7 +73,7 @@ dsh-mini/
     └── plugins/
         ├── host-modules/              # Host：扫描插件行，生成浏览器名单
         ├── host-webserver/            # Host：HTTP 服务、注入 __DSH_BOOT__、提供自定义路由注册
-        ├── host-hmr/                  # Host：监听插件文件变化，通过 SSE /__hmr 推送热更新
+        ├── host-hmr/                  # 双半边：Host 监听文件并通过 SSE 推送热更新；client.ts 接收并触发热替换
         ├── ui-react/                  # 浏览器：提供共享 React 服务（client.ts）
         ├── ui-slots/                  # 浏览器：槽位服务（client.ts）
         ├── ui-renderer/               # 浏览器：唯一渲染入口（client.tsx）
@@ -87,7 +87,8 @@ dsh-mini/
 每个插件目录里的 `plugin.json` 声明它是哪半边：
 
 - 有 `host` 字段：Host 加载它的 Node 半边；
-- 有 `dsh.client` 字段：`host-modules` 把它收进浏览器插件名单。
+- 有 `dsh.client` 字段：`host-modules` 把它收进浏览器插件名单；
+- 两个字段都有（例如 `host-hmr`）：同时作为 Host 插件和浏览器插件运行。
 
 ## 和 DSH 的对应关系
 
@@ -99,7 +100,7 @@ dsh-mini/
 | `src/shared/slots.js` | `packages/client/ui-slots` |
 | `src/plugins/host-modules/host.mjs` | `packages/client/modules`（Node 半边） |
 | `src/plugins/host-webserver/host.mjs` | `packages/host/webserver` + web-app 胶水插件 |
-| `src/plugins/host-hmr/host.mjs` + `boot.ts` 热替换逻辑 | `packages/client/hmr`（Host 半边 + 浏览器半边，mini 用 SSE 简化） |
+| `src/plugins/host-hmr/host.mjs` + `client.ts` | `packages/client/hmr`（Host 半边 + 浏览器半边，mini 用 SSE 简化） |
 | `vite.config.js` | `apps/web/vite.config.ts`（只构建网页外壳，不打包插件） |
 | `src/web/boot.ts` | `packages/client/web/src/boot.ts` |
 | `src/plugins/ui-react` | `packages/client/ui-react` |
@@ -117,7 +118,7 @@ dsh-mini/
 5. 插件按 `inject` 依赖依次激活（Console 会打印顺序）；
 6. 最后等 `uiRenderer` 服务就绪，调用 `mount(#root)`，它只渲染 `root` 槽位；
 7. `AppFrame` 渲染 `sidebar` 和 `main`；点侧边栏某一行 → `layout.selectPanel(id)` → 用同一个 id 作为 `key` 渲染 `main` 槽位里的页面；
-8. `boot.ts` 同时连接 `/__hmr` 的 SSE：插件文件重新生成后收到 `rebuilt` 消息，对面板插件执行 `dispose()` + 用 `?rev=` 重新 `import` + `ctx.plugin()`，实现插件级热替换。
+8. `host-hmr` 的浏览器半边（`client.ts`）连接 `/__hmr` 的 SSE：插件文件重新生成后收到 `rebuilt` 消息，调用 `boot.ts` 提供的 `appRuntime.reloadPlugin(id, rev)`；`boot.ts` 对面板插件执行 `dispose()` + 用 `?rev=` 重新 `import` + `ctx.plugin()`，实现插件级热替换。
 
 ## 建议阅读顺序
 
@@ -128,7 +129,7 @@ dsh-mini/
 5. `src/web/boot.ts` + `src/shared/context.js`：浏览器怎么加载插件、按依赖激活；
 6. `src/host/main.mjs` + `patch.mjs` + `bundles/*.yml`：Host 怎么组装插件行；
 7. `src/plugins/host-modules/host.mjs` + `host-webserver/host.mjs`：`__DSH_BOOT__` 从哪来；
-8. `src/plugins/host-hmr/host.mjs` + `src/web/boot.ts` 的 `reloadPlugin`：插件级热替换怎么实现。
+8. `src/plugins/host-hmr/host.mjs` + `src/plugins/host-hmr/client.ts` + `src/web/boot.ts` 的 `reloadPlugin`：插件级热替换怎么实现。
 
 ## 动手练习
 
