@@ -8,8 +8,9 @@
  *      → 左侧导航栏出现「插件」按钮
  *
  * 页面使用 useState 保存插件列表，页面组件直接注册到槽位，由槽位系统交给 React 渲染。
- * 源码使用 JSX（client.jsx），由 scripts/build-plugins.mjs 转换成 lib/client.js。
+ * 源码使用 TypeScript + JSX（client.tsx），由 scripts/build-plugins.mjs 去掉类型并转换 JSX 成 lib/client.js。
  */
+import type { PluginContext, PluginInfo } from '../../shared/plugin-types.js'
 
 // 需要 slots 服务（注册页面和入口）、pluginControl 服务（启停插件）和 react 服务
 export const inject = ['slots', 'pluginControl', 'react']
@@ -17,7 +18,7 @@ export const inject = ['slots', 'pluginControl', 'react']
 // 统一编号：main 的 key 和侧边栏入口的 id 都必须用这个值，否则点击时会报错
 export const PANEL_ID = 'plugins'
 
-export function apply(ctx) {
+export function apply(ctx: PluginContext) {
   const slots = ctx.get('slots')
   const pluginControl = ctx.get('pluginControl')
   // 从 ui-react 提供的服务里取出共享 React（JSX 也会转成 React.createElement）
@@ -48,7 +49,7 @@ export function apply(ctx) {
     }
 
     /** 切换某个插件的运行状态 */
-    async function togglePlugin(plugin) {
+    async function togglePlugin(plugin: PluginInfo) {
       if (plugin.active) {
         // 停用：调用插件的 dispose()，执行它用 ctx.effect 保存的所有清理函数
         pluginControl.disable(plugin.id)
@@ -64,7 +65,7 @@ export function apply(ctx) {
       <div className="page">
         <h1>2插件管理</h1>
         <p>这个页面和左侧入口，都是 ui-plugin-manager 自己注册到槽位里的。</p>
-        <p>看 src/plugins/ui-plugin-manager/client.jsx，只有两次 slots.register。</p>
+        <p>看 src/plugins/ui-plugin-manager/client.tsx，只有两次 slots.register。</p>
         <h2>插件启停（观察 ctx.effect 清理）</h2>
         <p>停用「我的演示a」：侧边栏入口消失、心跳定时器停止、Console 打印清理日志；再启用会重新注册。</p>
         {/* 插件列表：plugins 状态变化时，React 会自动重新生成下面的每一行 */}

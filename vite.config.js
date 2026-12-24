@@ -7,9 +7,9 @@
  * 另外还会把共享 React 单独打包成 dist/assets/react.js（固定文件名），
  * 供 ui-react 插件在浏览器运行时 import。
  *
- * 插件的 client.js / client.jsx 输出不由 Vite 打包，仍然由 host-webserver 原样返回，
+ * 插件的 client.ts / client.tsx 源码不由 Vite 打包：
+ * scripts/build-plugins.mjs 把插件源码转成 lib/client.js，再由 host-webserver 原样返回，
  * 然后由 boot.ts 在浏览器里动态 import。
- * 其中使用 JSX 的插件由 scripts/build-plugins.mjs 单独把 client.jsx 转成 lib/client.js。
  *
  * 为什么把 root 设为 src：
  *   页面和启动脚本里写的是 `/web/styles.css`、`/web/boot.ts`、`../shared/context.js`，

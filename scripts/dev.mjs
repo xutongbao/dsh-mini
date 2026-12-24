@@ -2,9 +2,9 @@
  * 开发模式一键启动脚本（npm run dev）。
  *
  * 做四件事：
- *   1. 首次构建所有插件的 client.jsx → lib/client.js
+ *   1. 首次构建所有插件的 client.ts / client.tsx → lib/client.js
  *   2. 首次构建网页外壳 src/web/* → dist/
- *   3. 启动插件监听（改 client.jsx 自动重建）和网页外壳监听（改 src/web/* 自动重建）
+ *   3. 启动插件监听（改 client.ts / client.tsx 自动重建）和网页外壳监听（改 src/web/* 自动重建）
  *   4. 启动 Host（http://127.0.0.1:3100）
  *
  * 支持 --skip-build（对应 DSH 的 pnpm run dev:web --skip-build）：
@@ -85,7 +85,7 @@ try {
     console.log('[dev] 已指定 --skip-build：跳过首次构建，直接启动监听和 Host')
   } else {
     // 先完成首次构建，保证 Host 启动时 lib/client.js 和 dist/ 已经存在
-    await runOnce('构建插件 JSX', ['scripts/build-plugins.mjs'])
+    await runOnce('构建插件', ['scripts/build-plugins.mjs'])
     await runOnce('构建网页外壳', [viteBin, 'build'])
   }
 } catch (error) {
@@ -93,7 +93,7 @@ try {
   process.exit(1)
 }
 
-console.log('\n[dev] 启动监听和 Host：修改 client.jsx 热替换插件，修改 src/web/* 自动重建（刷新页面）')
-start('监听插件 JSX', ['scripts/build-plugins.mjs', '--watch'])
+console.log('\n[dev] 启动监听和 Host：修改 client.ts / client.tsx 热替换插件，修改 src/web/* 自动重建（刷新页面）')
+start('监听插件', ['scripts/build-plugins.mjs', '--watch'])
 start('监听网页外壳', [viteBin, 'build', '--watch'])
 start('Host', ['src/host/main.mjs'])

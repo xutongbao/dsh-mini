@@ -12,13 +12,16 @@
  *   const { React, ReactDOMClient } = ctx.get('react')
  *
  * 整页只共用这一份 React，避免出现两份 React 导致 Hooks 报错。
+ *
+ * 这个插件使用 TypeScript（client.ts）编写，由 scripts/build-plugins.mjs 去掉类型后输出 lib/client.js。
  */
 import { React, ReactDOMClient, JsxRuntime } from '/assets/react.js'
+import type { PluginContext } from '../../shared/plugin-types.js'
 
 // 不需要等待其他服务，浏览器加载本插件后马上执行 apply
 export const inject = []
 
-export function apply(ctx) {
+export function apply(ctx: PluginContext) {
   // 把三个入口放进同一个服务对象里，以后其他插件按需取用
   ctx.provide('react', { React, ReactDOMClient, JsxRuntime })
 

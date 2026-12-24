@@ -21,7 +21,7 @@
     // 浏览器环境可用的全局类型：DOM 元素、window、document 等
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  // 检查浏览器外壳、已迁移成 TS 的插件和公共类型文件
+  // 检查浏览器外壳、所有 TypeScript 插件和公共类型文件
   "include": [
     "src/web/**/*.ts",
     "src/plugins/**/*.ts",

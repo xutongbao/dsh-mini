@@ -7,14 +7,15 @@
  *   - 面板插件只保存入口信息（id / order / label），不画按钮；
  *   - ui-sidebar 读取 sidebar.panellist 列表，统一画成按钮。
  *
- * SidebarRoot 是使用 JSX 编写的 React 组件：
- * 用 useState 保存数据、用 useEffect 订阅变化，由 scripts/build-plugins.mjs 转换后交给浏览器。
+ * SidebarRoot 是使用 TypeScript + JSX（client.tsx）编写的 React 组件：
+ * 用 useState 保存数据、用 useEffect 订阅变化，由 scripts/build-plugins.mjs 去掉类型并转换 JSX 后交给浏览器。
  */
+import type { PluginContext } from '../../shared/plugin-types.js'
 
 // 需要 slots 服务（注册入口、读取列表）、layout 服务（切换面板、读取当前选中项）和 react 服务
 export const inject = ['slots', 'layout', 'react']
 
-export function apply(ctx) {
+export function apply(ctx: PluginContext) {
   const slots = ctx.get('slots')
   const layout = ctx.get('layout')
   const { React } = ctx.get('react')
@@ -54,7 +55,8 @@ export function apply(ctx) {
           {/* 槽位记录表已经按 order 排好序。
               这里只读取每条注册信息里的 id 和 label，不需要组件函数。 */}
           {entries.map(({ options }) => {
-            const { id, label = id } = options // 没写 label 时就用 id 当按钮文字
+            const id = options.id ?? '' // 入口信息项一定带 id，这里只是让类型检查知道它是字符串
+            const label = options.label ?? id // 没写 label 时就用 id 当按钮文字
             const active = activePanelId === id // 当前选中的入口加高亮样式
             return (
               // key 帮助 React 区分入口列表里的每一个按钮

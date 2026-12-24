@@ -1,9 +1,9 @@
 /**
- * 插件构建脚本：把界面插件的 client.tsx / client.jsx 转换成 lib/client.js。
+ * 插件构建脚本：把浏览器插件的 client.ts / client.tsx / client.jsx 转换成 lib/client.js。
  *
- * 当前浏览器直接加载插件的 client.js，浏览器不认识 JSX 和 TypeScript。
+ * 浏览器插件源码使用 TypeScript 和 JSX，而浏览器不认识 TypeScript 和 JSX。
  * 所以这个脚本做一件事：
- *   把 src/plugins/<插件>/client.tsx 或 client.jsx
+ *   把 src/plugins/<插件>/client.ts、client.tsx 或 client.jsx
  *   用 esbuild 转换成普通 JS
  *   输出到 src/plugins/<插件>/lib/client.js
  *
@@ -14,10 +14,10 @@
  * 注意：
  *   - 只做 TS/JSX -> JS 的语法转换；类型检查由 npm run typecheck 负责
  *   - 不打包 npm 依赖（bundle: false）
- *   - import 路径保持原样，例如 '/shared/dom.js'、'/assets/react.js'
+ *   - import 路径保持原样，例如 '/shared/slots.js'、'/assets/react.js'
  *   - 监听模式下新增插件目录需要重启一次监听脚本
  *
- * 转换后 plugin.json 的 dsh.client.entry 要指向 lib/client.js，
+ * 转换后 plugin.json 的 dsh.client.entry 指向 lib/client.js，
  * host-modules 扫描时会把这个路径交给 host-webserver 读取。
  */
 import { existsSync } from 'node:fs'
@@ -31,8 +31,8 @@ const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pluginsDir = join(rootDir, 'src/plugins')
 const watchMode = process.argv.includes('--watch')
 
-// 扫描 src/plugins 下所有包含 client.tsx 或 client.jsx 的插件目录
-const SOURCE_FILES = ['client.tsx', 'client.jsx']
+// 扫描 src/plugins 下所有包含 client.ts / client.tsx / client.jsx 的插件目录
+const SOURCE_FILES = ['client.tsx', 'client.ts', 'client.jsx']
 const entries = await readdir(pluginsDir, { withFileTypes: true })
 const builds = []
 
@@ -40,9 +40,9 @@ for (const entry of entries) {
   if (!entry.isDirectory()) continue
 
   const pluginDir = join(pluginsDir, entry.name)
-  // 同时支持 TypeScript + JSX 的 client.tsx 和普通 JSX 的 client.jsx
+  // 同时支持 TypeScript（client.ts）、TypeScript + JSX（client.tsx）和普通 JSX（client.jsx）
   const sourceName = SOURCE_FILES.find((name) => existsSync(join(pluginDir, name)))
-  // 没有这些源文件的插件不用构建（它们仍然是普通 client.js）
+  // 没有这些源文件的目录不用构建
   if (!sourceName) continue
 
   const sourceFile = join(pluginDir, sourceName)
@@ -55,7 +55,7 @@ for (const entry of entries) {
 /** 每个插件共用的 esbuild 配置 */
 function createOptions(sourceFile, outFile, sourceName) {
   return {
-    // 入口是 TSX 或 JSX 源文件
+    // 入口是 TS、TSX 或 JSX 源文件
     entryPoints: [sourceFile],
     // 输出普通 JS 文件，给 host-webserver 直接返回给浏览器
     outfile: outFile,
@@ -97,7 +97,7 @@ if (watchMode) {
   }
 
   if (builds.length === 0) {
-    console.log('[build-plugins] 没有找到需要构建的 client.tsx / client.jsx')
+    console.log('[build-plugins] 没有找到需要构建的 client.ts / client.tsx / client.jsx')
   } else {
     console.log(`[build-plugins] 正在监听 ${builds.length} 个插件源码，保存后按浏览器刷新即可；按 Ctrl+C 退出`)
   }
@@ -109,6 +109,6 @@ if (watchMode) {
   }
 
   if (builds.length === 0) {
-    console.log('[build-plugins] 没有找到需要构建的 client.tsx / client.jsx')
+    console.log('[build-plugins] 没有找到需要构建的 client.ts / client.tsx / client.jsx')
   }
 }
