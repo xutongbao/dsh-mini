@@ -66,6 +66,8 @@ export function createContext() {
     },
 
     /**
+     * 【我加的注释】这个函数只是启动插件，他会在内部调用ctx.inject，然后加入等待，然后等服务齐了在执行def.apply
+     * 
      * 启动一个插件，返回它的控制对象（里面有 dispose() 方法，用来停用插件）。
      *
      * 每个插件都有自己的 ctx（下面叫 scope）。插件用 scope.effect 保存的清理函数

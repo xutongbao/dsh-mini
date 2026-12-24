@@ -20,7 +20,7 @@
  * 另外提供 inject(name, fn)：如果槽位还没被声明，就先等着；
  * 等 declare 声明它以后再执行 fn。这样插件加载顺序不同也不会出错。
  *
- * 第 4 批：槽位里保存的组件已经是 React 组件，renderSlot 不再拼 DOM，
+ * 槽位里保存的组件是 React 组件，renderSlot 不拼 DOM，
  * 而是通过 React.createElement 返回 React 元素，由 ui-renderer 的 React 根统一渲染。
  */
 

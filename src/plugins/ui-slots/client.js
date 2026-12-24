@@ -11,7 +11,7 @@
  */
 import { createSlotRegistry } from '/shared/slots.js'
 
-// 第 4 批：槽位里的组件是 React 组件，renderSlot 需要 React.createElement 生成 React 元素，
+// 槽位里的组件是 React 组件，renderSlot 需要 React.createElement 生成 React 元素，
 // 所以要先等 ui-react 提供 react 服务，再创建槽位记录表
 export const inject = ['react']
 

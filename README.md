@@ -10,7 +10,7 @@
 4. 浏览器里的迷你 Cordis 上下文：`provide` 提供服务，`inject` 等依赖就绪再激活插件；
 5. 界面靠槽位（slot）拼起来：`ui-renderer` 只渲染 `root`，其他组件往槽位里注册。
 
-为了让项目足够小，界面已经全部由 React 槽位渲染（第 4 批完成）；第 5 批搭好 JSX 构建流程，第 6 批把所有需要画界面的浏览器插件都改成用 JSX（`client.jsx`）编写，由 esbuild 转成普通 JS 后再加载；只有不画界面的 `ui-react`、`ui-slots` 仍保持普通 `client.js`。开发模式还支持**插件级热替换**：保存 `client.jsx` 后，Host 通过 SSE 通知浏览器销毁并重新加载对应插件，不需要刷新整页。后端和插件继续使用普通 JS，不强制 TypeScript；浏览器外壳已经用 Vite 构建，入口 `boot.ts` 使用 TypeScript。要看完整实现，对照 `D:\source\deepseek-harness`。
+为了让项目足够小，界面全部由 React 槽位渲染；需要画界面的浏览器插件都用 JSX（`client.jsx`）编写，由 esbuild 转成普通 JS 后再加载；只有不画界面的 `ui-react`、`ui-slots` 保持普通 `client.js`。开发模式支持**插件级热替换**：保存 `client.jsx` 后，Host 通过 SSE 通知浏览器销毁并重新加载对应插件，不需要刷新整页。后端和插件继续使用普通 JS，不强制 TypeScript；浏览器外壳用 Vite 构建，入口 `boot.ts` 使用 TypeScript。要看完整实现，对照 `D:\source\deepseek-harness`。
 
 ## 运行
 

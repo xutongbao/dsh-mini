@@ -7,9 +7,8 @@
  *
  * 它只负责画外框和切换，不关心各个面板是谁注册的。
  *
- * 第 4 批：AppFrame 和 ConversationPage 改成 React 组件；
- * 不再用 h() 手动创建 DOM，也不再在 AppFrame 内部用 ctx.effect 订阅 layout。
- * 第 6 批：源码从 client.js（React.createElement）改成 client.jsx（JSX）。
+ * AppFrame 和 ConversationPage 是使用 JSX 编写的 React 组件，
+ * 由 React Hooks 管理状态和订阅；源码由 scripts/build-plugins.mjs 转换后交给浏览器。
  */
 
 // 需要 slots 服务（声明槽位、注册页面）和 react 服务（使用 Hooks；JSX 会转成 React.createElement）
@@ -53,7 +52,7 @@ export function apply(ctx) {
     /**
      * 订阅面板切换：以后每次 selectPanel 都会调用 fn。
      * @returns {() => void} 取消订阅函数；
-     *          第 4 批之后由 React 的 useEffect 保存并在组件卸载时自动调用
+     *          由 React 的 useEffect 保存并在组件卸载时自动调用
      */
     subscribe(fn) {
       listeners.add(fn)
