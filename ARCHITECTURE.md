@@ -163,7 +163,7 @@ layout.selectPanel: main panel "xxx" is not registered
    读 `entriesOfSlot`、`selectPanel`、`slots.subscribe`；
 3. **看舞台怎么换节目**：`src/plugins/ui-layout/client.jsx`
    看 `declare` 的三个槽位和 `renderSlot('main', ..., { entryKey })`；
-4. **看拼图板本身**：`src/shared/slots.js`（不到 60 行）；
+4. **看拼图板本身**：`src/shared/slots.js`；
 5. **看插件的自我修养**：`src/shared/context.js` + `src/web/boot.ts`；
 6. **最后再看物业**：`src/host/main.mjs`、`patch.mjs`、`host-modules`、`host-webserver` 和三个 YAML。
 
