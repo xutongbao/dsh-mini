@@ -1,0 +1,5 @@
+{
+  "name": "@dsh-mini/cordis",
+  "type": "module",
+  "main": "src/index.js"
+}

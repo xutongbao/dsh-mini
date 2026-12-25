@@ -1,4 +1,0 @@
-{
-  "name": "ui-renderer",
-  "dsh": { "client": { "platform": "web", "entry": "lib/client.js" } }
-}

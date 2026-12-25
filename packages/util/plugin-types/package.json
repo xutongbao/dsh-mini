@@ -1,0 +1,5 @@
+{
+  "name": "@dsh-mini/util-plugin-types",
+  "type": "module",
+  "types": "src/index.ts"
+}

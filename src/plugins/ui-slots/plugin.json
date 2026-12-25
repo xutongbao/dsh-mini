@@ -1,4 +1,0 @@
-{
-  "name": "ui-slots",
-  "dsh": { "client": { "platform": "web", "entry": "lib/client.js" } }
-}

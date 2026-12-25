@@ -1,0 +1,15 @@
+{
+  "name": "@dsh-mini/dsh-client-ui-demo-a-panel",
+  "type": "module",
+  "exports": {
+    "./client": "./lib/client.js"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web"
+    }
+  },
+  "mini": {
+    "toggleable": true
+  }
+}

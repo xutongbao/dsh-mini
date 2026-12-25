@@ -7,10 +7,10 @@
   "scripts": {
     "build:plugins": "tsdown",
     "watch:plugins": "tsdown --watch",
-    "build:web": "vite build",
+    "build:web": "vite build --config apps/web/vite.config.js",
     "typecheck": "tsc --noEmit",
     "dev": "node scripts/dev.mjs",
-    "start": "npm run build:plugins && npm run build:web && node src/host/main.mjs"
+    "start": "npm run build:plugins && npm run build:web && node apps/cli/src/main.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
