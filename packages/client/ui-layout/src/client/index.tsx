@@ -10,7 +10,7 @@
  * AppFrame 和 ConversationPage 是使用 TypeScript + JSX（src/client/index.tsx）编写的 React 组件，
  * 由 React Hooks 管理状态和订阅；源码由 tsdown 去掉类型并转换 JSX 后交给浏览器。
  */
-import type { PluginContext, SlotsService } from '../../../../util/plugin-types/src/index.js'
+import type { PluginContext, SlotsService } from '../../../../util/plugin-types/src/index.ts'
 
 // 需要 slots 服务（声明槽位、注册页面）和 react 服务（使用 Hooks；JSX 会转成 React.createElement）
 export const inject = ['slots', 'react']

@@ -14,25 +14,36 @@
  *   }
  */
 import { join } from 'node:path'
-import { clientEntryOf, findPackage } from '../../../../apps/cli/src/packages.mjs'
+import { clientEntryOf, findPackage } from '../../../../apps/cli/src/packages.ts'
+import type { PluginRow } from '../../../../apps/cli/src/patch.ts'
+import type { PluginScope } from '../../../../vendor/cordis/src/index.ts'
 
-// 需要 hostRows 服务：main.mjs 已经提供了最终插件配置列表，所以这个插件会马上启动
+// 需要 hostRows 服务：main.ts 已经提供了最终插件配置列表，所以这个插件会马上启动
 export const inject = ['hostRows']
 
-/**
- * @param ctx 这个插件自己的 ctx
- * @param {{ rootDir: string }} meta 启动时传进来的附加信息：项目根目录
- */
-export function apply(ctx, { rootDir }) {
-  const plugins = []      // 浏览器插件名单
-  const files = new Map() // 插件 id → client.js 文件在磁盘上的完整路径
+/** 浏览器名单里的一项，会写进 window.__DSH_BOOT__ */
+interface BrowserPlugin {
+  id: string
+  name: string
+  url: string
+  toggleable: boolean
+}
+
+/** 启动插件时传进来的附加信息：项目根目录 */
+interface ModulesMeta {
+  rootDir: string
+}
+
+export function apply(ctx: PluginScope, { rootDir }: ModulesMeta) {
+  const plugins: BrowserPlugin[] = [] // 浏览器插件名单
+  const files = new Map<string, string>() // 插件 id → client.js 文件在磁盘上的完整路径
 
   // 逐个检查最终插件配置
-  for (const row of ctx.get('hostRows')) {
+  for (const row of ctx.get<PluginRow[]>('hostRows') ?? []) {
     if (row.disabled) continue // 被用户层禁用的插件不放进浏览器名单
 
     // 按包名找到插件包（对应 DSH 从 node_modules 里解析包）
-    const found = findPackage(rootDir, row.name)
+    const found = findPackage(rootDir, row.name ?? '')
     if (!found) continue
 
     // 只收集声明了「浏览器端、web 平台」的包
@@ -41,7 +52,7 @@ export function apply(ctx, { rootDir }) {
 
     plugins.push({
       id: row.id,
-      name: row.name,
+      name: row.name ?? '',
       // 浏览器里用这个地址加载插件文件
       url: `/plugins/${row.id}/client.js`,
       // package.json 里写了 mini.toggleable: true 的包，才会出现在插件管理页的启停列表中

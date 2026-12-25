@@ -19,10 +19,19 @@
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 
+// dev 脚本传 --poll 时会设置这个环境变量，让 Vite 的监听也改用轮询文件系统
+// （对应 DSH dev-web --poll 把 vite watcher 切换到 polling）
+const pollInterval = Number(process.env.DSH_MINI_POLL_INTERVAL)
+const pollWatch = Number.isInteger(pollInterval) && pollInterval > 0
+  ? { chokidar: { usePolling: true, interval: pollInterval } }
+  : undefined
+
 export default defineConfig({
   // 页面壳在 apps/web 下，Vite 从这里开始查找 index.html
   root: fileURLToPath(new URL('.', import.meta.url)),
   build: {
+    // 设置 build.watch 后，`vite build` 会进入监听模式；只有 dev --poll 才会设置它
+    ...(pollWatch === undefined ? {} : { watch: pollWatch }),
     // 构建结果放到 apps/web/dist：
     // 因为 root 是 apps/web，入口是 index.html，所以 HTML 会输出到 apps/web/dist/index.html，
     // 打包出的 js/css 会输出到 apps/web/dist/assets/。
@@ -31,13 +40,13 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       // 保留入口文件 export 出来的内容：
-      // react-entry.js 导出的是给浏览器直接 import 的函数，不能被 Rollup 当成没用的代码删掉
+      // react-entry.ts 导出的是给浏览器直接 import 的函数，不能被 Rollup 当成没用的代码删掉
       preserveEntrySignatures: 'exports-only',
       input: {
         // 入口 1：页面 HTML。Vite 会沿着里面的 <script> 和 <link> 找到 boot.ts 和 CSS
         index: fileURLToPath(new URL('./index.html', import.meta.url)),
         // 入口 2：共享 React。打包后供 ui-react 插件直接 import
-        react: fileURLToPath(new URL('../../packages/client/ui-react/src/react-entry.js', import.meta.url)),
+        react: fileURLToPath(new URL('../../packages/client/ui-react/src/react-entry.ts', import.meta.url)),
       },
       output: {
         // 页面入口保留 hash 文件名，修改后浏览器会重新下载；

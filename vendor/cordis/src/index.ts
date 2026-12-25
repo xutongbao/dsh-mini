@@ -23,16 +23,84 @@
  *   ctx.plugin({ name: 'A', inject: ['slots'], apply(scope) { ... } })
  *   ctx.provide('slots', xxx)   // 这时 A 需要的 slots 有了，apply 才会执行
  */
-export function createContext() {
+
+/** 收尾函数：插件停用时执行，例如关闭服务、取消订阅 */
+export type CleanupFunction = () => void
+
+/** ctx.effect 接收的函数：立刻执行，可以返回一个收尾函数 */
+export type EffectFunction = () => void | CleanupFunction
+
+/** 启动插件时传入的定义 */
+export interface PluginDefinition<Meta = unknown> {
+  /** 插件名字，用于日志和报错 */
+  name: string
+  /** 可选编号，不传就用 name */
+  id?: string
+  /** 需要的服务名列表，不传表示不需要任何服务 */
+  inject?: readonly string[]
+  /** 启动函数，会被调用为 apply(scope, meta) */
+  apply: (scope: PluginScope, meta?: Meta) => void
+  /** 附加信息（Host 端会传 { config, rootDir }） */
+  meta?: Meta
+}
+
+/** ctx.plugin() 返回的插件控制对象，调用 dispose() 可以停用插件 */
+export interface PluginHandle {
+  id: string
+  name: string
+  dispose(): void
+}
+
+/** 每个插件自己的 ctx；插件代码 apply(scope, meta) 收到的就是它 */
+export interface PluginScope {
+  /** 提供一个服务，让等待它的插件可以启动 */
+  provide(name: string, value: unknown): void
+  /** 获取一个服务；没有提供过就返回 undefined */
+  get<T = unknown>(name: string): T | undefined
+  /** 等服务就绪后执行 fn，返回取消等待的函数 */
+  inject(deps: readonly string[], fn: (ctx: RootContext) => void): () => void
+  /** 启动一个插件，返回它的控制对象 */
+  plugin<Meta = unknown>(def: PluginDefinition<Meta>): PluginHandle
+  /** 执行 fn，并保存它返回的收尾函数；插件停用时按相反顺序执行 */
+  effect<T extends EffectFunction>(fn: T, label?: string): ReturnType<T>
+}
+
+/** 应用启动时创建的根 ctx（没有 effect 方法；effect 只在插件的 scope 上） */
+export interface RootContext {
+  /** 提供一个服务，让等待它的插件可以启动 */
+  provide(name: string, value: unknown): void
+  /** 获取一个服务；没有提供过就返回 undefined */
+  get<T = unknown>(name: string): T | undefined
+  /** 等服务就绪后执行 fn，返回取消等待的函数 */
+  inject(deps: readonly string[], fn: (ctx: RootContext) => void): () => void
+  /** 启动一个插件，返回它的控制对象 */
+  plugin<Meta = unknown>(def: PluginDefinition<Meta>): PluginHandle
+  /** 停用所有正在运行的插件，并清空服务表和等待列表 */
+  dispose(): void
+}
+
+/** 等待服务就绪的 inject 任务 */
+interface InjectTask {
+  deps: readonly string[]
+  fn: (ctx: RootContext) => void
+}
+
+/** 一个插件保存的清理项 */
+interface CleanupItem {
+  fn: CleanupFunction
+  label: string
+}
+
+export function createContext(): RootContext {
   // ── 所有插件共享的数据 ──────────────────────────────────────────────
-  const services = new Map() // 服务名 → 服务对象，例如 'slots' → 槽位记录表
-  const waiting = new Set()  // 还在等服务就绪的 inject 任务：{ deps, fn }
-  const handles = new Set()  // 所有正在运行的插件控制对象，ctx.dispose() 时逐个停用
-  let flushing = false        // 防止 flush 函数自己套自己重复执行
+  const services = new Map<string, unknown>() // 服务名 → 服务对象，例如 'slots' → 槽位记录表
+  const waiting = new Set<InjectTask>()       // 还在等服务就绪的 inject 任务：{ deps, fn }
+  const handles = new Set<PluginHandle>()     // 所有正在运行的插件控制对象，ctx.dispose() 时逐个停用
+  let flushing = false                        // 防止 flush 函数自己套自己重复执行
 
   // ── 根 ctx：应用启动时创建的那个 ctx ─────────────────────────────────
   // 注意：根 ctx 没有 effect 方法；effect 只在每个插件自己的 ctx（下面的 scope）上。
-  const ctx = {
+  const ctx: RootContext = {
     /**
      * 提供一个服务。
      * 放进去之后，马上检查有没有插件正在等这个服务；有就执行它们的启动函数。
@@ -43,23 +111,23 @@ export function createContext() {
     },
 
     /** 获取一个服务；没有提供过就返回 undefined */
-    get(name) {
-      return services.get(name)
+    get<T = unknown>(name: string): T | undefined {
+      return services.get(name) as T | undefined
     },
 
     /**
      * 等服务都就绪后，执行传进来的函数 fn。
      * 如果 deps 里的服务已经有了，会立刻执行 fn。
      *
-     * @param {string[]} deps 需要的服务名，例如 ['slots', 'layout']
-     * @param {(ctx: object) => void} fn 服务都齐了以后要执行的函数
-     * @returns {() => void} 取消函数：调用后把这个任务从等待列表里删掉
+     * @param deps 需要的服务名，例如 ['slots', 'layout']
+     * @param fn 服务都齐了以后要执行的函数
+     * @returns 取消函数：调用后把这个任务从等待列表里删掉
      *        （注意：mini 里 fn 收到的是根 ctx，不是某个插件自己的 ctx。
      *          插件里通常写 ctx.effect(() => slots.inject(...))，
      *          把返回的取消函数保存到插件自己的清理列表里。）
      */
     inject(deps, fn) {
-      const task = { deps, fn }
+      const task: InjectTask = { deps, fn }
       waiting.add(task)
       flush() // 可能服务已经齐了，马上执行
       return () => waiting.delete(task) // 返回一个函数，用来取消这次等待
@@ -67,27 +135,19 @@ export function createContext() {
 
     /**
      * 【我加的注释】这个函数只是启动插件，他会在内部调用ctx.inject，然后加入等待，然后等服务齐了在执行def.apply
-     * 
+     *
      * 启动一个插件，返回它的控制对象（里面有 dispose() 方法，用来停用插件）。
      *
      * 每个插件都有自己的 ctx（下面叫 scope）。插件用 scope.effect 保存的清理函数
      * 都放在这个插件自己的列表里；调用 handle.dispose() 时，只执行这个插件保存的函数。
-     *
-     * @param {{ name: string, id?: string, inject?: string[], apply: Function, meta?: object }} def
-     *        name:   插件名字，用于日志和报错
-     *        id:     可选编号，不传就用 name
-     *        inject: 需要的服务名列表，不传表示不需要任何服务
-     *        apply:  启动函数，会被调用为 apply(scope, meta)
-     *        meta:   附加信息（Host 端会传 { config, rootDir }）
-     * @returns {{ id: string, name: string, dispose: () => void }} 插件控制对象
      */
-    plugin(def) {
+    plugin<Meta = unknown>(def: PluginDefinition<Meta>): PluginHandle {
       // ① 这个插件自己的数据。每调用一次 plugin() 都会新建一份，插件之间不会互相影响
-      const cleanups = [] // 这个插件保存的清理函数：[{ fn, label }, ...]
+      const cleanups: CleanupItem[] = [] // 这个插件保存的清理函数：[{ fn, label }, ...]
       let disposed = false // 这个插件是否已经停用，防止停用后还继续启动或保存清理函数
 
       // ② 这个插件自己的 ctx 对象；插件代码 apply(ctx) 收到的就是它
-      const scope = {
+      const scope: PluginScope = {
         // 下面四个直接使用根 ctx 的方法：服务是全局共享的
         provide: ctx.provide,
         get: ctx.get,
@@ -115,12 +175,8 @@ export function createContext() {
          *
          * 教学版只支持同步执行 fn、只接收一个返回的清理函数。
          * 真实 Cordis 还支持 async、生成器 yield 多个清理函数等写法。
-         *
-         * @param {() => (Function | void)} fn 立刻执行的函数，可选返回清理函数
-         * @param {string} label 说明文字，只用于打印日志
-         * @returns fn 返回的清理函数（如果 fn 没有返回，就是 undefined）
          */
-        effect(fn, label = '') {
+        effect<T extends EffectFunction>(fn: T, label = ''): ReturnType<T> {
           // 插件已经停用了就不能再执行新操作，否则保存的清理函数永远不会被执行
           if (disposed) throw new Error(`[${def.name}] 插件已销毁，不能再登记 effect`)
 
@@ -133,12 +189,12 @@ export function createContext() {
             console.log(`[effect] 已登记清理：${label || def.name}`)
           }
 
-          return cleanup
+          return cleanup as ReturnType<T>
         },
       }
 
       // ③ 插件控制对象：外面调用 handle.dispose() 就能停用/销毁这个插件
-      const handle = {
+      const handle: PluginHandle = {
         id: def.id ?? def.name,
         name: def.name,
         dispose() {
@@ -149,7 +205,7 @@ export function createContext() {
           // 后保存的先执行。例如保存顺序是 main 页面 → 侧边栏入口 → 心跳定时器，
           // 停用时会按 心跳定时器 → 侧边栏入口 → main 页面 的顺序清理。
           while (cleanups.length > 0) {
-            const { fn, label } = cleanups.pop()
+            const { fn, label } = cleanups.pop()!
             try {
               fn() // 执行收尾函数
               console.log(`[effect] 已清理：${label}`)
@@ -212,7 +268,7 @@ export function createContext() {
    *   任务函数里调用 provide 会再次调用 flush()；这时如果上次 flush 还没结束，
    *   就直接 return，让外层正在跑的 while 循环继续检查即可。
    */
-  function flush() {
+  function flush(): void {
     if (flushing) return
     flushing = true
     try {

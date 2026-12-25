@@ -6,29 +6,32 @@
     "module": "ESNext",
     // 用 Vite 的方式查找模块（允许省略 .js 后缀、支持 exports 字段等）
     "moduleResolution": "Bundler",
+    // 源码里的相对 import 直接写 .ts 后缀（Node 直接运行 TS 时要求写全扩展名）
+    "allowImportingTsExtensions": true,
     // 开启严格类型检查：类型不对会在 npm run typecheck 时报错
     "strict": true,
     // JSX 使用经典转换：<div> 会按 React.createElement('div', ...) 检查类型
     "jsx": "react",
-    // 允许 TypeScript 文件 import 项目里的普通 .js 文件（例如 vendor/cordis/src/index.js）
-    "allowJs": true,
-    // 不检查 .js 文件内部的类型，只检查我们自己写的 .ts / .tsx 文件
-    "checkJs": false,
-    // tsc 只做类型检查，不生成文件；真正生成 JS 的工作交给 Vite 和 tsdown
+    // tsc 只做类型检查，不生成文件；真正生成 JS 的工作交给 Node、Vite 和 tsdown
     "noEmit": true,
     // 跳过 node_modules 里第三方类型文件的检查，避免无关报错
     "skipLibCheck": true,
-    // 构建配置 tsdown.config.ts 会用到 Node 内置模块，需要加载 @types/node
+    // Host、CLI、构建脚本和 tsdown 配置会用到 Node 内置模块，需要加载 @types/node
     "types": ["node"],
     // 浏览器环境可用的全局类型：DOM 元素、window、document 等
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  // 检查浏览器外壳、TypeScript 插件、公共类型文件和 tsdown 构建配置
+  // 检查所有 TypeScript 源码：CLI、网页外壳、插件包、公共类型、Cordis 和构建脚本
   "include": [
     "tsdown.config.ts",
+    "tsdown.host.config.ts",
+    "apps/cli/src/**/*.ts",
+    "apps/web/vite.config.ts",
     "packages/client/**/*.ts",
     "packages/client/**/*.tsx",
     "packages/host/**/*.ts",
-    "packages/util/**/*.ts"
+    "packages/util/**/*.ts",
+    "scripts/**/*.ts",
+    "vendor/cordis/src/**/*.ts"
   ]
 }

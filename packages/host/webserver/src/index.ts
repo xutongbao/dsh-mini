@@ -6,40 +6,58 @@
  *      并把标题和 window.__DSH_BOOT__ 写进 HTML
  *   2. 访问 /assets/* 时，返回 Vite 构建出的 js/css 文件（文件名带 hash）
  *   3. 访问 /plugins/<id>/client.js 时，读取对应插件文件并返回给浏览器
- *   4. 访问 /shared/* 时，返回插件 client.js 直接 import 的共享 JS
+ *   4. 访问 /shared/* 时，返回 tsdown 构建出的共享 JS（例如 /shared/store.js）
  *
  * 浏览器端的插件文件不是在这里执行的，而是作为普通文件通过 HTTP 发给浏览器去 import。
+ * 所有发给浏览器的都是普通 JS：TS 源码已经在 tsdown / Vite 构建时去掉了类型。
  */
-import { createServer } from 'node:http'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
+import type { PluginScope } from '../../../../vendor/cordis/src/index.ts'
 
 // 需要 browserManifest 服务：等 client-modules 提供浏览器插件名单后才会启动
 export const inject = ['browserManifest']
 
 // 文件扩展名对应的 Content-Type，告诉浏览器返回的是什么类型的文件
-const MIME = {
+const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
 }
 
-/**
- * @param ctx 这个插件自己的 ctx
- * @param {{ config: { port?: number, title?: string }, rootDir: string }} meta
- *        启动时传进来的附加信息：config 来自 YAML 配置，rootDir 是项目根目录
- */
-export function apply(ctx, { config, rootDir }) {
-  const manifest = ctx.get('browserManifest')
+/** YAML 里的配置项 */
+interface WebServerConfig {
+  port?: number
+  title?: string
+}
+
+/** 启动插件时传进来的附加信息：config 来自 YAML 配置，rootDir 是项目根目录 */
+interface WebServerMeta {
+  config: WebServerConfig
+  rootDir: string
+}
+
+/** client-modules 提供的浏览器插件名单 */
+interface BrowserManifest {
+  plugins: Array<{ id: string; name: string; url: string; toggleable: boolean }>
+  files: Map<string, string>
+}
+
+/** 自定义路由处理函数，例如 client-hmr 的 /__hmr */
+type RouteHandler = (req: IncomingMessage, res: ServerResponse) => void | Promise<void>
+
+export function apply(ctx: PluginScope, { config, rootDir }: WebServerMeta) {
+  const manifest = ctx.get<BrowserManifest>('browserManifest')!
   const port = config.port ?? 3100             // YAML 没写 port 就用 3100
   const title = config.title ?? 'Mini Harness' // YAML 没写 title 就用默认标题
 
   // 允许其他 Host 插件注册自定义路由，例如 client-hmr 的 /__hmr 热更新 SSE 通道。
   // 对应 DSH 里 webserver 提供的路由注册能力，这里只保留最小的一个 Map。
-  const customRoutes = new Map() // 路径 → 处理函数 (req, res) => void
+  const customRoutes = new Map<string, RouteHandler>() // 路径 → 处理函数
   ctx.provide('webServer', {
     /** 注册一个自定义路径；返回取消注册函数 */
-    route(pathname, handler) {
+    route(pathname: string, handler: RouteHandler) {
       customRoutes.set(pathname, handler)
       return () => customRoutes.delete(pathname)
     },
@@ -49,7 +67,7 @@ export function apply(ctx, { config, rootDir }) {
   const server = createServer(async (req, res) => {
     try {
       // 取出请求路径，例如 /assets/index-xxx.js；同时去掉查询参数、处理中文等编码
-      const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
+      const pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname)
 
       // ── 情况 0：其他插件注册的自定义路由（例如 /__hmr）──────────────
       const customHandler = customRoutes.get(pathname)
@@ -93,14 +111,25 @@ export function apply(ctx, { config, rootDir }) {
       }
 
       // ── 情况 3：请求静态文件 /assets/* 和 /shared/* ─────────────────
-      // /assets/index-xxx.js：Vite 打包出的外壳脚本和样式
-      // /shared/store.js：插件 client.js 直接 import 的共享代码（这些文件不经过 Vite）
+      // 浏览器请求的 URL 以 / 开头，看起来像磁盘根目录，其实只是 Host 的 HTTP 路由。
+      // 磁盘上并没有 /assets 或 /shared 这两个目录，这里负责把 URL 映射到构建产物：
+      //   /assets/react.js
+      //     → apps/web/dist/assets/react.js
+      //       （Vite 由 packages/client/ui-react/src/react-entry.ts 打包）
+      //   /assets/index-xxx.js、index-xxx.css
+      //     → apps/web/dist/assets/...
+      //       （Vite 由 apps/web/index.html、packages/client/web/src/boot.ts 打包）
+      //   /shared/store.js
+      //     → packages/client/ui-slots/lib/store.js
+      //       （tsdown 由 packages/client/ui-slots/src/client/store.ts 编译而来）
       if (pathname.startsWith('/assets/') || pathname.startsWith('/shared/')) {
         const [folder, ...rest] = pathname.split('/').filter(Boolean)
-        // assets 来自 Vite 构建产物 apps/web/dist/assets；shared 仍然直接读取源码 packages/client/ui-slots/src/client
+        // 把 URL 的第一段映射成磁盘目录：
+        //   /assets/* → apps/web/dist/assets（Vite 构建产物）
+        //   /shared/* → packages/client/ui-slots/lib（tsdown 构建产物）
         const base = folder === 'assets'
           ? join(rootDir, 'apps/web/dist/assets')
-          : join(rootDir, 'packages/client/ui-slots/src/client')
+          : join(rootDir, 'packages/client/ui-slots/lib')
         const file = normalize(join(base, ...rest))
 
         // 安全检查：防止请求里带 ../ 跳出 assets 或 shared 目录，去读项目其他文件

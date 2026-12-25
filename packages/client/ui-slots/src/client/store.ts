@@ -1,5 +1,5 @@
 /**
- * 迷你槽位系统（对应 DSH 的 packages/client/ui-slots）。
+ * 迷你槽位系统（对应 DSH 的 packages/client/ui-slots/src/client/store.ts）。
  *
  * 槽位（slot）就是页面里预先留好的一个位置，例如：
  *   - root：整个页面的最外层
@@ -22,6 +22,10 @@
  *
  * 整个槽位记录表只有一个 Map：每个槽位对应一个记录对象，
  * 类型、注册项、订阅者和等待声明的函数都放在这个对象里。
+ *
+ * 注意：磁盘上没有 /shared 目录。/shared/store.js 是浏览器运行时地址，它对应的就是本文件：
+ *   src/client/store.ts → tsdown 去掉类型 → lib/store.js → host-webserver 生成 URL /shared/store.js
+ * 其他插件在 lib/client.js 里写 import ... from '/shared/store.js'，浏览器请求这个 URL 时拿到本文件的实现。
  *
  * ── mini 项目里实际使用的 4 个槽位 ───────────────────────────────────
  *
@@ -102,31 +106,48 @@
  *    - 往 sidebar.panellist 注册：不带组件，只保存 id / order / label，
  *      由 ui-sidebar 读取这些数据后自己画按钮。
  */
+import type * as ReactModule from 'react'
+import type {
+  SlotKind,
+  SlotRegisterOptions,
+  SlotsService,
+} from '../../../../util/plugin-types/src/index.ts'
+
+/** 槽位里能注册的 React 组件类型 */
+type ComponentType = ReactModule.ComponentType<any>
+
+/** 槽位里保存的一项：options 是注册信息，component 是 React 组件函数（入口信息项为 null） */
+interface SlotEntryInternal {
+  options: SlotRegisterOptions
+  component: ComponentType | null
+}
+
+/** 一个槽位的记录 */
+interface SlotRecord {
+  /** 槽位类型；null 表示还没有被 declare */
+  kind: SlotKind | null
+  /** 注册项 */
+  entries: SlotEntryInternal[]
+  /** 订阅槽位变化的函数 */
+  listeners: Set<() => void>
+  /** 等待槽位声明的函数 */
+  waiting: Array<() => void>
+}
 
 /**
  * 创建一份槽位记录表（整个页面只需要一份，由 ui-slots 插件创建并作为 slots 服务提供）。
  *
- * @param {object} React 共享的 React 对象（由 ui-react 插件提供）
- *         renderSlot 需要用 React.createElement 生成 React 元素，所以创建记录表时传进来。
+ * @param React 共享的 React 对象（由 ui-react 插件提供）
+ *        renderSlot 需要用 React.createElement 生成 React 元素，所以创建记录表时传进来。
  */
-export function createSlotRegistry(React) {
-  const SLOT_KINDS = ['single', 'list', 'keyed']
+export function createSlotRegistry(React: typeof ReactModule): SlotsService {
+  const SLOT_KINDS: SlotKind[] = ['single', 'list', 'keyed']
 
-  /**
-   * 槽位名 → 槽位记录。
-   *
-   * 每条记录的结构：
-   *   {
-   *     kind: 'single' | 'list' | 'keyed' | null, // null 表示还没有被 declare
-   *     entries: Array<{ options, component }>,   // 注册项
-   *     listeners: Set<() => void>,               // 订阅槽位变化的函数
-   *     waiting: Array<() => void>,               // 等待槽位声明的函数
-   *   }
-   */
-  const slotRecords = new Map()
+  /** 槽位名 → 槽位记录 */
+  const slotRecords = new Map<string, SlotRecord>()
 
   /** 取出槽位记录；还没有就创建一个空记录（用于提前 subscribe、inject 的情况） */
-  function ensureRecord(name) {
+  function ensureRecord(name: string): SlotRecord {
     let record = slotRecords.get(name)
     if (!record) {
       record = { kind: null, entries: [], listeners: new Set(), waiting: [] }
@@ -136,7 +157,7 @@ export function createSlotRegistry(React) {
   }
 
   /** 依次调用订阅了这个槽位的所有函数，告诉它们「这个槽位变了」 */
-  function notify(record) {
+  function notify(record: SlotRecord): void {
     // 复制成数组再遍历：防止遍历过程中某个监听函数又取消订阅
     for (const listener of [...record.listeners]) listener()
   }
@@ -156,10 +177,10 @@ export function createSlotRegistry(React) {
    *     slots.declare('sidebar.panellist', 'list')
    *   声明之后，其他插件才能往对应的槽位 register。
    *
-   * @param {string} name 槽位名，例如 'root'、'main'、'sidebar.panellist'
-   * @param {'single' | 'list' | 'keyed'} kind 槽位类型
+   * @param name 槽位名，例如 'root'、'main'、'sidebar.panellist'
+   * @param kind 槽位类型
    */
-  function declare(name, kind) {
+  function declare(name: string, kind: SlotKind): void {
     if (!SLOT_KINDS.includes(kind)) {
       throw new Error(`槽位 "${name}" 的类型必须是 single / list / keyed，收到的是 "${kind}"`)
     }
@@ -172,6 +193,8 @@ export function createSlotRegistry(React) {
     record.kind = kind
 
     // 之前因为槽位没声明而排队的函数，现在依次执行
+    //splice(0) 很关键：它先快照队列并清空，然后才执行回调。这意味着在执行回调期间新 push 进 record.waiting 
+    // 的任务不会被本次循环执行——它们会留到之后再处理。同时也能防止某个回调把自己重新加入队列而导致死循环。
     for (const run of record.waiting.splice(0)) run()
   }
 
@@ -199,18 +222,18 @@ export function createSlotRegistry(React) {
    * 插件里常写：
    *   ctx.effect(() => slots.inject('main', () => slots.register(...)), '说明')
    *
-   * @param {string} name 槽位名
-   * @param {() => ((() => void) | void)} fn 槽位声明后要执行的函数（里面通常调用 register）
-   * @returns {() => void} 取消函数
+   * @param name 槽位名
+   * @param fn 槽位声明后要执行的函数（里面通常调用 register）
+   * @returns 取消函数
    */
-  function inject(name, fn) {
+  function inject(name: string, fn: () => (() => void) | void): () => void {
     const record = ensureRecord(name)
 
     let cleaned = false
     let ran = false
-    let off = null
+    let off: (() => void) | null = null
 
-    function run() {
+    function run(): void {
       if (cleaned || ran) return
       ran = true
       const result = fn()
@@ -266,22 +289,23 @@ export function createSlotRegistry(React) {
    *   const off = slots.register({ name: 'root' }, AppFrame)
    *   off() // 把 AppFrame 从 root 槽位里删掉，并通知订阅者
    *
-   * @param {object} options 这一项的信息，至少要有 name（要放进哪个槽位）：
+   * @param options 这一项的信息，至少要有 name（要放进哪个槽位）：
    *        - key:   keyed 槽位用，用来找对应页面
    *        - id:    这一项的编号（例如侧边栏入口 id，要和 main 的 key 一致）
    *        - order: list 槽位用，数字越小越靠前
    *        - label: list 槽位用，显示的文字
-   * @param {Function | null} component React 组件函数；不传表示只保存文字信息
-   * @returns {() => void} 注销函数：调用后把这一项从槽位里删掉，并通知监听者重画
+   * @param component React 组件函数；不传表示只保存文字信息
+   * @returns 注销函数：调用后把这一项从槽位里删掉，并通知监听者重画
    */
-  function register(options, component = null) {
+  function register(options: SlotRegisterOptions, component: unknown = null): () => void {
     const { name } = options
     const record = slotRecords.get(name)
     if (!record?.kind) {
       throw new Error(`槽位 "${name}" 还没有被声明，不能注册组件`)
     }
 
-    const entry = { options, component }
+    const normalizedComponent = typeof component === 'function' ? component as ComponentType : null
+    const entry: SlotEntryInternal = { options, component: normalizedComponent }
     record.entries.push(entry)
 
     // list 槽位按 order 从小到大排序；order 相同时保持先注册的在前
@@ -323,14 +347,14 @@ export function createSlotRegistry(React) {
    *     const exists = slots.entriesOfSlot('main')
    *       .some((entry) => entry.options.key === 'demo')
    */
-  function entriesOfSlot(name) {
+  function entriesOfSlot(name: string): SlotEntryInternal[] {
     const entries = slotRecords.get(name)?.entries
     return entries ? [...entries] : []
   }
 
   /**
    * 订阅某个槽位的变化：有人注册或注销时，调用 listener。
-   * @returns {() => void} 取消订阅函数
+   * @returns 取消订阅函数
    *
    * mini 项目里的例子：
    *   1) ui-sidebar 监听入口列表变化：
@@ -351,7 +375,7 @@ export function createSlotRegistry(React) {
    *      插件级热替换时，旧插件注销 main 页面、新插件重新注册 main 页面，
    *      AppFrame 收到通知后重新执行 renderSlot('main', ...) 拿到新组件。
    */
-  function subscribe(name, listener) {
+  function subscribe(name: string, listener: () => void): () => void {
     const record = ensureRecord(name)
     record.listeners.add(listener)
     return () => record.listeners.delete(listener)
@@ -369,7 +393,7 @@ export function createSlotRegistry(React) {
    *             entryKey='demo' 时取到 ui-demo-panel 注册的 DemoPage
    *             entryKey='conversation' 时取到 ui-layout 注册的 ConversationPage
    */
-  function selectEntries(record, opts) {
+  function selectEntries(record: SlotRecord, opts: { entryKey?: string }): SlotEntryInternal[] {
     if (record.kind === 'single') return record.entries.slice(0, 1)
     if (record.kind === 'keyed') {
       return record.entries.filter((entry) => entry.options.key === opts.entryKey)
@@ -402,20 +426,23 @@ export function createSlotRegistry(React) {
    *      - id：注册项里的 options.id（如果注册时写了）
    *      - renderSlot：让 AppFrame 这类组件可以继续渲染子槽位
    *
-   * @param {string} name 槽位名
-   * @param {object} props 传给槽位内组件的 props
-   * @param {{ entryKey?: string }} opts keyed 槽位按 key 选一项，例如 main 按当前面板 id
-   * @returns {import('react').ReactNode}
-   *          single 槽位返回第一个组件元素（没有组件时返回 null）；
+   * @param name 槽位名
+   * @param props 传给槽位内组件的 props
+   * @param opts keyed 槽位按 key 选一项，例如 main 按当前面板 id
+   * @returns single 槽位返回第一个组件元素（没有组件时返回 null）；
    *          list / keyed 槽位返回一个 React.Fragment，里面装着选中的组件元素。
    */
-  function renderSlot(name, props = {}, opts = {}) {
+  function renderSlot(
+    name: string,
+    props: Record<string, unknown> = {},
+    opts: { entryKey?: string } = {},
+  ): ReactModule.ReactNode {
     const record = slotRecords.get(name)
     if (!record?.kind) {
       throw new Error(`槽位 "${name}" 还没有被声明，不能渲染`)
     }
 
-    const elements = []
+    const elements: ReactModule.ReactNode[] = []
     for (const entry of selectEntries(record, opts)) {
       // 只保存了文字信息、没有组件函数的项，跳过不渲染
       if (!entry.component) continue

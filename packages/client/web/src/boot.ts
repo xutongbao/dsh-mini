@@ -16,8 +16,8 @@
  *     ]
  *   }
  */
-import { createContext } from '../../../../vendor/cordis/src/index.js'
-import type { AppRuntimeService } from '../../../util/plugin-types/src/index.js'
+import { createContext } from '../../../../vendor/cordis/src/index.ts'
+import type { AppRuntimeService } from '../../../util/plugin-types/src/index.ts'
 
 // ── 类型声明：只描述本文件用到的数据结构 ──────────────────────────────
 // TypeScript 的类型只在开发/检查阶段存在，Vite 构建后会被完全删掉，不会影响运行结果。
@@ -230,8 +230,8 @@ async function start() {
   //    mini 的 ctx.inject 会把根 ctx 传给这里面的函数，所以用 scope.get('uiRenderer') 取服务；
   //    如果 uiRenderer 已经提供，这个函数会马上执行。
   ctx.inject(['uiRenderer'], (scope) => {
-    // vendor/cordis/src/index.js 是普通 JS 文件，TypeScript 看不到它内部方法的完整类型，
-    // 这里用 as 告诉 TypeScript：scope 上有 get 方法，返回的 uiRenderer 有 mount 方法
+    // cordis 的 get 方法返回 unknown，这里用 as 告诉 TypeScript：
+    // 取出来的 uiRenderer 服务有 mount 方法
     const uiRenderer = (scope as { get: (name: string) => { mount: (container: HTMLElement) => void } }).get('uiRenderer')
     uiRenderer.mount(root)
     console.log('[boot] 界面挂载完成')

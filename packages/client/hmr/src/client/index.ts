@@ -5,13 +5,13 @@
  * 把「热替换某个插件」的任务排进 boot.ts 的队列；真正的销毁旧插件、
  * 重新加载新代码由 boot.ts 里的 reloadPlugin() 完成。
  *
- * 和 src/index.mjs 合在一起，client-hmr 就是一个双半边插件：
- *   - src/index.mjs  ：Host 半边，监听插件文件并广播 SSE
+ * 和 src/index.ts 合在一起，client-hmr 就是一个双半边插件：
+ *   - src/index.ts  ：Host 半边，监听插件文件并广播 SSE
  *   - src/client/index.ts ：浏览器半边，接收 SSE 并触发热替换
  *
  * 源码使用 TypeScript（src/client/index.ts），由 tsdown 去掉类型后输出 lib/client.js。
  */
-import type { PluginContext } from '../../../../util/plugin-types/src/index.js'
+import type { PluginContext } from '../../../../util/plugin-types/src/index.ts'
 
 /** Host 通过 SSE 推过来的热更新消息 */
 interface HmrMessage {

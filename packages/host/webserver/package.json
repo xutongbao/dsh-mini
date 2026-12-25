@@ -1,5 +1,5 @@
 {
   "name": "@dsh-mini/dsh-host-webserver",
   "type": "module",
-  "main": "src/index.mjs"
+  "main": "lib/index.js"
 }

@@ -27,10 +27,12 @@
 ## 全景图
 
 ```
-       npm start 先执行 build:plugins（tsdown 把 src/client/index.ts / src/client/index.tsx 转成 lib/client.js）
+       npm start 先执行 build:plugins（tsdown 把浏览器半边转成 lib/client.js、store.ts 转成 lib/store.js）
+       再执行 build:host（tsdown 把 Host 半边 src/index.ts 打包成 lib/index.js，apps/cli/src/main.ts → apps/cli/lib/main.js）
        再执行 vite build（apps/web/index.html + packages/client/web/src/* → apps/web/dist/index.html + apps/web/dist/assets/*）
+       （开发模式 npm run dev：首次完整构建后，同时运行 tsc、tsdown、vite 监听，并用 tsx 源码启动 Host；Host 源码变化自动重启）
                          │
-              ① 启动：node apps/cli/src/main.mjs
+              ① 启动：node apps/cli/lib/main.js
                          │
         bundles/base + web-app + profiles/web 的 cordis.patch.yml
                          │  叠加成最终插件行
@@ -103,7 +105,7 @@
 }
 ```
 
-- 有 `main` 字段的（`client-modules`、`host-webserver`、`client-hmr`）：Host 在 Node 里加载 `main` 指向的 `src/index.mjs`；
+- 有 `main` 字段的（`client-modules`、`host-webserver`、`client-hmr`）：生产启动时 Host 在 Node 里加载 `main` 指向的 `lib/index.js`（由 `src/index.ts` 经 tsdown 构建而来，Node 只执行 JS）；开发模式 `npm run dev` 用 tsx 启动源码 Host 时，则加载各包的 `src/index.ts`；
 - 有 `dsh.client` 字段的：`client-modules` 把它收进浏览器名单，浏览器再去加载 `/plugins/<id>/client.js`；
 - 两个字段都有（`client-hmr`）：同时作为 Host 插件和浏览器插件运行，这就是 DSH 的「双半边插件」；
 - `exports["./client"]` 是该插件实际提供给浏览器的文件：所有浏览器插件的源码都是 TypeScript（画界面的用 `src/client/index.tsx`，不画界面的用 `src/client/index.ts`），先由 `tsdown.config.ts` 配置的 tsdown 转成 `lib/client.js`，所以统一写 `./lib/client.js`。
@@ -112,7 +114,7 @@
 
 ### 3. 迷你 Cordis：插件怎么启动
 
-`vendor/cordis/src/index.js` 只有几十行，记住四个动作：
+`vendor/cordis/src/index.ts` 只有几十行，记住四个动作：
 
 - `ctx.provide('slots', 对象)`：我提供一个服务；
 - `ctx.inject(['slots'], fn)`：等 `slots` 服务来了再执行我；
@@ -125,7 +127,7 @@
 
 ### 4. 槽位：界面拼图
 
-`packages/client/ui-slots/src/client/store.js`：
+`packages/client/ui-slots/src/client/store.ts`：
 
 - `slots.declare('main', 'keyed')`：先声明一个坑，`single` 单人坑、`list` 列表坑、`keyed` 按编号对号入座；
 - `slots.register({ name: 'main', key: 'demo-a' }, DemoPage)`：往坑里放组件；
@@ -163,7 +165,7 @@ layout.selectPanel: main panel "xxx" is not registered
 
 ## 教你读代码（倒着读，别从头读）
 
-别从 `main.mjs` 开始啃，容易迷路。按「界面 → 注册 → 渲染 → 启动」倒推：
+别从 `main.ts` 开始啃，容易迷路。按「界面 → 注册 → 渲染 → 启动」倒推：
 
 1. **先看最小插件**：`packages/client/ui-demo-a-panel/src/client/index.tsx`
    只有两次 `slots.register`，看懂它就看懂了所有入口；
@@ -171,9 +173,9 @@ layout.selectPanel: main panel "xxx" is not registered
    读 `entriesOfSlot`、`selectPanel`、`slots.subscribe`；
 3. **看舞台怎么换节目**：`packages/client/ui-layout/src/client/index.tsx`
    看 `declare` 的三个槽位和 `renderSlot('main', ..., { entryKey })`；
-4. **看拼图板本身**：`packages/client/ui-slots/src/client/store.js`；
-5. **看插件的自我修养**：`vendor/cordis/src/index.js` + `packages/client/web/src/boot.ts`，以及双半边插件示例 `packages/client/hmr/src/index.mjs` + `packages/client/hmr/src/client/index.ts`；
-6. **最后再看物业**：`apps/cli/src/main.mjs`、`patch.mjs`、`client-modules`、`host-webserver` 和三个 YAML。
+4. **看拼图板本身**：`packages/client/ui-slots/src/client/store.ts`；
+5. **看插件的自我修养**：`vendor/cordis/src/index.ts` + `packages/client/web/src/boot.ts`，以及双半边插件示例 `packages/client/hmr/src/index.ts` + `packages/client/hmr/src/client/index.ts`；
+6. **最后再看物业**：`apps/cli/src/main.ts`、`patch.ts`、`client-modules`、`host-webserver` 和三个 YAML。
 
 读的时候带着三个问题：
 
@@ -199,7 +201,7 @@ A：没有 URL 路由。主区域切换就是 `layout.activePanelId` 变了，�
 A：因为插件是「按名单开业」的。加一行 YAML 就多一个插件，删一行就少一个，宿主代码一行都不用改。
 
 **Q：为什么改完代码刷新就能看到？**
-A：因为 `host-webserver` 每次都从磁盘读 `exports["./client"]` 指向的文件和静态文件，而且插件响应带 `cache-control: no-store`；如果改了 `src/client/index.ts` 或 `src/client/index.tsx`，需要先有新的 `lib/client.js`。用 `npm run dev` 时 tsdown 会自动重新生成，`client-hmr` 再通过 SSE 通知浏览器：面板插件直接热替换，基础插件整页刷新。
+A：因为 `host-webserver` 每次都从磁盘读 `exports["./client"]` 指向的文件和静态文件，而且插件响应带 `cache-control: no-store`；如果改了 `src/client/index.ts` 或 `src/client/index.tsx`，需要先有新的 `lib/client.js`。用 `npm run dev` 时 tsdown 会自动重新生成，`client-hmr` 再通过 SSE 通知浏览器：面板插件直接热替换，基础插件整页刷新。改 Host 源码时，tsc / tsdown 监听会重新检查和构建，dev 脚本检测到变化后自动重启 Host。
 
 **Q：热替换为什么不刷新整页？**
 A：`client-hmr` 的浏览器半边（`src/client/index.ts`）收到 `{ type: 'rebuilt', id, rev }` 后调用 `appRuntime.reloadPlugin(id, rev)`，`boot.ts` 先 `import('/plugins/<id>/client.js?rev=' + rev)` 加载新模块，再对旧插件调用 `dispose()`（执行 `ctx.effect` 清理槽位注册和定时器），最后用新定义重新 `ctx.plugin()`。`AppFrame` 和 `ui-sidebar` 订阅了槽位变化，所以界面自动更新。
