@@ -22,7 +22,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, dirname } from 'node:path'
-import type { PluginScope } from '../../../../vendor/cordis/src/index.ts'
+import type { PluginScope } from '@dsh-mini/cordis'
 
 // 需要浏览器插件名单（拿到每个插件的真实文件路径）和 webserver 的路由注册能力
 export const inject = ['browserManifest', 'webServer']

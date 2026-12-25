@@ -2,5 +2,22 @@
   "name": "@dsh-mini/dsh-client-web",
   "version": "0.1.0",
   "type": "module",
-  "description": "浏览器网页外壳：boot.ts、样式与运行时模块类型声明"
+  "description": "浏览器网页外壳：boot.ts、样式与运行时模块类型声明",
+  "exports": {
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "peerDependencies": {
+    "@dsh-mini/cordis": "workspace:*"
+  },
+  "devDependencies": {
+    "@dsh-mini/cordis": "workspace:*",
+    "@dsh-mini/dsh-plugin-types": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

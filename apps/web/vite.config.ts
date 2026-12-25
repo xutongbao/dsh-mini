@@ -29,6 +29,13 @@ const pollWatch = Number.isInteger(pollInterval) && pollInterval > 0
 export default defineConfig({
   // 页面壳在 apps/web 下，Vite 从这里开始查找 index.html
   root: fileURLToPath(new URL('.', import.meta.url)),
+  resolve: {
+    // 按包名引用工作区包时指向源码，和 tsconfig.json 的 paths 保持一致：
+    // 这样 Vite 不用先构建 vendor/cordis/lib，也能把工作区包打进网页外壳
+    alias: {
+      '@dsh-mini/cordis': fileURLToPath(new URL('../../vendor/cordis/src/index.ts', import.meta.url)),
+    },
+  },
   build: {
     // 设置 build.watch 后，`vite build` 会进入监听模式；只有 dev --poll 才会设置它
     ...(pollWatch === undefined ? {} : { watch: pollWatch }),

@@ -1,8 +1,8 @@
 /**
  * 插件包查找工具：对应 DSH 里「按包名找到包目录和 package.json」的那一步。
  *
- * DSH 的插件都是 npm 包，靠 node_modules 里的软链接按包名解析；
- * mini 还是单仓单包，所以这里用扫描代替：
+ * DSH 的插件都在 node_modules 里，靠包名直接解析；
+ * mini 的 Host 启动还没有改成按包名加载插件行，仍然用扫描代替：
  *   - 扫描 packages/client/* 和 packages/host/* 下的 package.json
  *   - 按 package.json 里的 name（例如 @dsh-mini/dsh-client-ui-layout）建立索引
  */
@@ -84,9 +84,9 @@ export function clientEntryOf(pkg: PackageJson): string | undefined {
 
 /**
  * Host 半边入口：
- *   - 源码启动（npm run dev 用 tsx 运行 apps/cli/src/main.ts）时，对应 DSH 里 tsx + tsconfig paths
+ *   - 源码启动（pnpm run dev 用 tsx 运行 apps/cli/src/main.ts）时，对应 DSH 里 tsx + tsconfig paths
  *     把包解析到 src 的做法：把 package.json 的 main（lib/index.js）还原成源码 src/index.ts；
- *   - 构建后运行（npm start 运行 apps/cli/lib/main.js）时直接使用 main，也就是 lib/index.js。
+ *   - 构建后运行（pnpm start 运行 apps/cli/lib/main.js）时直接使用 main，也就是 lib/index.js。
  */
 export function hostEntryOf(pkg: PackageJson, fromSource: boolean): string | undefined {
   if (!pkg.main) return undefined

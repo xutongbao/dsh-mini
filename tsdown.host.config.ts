@@ -60,9 +60,9 @@ function createHostConfig(
     dts: false,
     // 输出普通 .js 后缀（而不是 .mjs）
     fixedExtension: false,
-    // npm 依赖保持外部依赖：Node 运行时从包的 node_modules 加载，不打进构建产物
+    // npm 依赖和工作区包保持外部依赖：Node 运行时从 node_modules 加载，不打进构建产物
     deps: {
-      neverBundle: ['yaml'],
+      neverBundle: ['yaml', /^@dsh-mini\//],
     },
     // 在输出文件顶部加一行提示，避免以后误改构建产物
     banner: {

@@ -120,7 +120,7 @@ dsh-mini/
 │   │       ├── package.json
 │   │       └── src/index.ts
 │   └── util/
-│       └── plugin-types/              # @dsh-mini/util-plugin-types：浏览器插件的公共 TypeScript 类型
+│       └── plugin-types/              # @dsh-mini/dsh-plugin-types：Host 与浏览器共用的插件类型定义
 │           ├── package.json
 │           └── src/index.ts
 └── vendor/
@@ -245,7 +245,7 @@ dsh-mini/
 ## 与 DSH 的差异
 
 - DSH 的界面已经全面使用 React；本项目现在也由 `ui-react` 提供共享 React 19，并通过 React 槽位渲染全部界面；源码已全部使用 TypeScript（浏览器代码由 tsdown / Vite 去掉类型再发给浏览器），还没有引入模块表；「只有 renderer 调 `renderSlot('root')`」的结构一致。
-- 目录布局已经对齐 DSH：每个插件是一个包目录（`packages/client/ui-*`、`packages/client/hmr`、`packages/client/modules`、`packages/host/webserver`），浏览器半边在 `src/client/index.ts(x)`，Host 半边在 `src/index.ts`；网页外壳在 `apps/web/index.html` + `packages/client/web/src/`，迷你 Cordis 在 `vendor/cordis`，槽位实现在 `packages/client/ui-slots`，公共类型在 `packages/util/plugin-types`。本项目已经是 pnpm workspace：`pnpm-workspace.yaml` 列出 `packages/*/*`、`apps/*`、`vendor/*`，每个目录都是一个独立 npm 包（有自己的 `package.json`）；包之间目前仍用相对路径 import，还没有声明 `workspace:*` 依赖，`apps/cli/src/packages.ts` 仍用扫描代替 node_modules 解析。
+- 目录布局已经对齐 DSH：每个插件是一个包目录（`packages/client/ui-*`、`packages/client/hmr`、`packages/client/modules`、`packages/host/webserver`），浏览器半边在 `src/client/index.ts(x)`，Host 半边在 `src/index.ts`；网页外壳在 `apps/web/index.html` + `packages/client/web/src/`，迷你 Cordis 在 `vendor/cordis`，槽位实现在 `packages/client/ui-slots`，公共类型在 `packages/util/plugin-types`。本项目已经是 pnpm workspace：`pnpm-workspace.yaml` 列出 `packages/*/*`、`apps/*`、`vendor/*`，每个目录都是一个独立 npm 包（有自己的 `package.json`、`exports`、`files` 和 `publishConfig`）；包之间通过包名互相引用（如 `@dsh-mini/cordis`、`@dsh-mini/dsh-plugin-types`），并在 `package.json` 里用 `workspace:*` 声明依赖，pnpm 在 `node_modules` 里建立指向对应包的软链接；`apps/cli/src/packages.ts` 仍用扫描包目录的方式查找插件行，没有改为按包名加载。
 - Host 半边的运行方式已经对齐 DSH：`package.json` 的 `main` 指向 `lib/index.js`；开发时 `pnpm run dev`（`tsx scripts/dev.ts --poll`）用 `node --import tsx/esm apps/cli/src/main.ts` 源码启动 Host，`hostEntryOf` 把 `lib/index.js` 还原成 `src/index.ts` 加载（对应 DSH 的 tsx + tsconfig paths）；同时启动 `tsc --watch`、tsdown Host/浏览器监听和 Vite 监听，Host 源码改动自动重启 Host，并支持 `--skip-build`、`--no-serve`、`--poll[=ms]`。生产时 `pnpm start` 运行构建后的 `lib/*.js`。差异在构建步骤：DSH 先用 tsc 把 Host 源码编译到 `lib/types/*.js`（同时生成类型声明），再用根目录 tsdown 打包成各包 `lib/index.js`；mini 省略 `lib/types`，直接用 `tsdown.host.config.ts` 从 `src/*.ts` 打包成 `lib/index.js`，tsc 监听只做类型检查不产出文件。另外本项目仍共用根目录一份 `tsconfig.json`，每个包还没有自己的 tsconfig 和 tsdown 配置；浏览器构建仍用 `unbundle` 只做语法转换、不打包依赖。
 - 热替换方面：DSH 用定时 stat 轮询 + Remote/WebSocket 流，支持所有插件的替换和模块图同步；本项目用 `fs.watch` + SSE，只对面板插件做局部替换，基础插件改动时整页刷新兜底。
 - DSH 的 Cordis 服务注入、槽位系统有完整实现；本项目只保留最核心的同步逻辑。

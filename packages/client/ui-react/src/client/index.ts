@@ -12,7 +12,7 @@
  * '/assets/react.js' 不是磁盘路径，而是浏览器运行时地址：
  *   - 网页最终地址是 http://127.0.0.1:3100/assets/react.js
  *   - 真实源码是 packages/client/ui-react/src/react-entry.ts
- *   - npm run build:web（Vite）会把 react-entry.ts 打包成
+ *   - pnpm run build:web（Vite）会把 react-entry.ts 打包成
  *       apps/web/dist/assets/react.js（固定文件名，不会带 hash）
  *   - 浏览器请求 /assets/react.js 时，host-webserver 从 apps/web/dist/assets 读取它返回
  *   - 所以磁盘上找不到 <项目根>/assets/react.js 也是正常的
@@ -32,7 +32,7 @@
 // 注意：这是浏览器运行时地址，不是磁盘路径；Host 会把它映射到
 // apps/web/dist/assets/react.js（由 packages/client/ui-react/src/react-entry.ts 经 Vite 打包而来）
 import { React, ReactDOMClient, JsxRuntime } from '/assets/react.js'
-import type { PluginContext } from '../../../../util/plugin-types/src/index.ts'
+import type { PluginContext } from '@dsh-mini/dsh-plugin-types'
 
 // 不需要等待其他服务，浏览器加载本插件后马上执行 apply
 export const inject = []

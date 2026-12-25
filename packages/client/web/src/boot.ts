@@ -16,8 +16,8 @@
  *     ]
  *   }
  */
-import { createContext } from '../../../../vendor/cordis/src/index.ts'
-import type { AppRuntimeService } from '../../../util/plugin-types/src/index.ts'
+import { createContext } from '@dsh-mini/cordis'
+import type { AppRuntimeService } from '@dsh-mini/dsh-plugin-types'
 
 // ── 类型声明：只描述本文件用到的数据结构 ──────────────────────────────
 // TypeScript 的类型只在开发/检查阶段存在，Vite 构建后会被完全删掉，不会影响运行结果。
@@ -67,7 +67,7 @@ const root: HTMLElement = rootElement
 
 // 读取 Host 写进 HTML 的插件名单
 const boot = window.__DSH_BOOT__
-if (!boot) throw new Error('缺少 window.__DSH_BOOT__，请通过 npm start 访问页面')
+if (!boot) throw new Error('缺少 window.__DSH_BOOT__，请通过 pnpm start 访问页面')
 // 同样保存成明确类型的常量，下面的函数里就不用反复判断 undefined
 const bootData: BootData = boot
 

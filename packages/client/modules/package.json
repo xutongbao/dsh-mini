@@ -3,5 +3,28 @@
   "version": "0.1.0",
   "type": "module",
   "description": "浏览器插件名单：扫描带 dsh.client 字段的插件并生成启动数据（Host 半边）",
-  "main": "lib/index.js"
+  "main": "lib/index.js",
+  "types": "./lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/types/**/*.d.ts",
+    "src"
+  ],
+  "peerDependencies": {
+    "@dsh-mini/cordis": "workspace:*"
+  },
+  "devDependencies": {
+    "@dsh-mini/cordis": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

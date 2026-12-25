@@ -4,12 +4,38 @@
   "type": "module",
   "description": "开发期浏览器插件热替换：Host 通过 SSE 通知浏览器重新加载插件（Host + 浏览器双半边）",
   "main": "lib/index.js",
+  "types": "./lib/types/index.d.ts",
   "exports": {
-    "./client": "./lib/client.js"
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "types": "./lib/types/client/index.d.ts",
+      "default": "./lib/client.js"
+    },
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
   },
+  "files": [
+    "lib/index.js",
+    "lib/client.js",
+    "lib/types/**/*.d.ts",
+    "src"
+  ],
   "dsh": {
     "client": {
       "platform": "web"
     }
+  },
+  "peerDependencies": {
+    "@dsh-mini/cordis": "workspace:*"
+  },
+  "devDependencies": {
+    "@dsh-mini/cordis": "workspace:*",
+    "@dsh-mini/dsh-plugin-types": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

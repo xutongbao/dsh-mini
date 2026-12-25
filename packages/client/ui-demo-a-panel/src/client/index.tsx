@@ -11,7 +11,7 @@
  * DemoPage 是使用 TypeScript + JSX（src/client/index.tsx）编写的 React 组件，
  * 由 tsdown 去掉类型并转换 JSX 成 lib/client.js 后再交给浏览器。
  */
-import type { PluginContext } from '../../../../util/plugin-types/src/index.ts'
+import type { PluginContext } from '@dsh-mini/dsh-plugin-types'
 
 // 需要 slots 服务（注册页面和入口）和 react 服务
 export const inject = ['slots', 'react']

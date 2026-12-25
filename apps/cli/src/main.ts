@@ -6,23 +6,23 @@
  * client-modules 会把它们整理成浏览器插件名单，再交给 host-webserver 写进 HTML。
  *
  * 这个文件有两种运行方式（和 DSH 一致）：
- *   - 开发（npm run dev）：用 tsx 直接运行源码 apps/cli/src/main.ts，
+ *   - 开发（pnpm run dev）：用 tsx 直接运行源码 apps/cli/src/main.ts，
  *     Host 插件也加载各自的 src/index.ts，改 Host 代码方便调试；
- *   - 生产（npm start）：先由 tsdown 构建成 apps/cli/lib/main.js，
+ *   - 生产（pnpm start）：先由 tsdown 构建成 apps/cli/lib/main.js，
  *     再由 Node 运行构建后的 JS，Host 插件加载各包的 lib/index.js。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import YAML from 'yaml'
-import { createContext, type PluginScope } from '../../../vendor/cordis/src/index.ts'
+import { createContext, type PluginScope } from '@dsh-mini/cordis'
 import { findPackage, hostEntryOf } from './packages.ts'
 import { applyPatches, type Patch, type PluginRow } from './patch.ts'
 
 // 当前文件是 apps/cli/src/main.ts，向上两级就是项目根目录 dsh-mini/
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
-// 当前入口是 .ts（npm run dev 用 tsx 运行源码）还是 .js（npm start 运行 apps/cli/lib/main.js）：
+// 当前入口是 .ts（pnpm run dev 用 tsx 运行源码）还是 .js（pnpm start 运行 apps/cli/lib/main.js）：
 // DSH 的源码启动靠 tsx + tsconfig paths 把包名解析到 src，mini 用入口扩展名判断同样的「源码模式」
 const fromSource = import.meta.url.endsWith('.ts')
 console.log(`[host] 运行模式：${fromSource ? '源码（tsx 运行 src/*.ts）' : '构建产物（Node 运行 lib/*.js）'}`)

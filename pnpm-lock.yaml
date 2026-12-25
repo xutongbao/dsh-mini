@@ -32,23 +32,53 @@ importers:
 
   apps/cli:
     dependencies:
+      '@dsh-mini/cordis':
+        specifier: workspace:*
+        version: link:../../vendor/cordis
       yaml:
         specifier: ^2.8.1
         version: 2.9.1
 
   apps/web: {}
 
-  packages/client/hmr: {}
+  packages/client/hmr:
+    devDependencies:
+      '@dsh-mini/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@dsh-mini/dsh-plugin-types':
+        specifier: workspace:*
+        version: link:../../util/plugin-types
 
-  packages/client/modules: {}
+  packages/client/modules:
+    devDependencies:
+      '@dsh-mini/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
 
-  packages/client/ui-demo-a-panel: {}
+  packages/client/ui-demo-a-panel:
+    devDependencies:
+      '@dsh-mini/dsh-plugin-types':
+        specifier: workspace:*
+        version: link:../../util/plugin-types
 
-  packages/client/ui-demo-panel: {}
+  packages/client/ui-demo-panel:
+    devDependencies:
+      '@dsh-mini/dsh-plugin-types':
+        specifier: workspace:*
+        version: link:../../util/plugin-types
 
-  packages/client/ui-layout: {}
+  packages/client/ui-layout:
+    devDependencies:
+      '@dsh-mini/dsh-plugin-types':
+        specifier: workspace:*
+        version: link:../../util/plugin-types
 
-  packages/client/ui-plugin-manager: {}
+  packages/client/ui-plugin-manager:
+    devDependencies:
+      '@dsh-mini/dsh-plugin-types':
+        specifier: workspace:*
+        version: link:../../util/plugin-types
 
   packages/client/ui-react:
     dependencies:
@@ -58,16 +88,43 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@dsh-mini/dsh-plugin-types':
+        specifier: workspace:*
+        version: link:../../util/plugin-types
 
-  packages/client/ui-renderer: {}
+  packages/client/ui-renderer:
+    devDependencies:
+      '@dsh-mini/dsh-plugin-types':
+        specifier: workspace:*
+        version: link:../../util/plugin-types
 
-  packages/client/ui-sidebar: {}
+  packages/client/ui-sidebar:
+    devDependencies:
+      '@dsh-mini/dsh-plugin-types':
+        specifier: workspace:*
+        version: link:../../util/plugin-types
 
-  packages/client/ui-slots: {}
+  packages/client/ui-slots:
+    devDependencies:
+      '@dsh-mini/dsh-plugin-types':
+        specifier: workspace:*
+        version: link:../../util/plugin-types
 
-  packages/client/web: {}
+  packages/client/web:
+    devDependencies:
+      '@dsh-mini/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@dsh-mini/dsh-plugin-types':
+        specifier: workspace:*
+        version: link:../../util/plugin-types
 
-  packages/host/webserver: {}
+  packages/host/webserver:
+    devDependencies:
+      '@dsh-mini/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
 
   packages/util/plugin-types: {}
 

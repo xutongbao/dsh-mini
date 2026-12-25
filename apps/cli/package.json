@@ -3,7 +3,22 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Host 启动入口：读取插件清单、加载 Host 插件并启动服务",
+  "main": "lib/main.js",
+  "exports": {
+    ".": "./lib/main.js",
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/main.js",
+    "lib/types/**/*.d.ts",
+    "src"
+  ],
   "dependencies": {
+    "@dsh-mini/cordis": "workspace:*",
     "yaml": "^2.8.1"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

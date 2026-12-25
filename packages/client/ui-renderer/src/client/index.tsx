@@ -11,7 +11,7 @@
  * 使用 ReactDOMClient.createRoot(container).render(...) 把 root 槽位的组件挂载到容器；
  * 源码使用 TypeScript + JSX（src/client/index.tsx），由 tsdown 去掉类型并转换 JSX 成 lib/client.js。
  */
-import type { PluginContext } from '../../../../util/plugin-types/src/index.ts'
+import type { PluginContext } from '@dsh-mini/dsh-plugin-types'
 
 export const inject = ['slots', 'react']
 
