@@ -3,5 +3,28 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Host HTTP 服务：提供页面、插件脚本以及 /shared/*、/assets/* 静态资源",
-  "main": "lib/index.js"
+  "main": "lib/index.js",
+  "types": "./lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/types/**/*.d.ts",
+    "src"
+  ],
+  "peerDependencies": {
+    "@dsh-mini/cordis": "workspace:*"
+  },
+  "devDependencies": {
+    "@dsh-mini/cordis": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

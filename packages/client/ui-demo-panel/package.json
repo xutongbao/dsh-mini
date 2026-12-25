@@ -4,8 +4,18 @@
   "type": "module",
   "description": "演示插件：往主区域注册示例页面",
   "exports": {
-    "./client": "./lib/client.js"
+    "./client": {
+      "types": "./lib/types/client/index.d.ts",
+      "default": "./lib/client.js"
+    },
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
   },
+  "files": [
+    "lib/client.js",
+    "lib/types/**/*.d.ts",
+    "src"
+  ],
   "dsh": {
     "client": {
       "platform": "web"
@@ -13,5 +23,11 @@
   },
   "mini": {
     "toggleable": true
+  },
+  "devDependencies": {
+    "@dsh-mini/dsh-plugin-types": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

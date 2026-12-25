@@ -2,5 +2,16 @@
   "name": "@dsh-mini/dsh-web-frontend",
   "version": "0.1.0",
   "type": "module",
-  "description": "网页外壳前端工程：Vite 配置与 index.html"
+  "description": "网页外壳前端工程：Vite 配置与 index.html",
+  "exports": {
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "index.html"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
 }

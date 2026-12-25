@@ -18,8 +18,8 @@
  *   packages/client/ui-slots/src/client/store.ts
  *
  * 从源码到浏览器拿到代码的完整链路：
- *   1. npm run build:plugins（tsdown）把 src/client/store.ts 去掉类型，
- *      生成 packages/client/ui-slots/lib/store.js（构建产物，不提交，npm start/dev 会自动生成）
+ *   1. pnpm run build:plugins（tsdown）把 src/client/store.ts 去掉类型，
+ *      生成 packages/client/ui-slots/lib/store.js（构建产物，不提交，pnpm start/dev 会自动生成）
  *   2. Host 的 host-webserver 收到 GET /shared/store.js 请求时，
  *      读取 packages/client/ui-slots/lib/store.js 并返回给浏览器
  *      （见 packages/host/webserver/src/index.ts 里「情况 3：/assets/* 和 /shared/*」）
@@ -39,7 +39,7 @@
 // 注意：这是浏览器运行时地址，不是磁盘路径；Host 会把它映射到
 // packages/client/ui-slots/lib/store.js（由同目录 store.ts 构建而来）
 import { createSlotRegistry } from '/shared/store.js'
-import type { PluginContext } from '../../../../util/plugin-types/src/index.ts'
+import type { PluginContext } from '@dsh-mini/dsh-plugin-types'
 
 // 槽位里的组件是 React 组件，renderSlot 需要 React.createElement 生成 React 元素，
 // 所以要先等 ui-react 提供 react 服务，再创建槽位记录表

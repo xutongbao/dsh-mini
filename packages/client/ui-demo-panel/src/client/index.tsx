@@ -8,14 +8,14 @@
  *   3. 往 sidebar.panellist 槽位保存入口信息（id = PANEL_ID，order 决定显示顺序）
  *
  * 这个插件使用 TypeScript + JSX（src/client/index.tsx）编写。
- * 浏览器不认识 TypeScript 和 JSX，所以需要先执行 npm run build:plugins，
+ * 浏览器不认识 TypeScript 和 JSX，所以需要先执行 pnpm run build:plugins，
  * 由 tsdown 去掉类型、把 JSX 转成普通 JS，
  * 输出 lib/client.js；package.json 里的 entry 也指向 lib/client.js。
  *
- * TypeScript 类型只在编写代码和运行 npm run typecheck 时使用，
+ * TypeScript 类型只在编写代码和运行 pnpm run typecheck 时使用，
  * 构建后的 lib/client.js 里不会保留类型。
  */
-import type { PluginContext } from '../../../../util/plugin-types/src/index.ts'
+import type { PluginContext } from '@dsh-mini/dsh-plugin-types'
 
 // 需要 slots 服务（注册页面和入口）和 react 服务（由 ui-react 提供）
 export const inject = ['slots', 'react']

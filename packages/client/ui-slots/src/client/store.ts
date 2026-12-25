@@ -111,7 +111,7 @@ import type {
   SlotKind,
   SlotRegisterOptions,
   SlotsService,
-} from '../../../../util/plugin-types/src/index.ts'
+} from '@dsh-mini/dsh-plugin-types'
 
 /** 槽位里能注册的 React 组件类型 */
 type ComponentType = ReactModule.ComponentType<any>

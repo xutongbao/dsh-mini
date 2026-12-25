@@ -11,7 +11,7 @@
  *
  * 源码使用 TypeScript（src/client/index.ts），由 tsdown 去掉类型后输出 lib/client.js。
  */
-import type { PluginContext } from '../../../../util/plugin-types/src/index.ts'
+import type { PluginContext } from '@dsh-mini/dsh-plugin-types'
 
 /** Host 通过 SSE 推过来的热更新消息 */
 interface HmrMessage {

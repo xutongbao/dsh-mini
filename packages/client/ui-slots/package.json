@@ -4,11 +4,28 @@
   "type": "module",
   "description": "槽位系统：共享注册表 store.ts 与槽位服务插件",
   "exports": {
-    "./client": "./lib/client.js"
+    "./client": {
+      "types": "./lib/types/client/index.d.ts",
+      "default": "./lib/client.js"
+    },
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
   },
+  "files": [
+    "lib/client.js",
+    "lib/store.js",
+    "lib/types/**/*.d.ts",
+    "src"
+  ],
   "dsh": {
     "client": {
       "platform": "web"
     }
+  },
+  "devDependencies": {
+    "@dsh-mini/dsh-plugin-types": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

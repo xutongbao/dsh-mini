@@ -14,7 +14,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
-import type { PluginScope } from '../../../../vendor/cordis/src/index.ts'
+import type { PluginScope } from '@dsh-mini/cordis'
 
 // 需要 browserManifest 服务：等 client-modules 提供浏览器插件名单后才会启动
 export const inject = ['browserManifest']
@@ -80,7 +80,7 @@ export function apply(ctx: PluginScope, { config, rootDir }: WebServerMeta) {
       if (pathname === '/' || pathname === '/index.html') {
         // 生成一段 <script>，把浏览器插件名单赋给 window.__DSH_BOOT__
         const boot = `<script>window.__DSH_BOOT__ = ${JSON.stringify({ plugins: manifest.plugins })}</script>`
-        // 读取 Vite 构建产物中的首页（npm start 会先执行 vite build 生成它）
+        // 读取 Vite 构建产物中的首页（pnpm start 会先执行 vite build 生成它）
         const html = (await readFile(join(rootDir, 'apps/web/dist/index.html'), 'utf8'))
           .replace('{{SITE_TITLE}}', title) // 替换 <title> 里的占位文字
           .replace('<!-- BOOT_DATA -->', boot) // 把启动清单脚本放进 HTML

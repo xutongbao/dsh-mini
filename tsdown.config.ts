@@ -81,8 +81,9 @@ function createConfig(
       js: `// 此文件由 tsdown 根据 ${sourceName} 自动生成，请不要直接修改它`,
     },
     deps: {
-      // /assets/react.js、/shared/store.js 是浏览器运行时地址，不是磁盘模块
-      neverBundle: [/^\/assets\//, /^\/shared\//],
+      // /assets/react.js、/shared/store.js 是浏览器运行时地址，不是磁盘模块；
+      // @dsh-mini/* 是工作区包，保持外部引用，不打包进插件的 lib/client.js
+      neverBundle: [/^\/assets\//, /^\/shared\//, /^@dsh-mini\//],
     },
     inputOptions: {
       // --poll 时改用轮询监听，适合收不到文件系统事件的网络盘

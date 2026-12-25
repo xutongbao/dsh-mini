@@ -16,7 +16,7 @@
 import { join } from 'node:path'
 import { clientEntryOf, findPackage } from '../../../../apps/cli/src/packages.ts'
 import type { PluginRow } from '../../../../apps/cli/src/patch.ts'
-import type { PluginScope } from '../../../../vendor/cordis/src/index.ts'
+import type { PluginScope } from '@dsh-mini/cordis'
 
 // 需要 hostRows 服务：main.ts 已经提供了最终插件配置列表，所以这个插件会马上启动
 export const inject = ['hostRows']

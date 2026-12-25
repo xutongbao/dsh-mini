@@ -1,5 +1,5 @@
 /**
- * 开发模式一键启动脚本（npm run dev）。
+ * 开发模式一键启动脚本（pnpm run dev）。
  *
  * 对应 DSH 的 scripts/dev-web.ts：先做一次完整构建，再启动一组常驻监听，最后启动 Host。
  *   1. 首次构建（--skip-build 跳过）：
@@ -14,18 +14,18 @@
  *   3. Host（--no-serve 跳过）：
  *        和 DSH 的 dev:web 一样，用 tsx 直接运行 TypeScript 源码：
  *          node --import tsx/esm apps/cli/src/main.ts
- *        Host 半边源码变化时自动重启 Host，不需要重新运行 npm run dev。
+ *        Host 半边源码变化时自动重启 Host，不需要重新运行 pnpm run dev。
  *
- * 参数（写在 `npm run dev --` 后面）：
+ * 参数（写在 `pnpm run dev --` 后面）：
  *   --skip-build   跳过首次完整构建，直接启动监听和 Host
  *   --no-serve     只启动监听，不启动 Host（配合别处启动的 Host 使用）
  *   --poll[=ms]    把文件监听切换为轮询，默认 500ms（对应 DSH dev:web 的 --poll[=ms]）
  *                  适合收不到文件系统事件的网络盘 / Docker / WSL；
- *                  本机盘建议不带 --poll（例如 `npx tsx scripts/dev.ts`），避免无谓的 CPU 占用
+ *                  本机盘建议不带 --poll（例如 `pnpm exec tsx scripts/dev.ts`），避免无谓的 CPU 占用
  *
  * 注意：
- *   - npm run dev 和 DSH 的 dev:web 一样默认带上 --poll；不想轮询就直接运行 `npx tsx scripts/dev.ts`
- *   - 修改 package.json、bundles/*.yml 或新增插件目录后，仍然需要重新运行 npm run dev
+ *   - pnpm run dev 和 DSH 的 dev:web 一样默认带上 --poll；不想轮询就直接运行 `pnpm exec tsx scripts/dev.ts`
+ *   - 修改 package.json、bundles/*.yml 或新增插件目录后，仍然需要重新运行 pnpm run dev
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, readdirSync, statSync, watch, type FSWatcher } from 'node:fs'
@@ -53,14 +53,14 @@ interface DevOptions {
   pollInterval: number | undefined
 }
 
-/** 解析 `npm run dev -- ...` 传进来的参数 */
+/** 解析 `pnpm run dev -- ...` 传进来的参数 */
 function parseDevOptions(argv: readonly string[]): DevOptions {
   let skipBuild = false
   let serve = true
   let pollInterval: number | undefined
 
   for (const arg of argv) {
-    // npm run 会把 `--` 分隔符原样传进来，它本身没有含义
+    // pnpm run 会把 `--` 分隔符原样传进来，它本身没有含义
     if (arg === '--') continue
     if (arg === '--skip-build') {
       skipBuild = true
@@ -308,7 +308,7 @@ try {
   options = parseDevOptions(process.argv.slice(2))
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error))
-  console.error('[dev] 用法：npm run dev [-- --skip-build] [-- --no-serve] [-- --poll[=ms]]')
+  console.error('[dev] 用法：pnpm run dev [-- --skip-build] [-- --no-serve] [-- --poll[=ms]]')
   process.exit(1)
 }
 

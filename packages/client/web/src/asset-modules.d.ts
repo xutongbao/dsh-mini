@@ -9,7 +9,7 @@
  *       （Host 读取 apps/web/dist/assets/react.js，源码是 packages/client/ui-react/src/react-entry.ts）
  * 这些地址都不对应磁盘上的 /shared、/assets 目录，而是 Host 的 HTTP 路由。
  * TypeScript 不能把这种地址当成磁盘路径去查找，所以在这里声明模块长什么样，
- * 让 npm run typecheck 通过。这些声明只在类型检查时使用，构建时会被删掉，不进入浏览器代码。
+ * 让 pnpm run typecheck 通过。这些声明只在类型检查时使用，构建时会被删掉，不进入浏览器代码。
  */
 
 declare module '*/assets/react.js' {
@@ -19,6 +19,6 @@ declare module '*/assets/react.js' {
 }
 
 declare module '*/shared/store.js' {
-  import type { SlotsService } from '../../../util/plugin-types/src/index.ts'
+  import type { SlotsService } from '@dsh-mini/dsh-plugin-types'
   export function createSlotRegistry(React: unknown): SlotsService
 }
