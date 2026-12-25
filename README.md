@@ -10,35 +10,51 @@
 4. 浏览器里的迷你 Cordis 上下文：`provide` 提供服务，`inject` 等依赖就绪再激活插件；
 5. 界面靠槽位（slot）拼起来：`ui-renderer` 只渲染 `root`，其他组件往槽位里注册。
 
-为了让项目足够小，界面全部由 React 槽位渲染；所有浏览器插件都用 TypeScript 编写：画界面的插件使用 `src/client/index.tsx`（TypeScript + JSX），不画界面的 `ui-react`、`ui-slots` 使用 `src/client/index.ts`；它们都由 tsdown 去掉类型并转换 JSX，输出成 `lib/client.js` 后再加载。开发模式支持**插件级热替换**：保存浏览器半边源码后，Host 通过 SSE 通知浏览器销毁并重新加载对应插件，不需要刷新整页。Host 插件和其他后端代码继续使用普通 JS（`src/index.mjs`）；浏览器外壳用 Vite 构建，入口 `boot.ts` 使用 TypeScript。目录布局对齐 DSH 的 `packages/client/*`、`packages/host/*`、`apps/web`、`vendor/cordis`、`packages/util/*`，要看完整实现，对照 `D:\source\deepseek-harness`。
+为了让项目足够小，界面全部由 React 槽位渲染；**全部源码都使用 TypeScript**（和 DSH 一样）：浏览器插件画界面的用 `src/client/index.tsx`（TypeScript + JSX），不画界面的用 `src/client/index.ts`，槽位实现在 `src/client/store.ts`；它们都由 tsdown 去掉类型并转换 JSX，输出成 `lib/client.js`（以及 `lib/store.js`）后再加载。Host 半边（`src/index.ts`）、CLI、迷你 Cordis 也直接写 TypeScript。运行方式和 DSH 一致：`npm run dev` 用 tsx 直接运行 Host 源码（`apps/cli/src/main.ts`，Host 插件也加载各自的 `src/index.ts`），同时监听 Host / 浏览器编译和类型检查，Host 源码改动会自动重启 Host；`npm start` 先由 tsdown 构建成 `lib/index.js`（CLI 是 `apps/cli/lib/main.js`），再由 Node 运行构建产物。开发模式支持**插件级热替换**：保存浏览器半边源码后，Host 通过 SSE 通知浏览器销毁并重新加载对应插件，不需要刷新整页。目录布局对齐 DSH 的 `packages/client/*`、`packages/host/*`、`apps/web`、`vendor/cordis`、`packages/util/*`，要看完整实现，对照 `D:\source\deepseek-harness`。
 
 ## 运行
 
 ```bash
 npm install
-npm run typecheck   # 可选：检查 boot.ts 和所有 TypeScript 插件的类型
+npm run typecheck   # 可选：检查项目里所有 TypeScript 源码的类型
 npm start           # 生产式启动：只构建一次，然后启动 Host
 ```
 
 开发时推荐用一条命令启动：
 
 ```bash
-npm run dev                      # 首次构建 + 监听插件源码 + 监听网页外壳 + 启动 Host
-npm run dev -- --skip-build      # 跳过首次构建，直接启动监听和 Host（已有产物时更快）
+npm run dev                          # 首次完整构建 + 4 个监听 + 用 tsx 源码启动 Host（默认带 --poll）
+npm run dev -- --skip-build          # 跳过首次构建，直接启动监听和 Host
+npm run dev -- --poll=1000           # 自定义轮询间隔（毫秒）
+npm run dev -- --no-serve            # 只启动监听，不启动 Host
+npx tsx scripts/dev.ts               # 不带 --poll：使用原生文件事件监听（本机盘推荐，避免无谓 CPU 占用）
 ```
 
-`npm run dev` 会一次性启动三个常驻进程：插件监听、网页外壳监听和 Host。保存浏览器半边源码（`src/client/index.ts(x)`）后：
+`npm run dev` 会一次性启动五个常驻进程（对应 DSH 的 `dev:web`）：
 
-- 面板插件（`ui-demo-panel`、`ui-demo-a-panel`、`ui-plugin-manager`）会在浏览器里被**插件级热替换**，不刷新整页；
-- 基础插件（`client-hmr`、`ui-react`、`ui-slots`、`ui-renderer`、`ui-layout`、`ui-sidebar`）改动后会整页刷新；
-- 修改 `apps/web/index.html`、`apps/web/vite.config.js` 或 `packages/client/web/src/*` 时，Vite 会重新构建网页外壳，需要手动刷新页面。
+| 进程 | 作用 |
+| --- | --- |
+| `tsc --noEmit --watch --preserveWatchOutput` | 类型检查监听：改任何 `.ts` 都重新检查 |
+| `tsdown --config tsdown.host.config.ts --watch` | Host 构建监听：Host 半边 `src/index.ts` → `lib/index.js`、`apps/cli/lib/main.js` |
+| `tsdown --watch` | 浏览器插件监听：`src/client/index.ts(x)` → `lib/client.js` |
+| `vite build --watch` | 网页外壳监听：`apps/web/dist/` |
+| `node --import tsx/esm apps/cli/src/main.ts` | Host：和 DSH 一样用 tsx 以源码方式启动 |
 
-`--skip-build` 对应 DSH 的 `dev-web.ts --skip-build`：跳过启动时的一次性全量构建，适合已经有 `apps/web/dist` 和 `lib/` 产物、只是反复改代码时使用。按 `Ctrl+C` 会一起关闭所有子进程。
+保存代码后的效果：
+
+- **浏览器半边** `src/client/index.ts(x)`：面板插件（`ui-demo-panel`、`ui-demo-a-panel`、`ui-plugin-manager`）会被**插件级热替换**，不刷新整页；基础插件（`client-hmr`、`ui-react`、`ui-slots`、`ui-renderer`、`ui-layout`、`ui-sidebar`）改动后会整页刷新；
+- **Host 半边**（`apps/cli/src/*.ts`、`vendor/cordis/src/*.ts`、`packages/host/webserver/src/index.ts`、`packages/client/modules/src/index.ts`、`packages/client/hmr/src/index.ts`）：tsc 重新检查类型、tsdown 重新构建 `lib/index.js`，dev 脚本检测到 Host 源码变化后自动重启 Host，不用重新运行 `npm run dev`；
+- **网页外壳**（`apps/web/index.html`、`apps/web/vite.config.ts`、`packages/client/web/src/*`）：Vite 重新构建 `apps/web/dist/`，手动刷新页面即可。
+
+`npm run dev` 本身由 `tsx scripts/dev.ts --poll` 启动，和 DSH 的 `"dev:web": "tsx scripts/dev-web.ts --poll"` 一样默认带 `--poll`：文件监听用轮询（默认 500ms）代替系统文件事件，适合网络盘 / Docker / WSL 这种收不到文件事件的场景。tsdown 和 vite 的监听通过环境变量 `DSH_MINI_POLL_INTERVAL` 切到轮询，Host 源码监听也按这个间隔扫描；`tsc` 是 TypeScript 7 原生编译器，没有轮询参数（DSH 文档也说明只有 `typescript6` 支持 `--watchFile`）。本机盘如果觉得轮询占 CPU，直接运行 `npx tsx scripts/dev.ts` 即可关闭轮询。
+
+`--skip-build` 对应 DSH 的 `dev-web.ts --skip-build`：跳过启动时的一次性全量构建；`--no-serve` 对应 DSH 的 `--no-serve`：只跑监听和构建，不启动 Host。按 `Ctrl+C` 会一起关闭所有子进程。
 
 注意：
 
 - 新增插件包目录后，需要重新运行一次 `npm run dev`
-- 如果改了 `package.json`、YAML 插件清单或 Host 代码，仍然需要重新运行 `npm run dev`
+- 如果改了 `package.json` 或 YAML 插件清单，仍然需要重新运行 `npm run dev`
+- Host 源码改动会自动重启 Host；浏览器半边改动走热替换 / 整页刷新，不需要重启 dev
 - 如果只想单独监听插件源码，也可以用 `npm run watch:plugins`
 
 打开 <http://127.0.0.1:3100>：左侧有「插件」「我的演示」两个入口，点击切换主区域页面。建议打开浏览器 Console，能看到每个插件的激活顺序。
@@ -47,44 +63,46 @@ npm run dev -- --skip-build      # 跳过首次构建，直接启动监听和 Ho
 
 ```
 dsh-mini/
-├── tsdown.config.ts                   # tsdown：把各插件的 src/client/index.ts(x) 转成 lib/client.js
+├── tsdown.config.ts                   # tsdown：把 src/client/index.ts(x) 转成 lib/client.js，store.ts 转成 lib/store.js
+├── tsdown.host.config.ts              # tsdown：把 Host 半边 src/index.ts 打包成 lib/index.js，main.ts 打包成 apps/cli/lib/main.js
 ├── tsconfig.json                      # TypeScript 类型检查配置
 ├── scripts/
-│   └── dev.mjs                        # npm run dev：构建 + 监听 + 启动 Host
+│   └── dev.ts                         # npm run dev：构建 + tsc/tsdown/vite 监听 + tsx 源码启动 Host
 ├── bundles/
 │   ├── base/cordis.patch.yml          # 基础层插件行
 │   └── web-app/cordis.patch.yml       # Web 层：覆盖配置 + 插入浏览器插件名单
 ├── profiles/web/cordis.patch.yml      # 用户层：优先级最高，可禁用插件
 ├── apps/
 │   ├── cli/
-│   │   └── src/
-│   │       ├── main.mjs               # Host 启动入口：组装插件行、加载 Host 插件
-│   │       ├── patch.mjs              # 迷你补丁算法（insert / 按 id 覆盖）
-│   │       └── packages.mjs           # 按包名查找插件包（代替 DSH 的 node_modules 解析）
+│   │   ├── src/
+│   │   │   ├── main.ts                # Host 启动入口：组装插件行、加载 Host 插件
+│   │   │   ├── patch.ts               # 迷你补丁算法（insert / 按 id 覆盖）
+│   │   │   └── packages.ts            # 按包名查找插件包（代替 DSH 的 node_modules 解析）
+│   │   └── lib/main.js                # Host 构建产物（不提交）
 │   └── web/
 │       ├── index.html                 # 页面壳（对应 DSH apps/web/index.html）
-│       ├── vite.config.js             # Vite：只打包网页外壳（对应 DSH apps/web/vite.config.ts）
+│       ├── vite.config.ts             # Vite：只打包网页外壳（对应 DSH apps/web/vite.config.ts）
 │       └── dist/                      # 构建产物（不提交）
 ├── packages/
 │   ├── client/                        # 对应 DSH packages/client/
 │   │   ├── hmr/                       # @dsh-mini/dsh-client-hmr：双半边插件
 │   │   │   ├── package.json
-│   │   │   ├── src/index.mjs          # Host 半边：监听文件并通过 SSE 推送热更新
+│   │   │   ├── src/index.ts           # Host 半边：监听文件并通过 SSE 推送热更新
 │   │   │   ├── src/client/index.ts    # 浏览器半边：接收 SSE 并触发热替换
-│   │   │   └── lib/client.js          # 构建产物（不提交）
+│   │   │   └── lib/                   # 构建产物（不提交）：index.js（Host）+ client.js（浏览器）
 │   │   ├── modules/                   # @dsh-mini/dsh-client-modules：Host 半边，扫描插件行生成浏览器名单
 │   │   │   ├── package.json
-│   │   │   └── src/index.mjs
+│   │   │   └── src/index.ts
 │   │   ├── ui-react/                  # 浏览器：提供共享 React 服务
 │   │   │   ├── package.json
 │   │   │   └── src/
 │   │   │       ├── client/index.ts
-│   │   │       └── react-entry.js     # 共享 React 构建入口（打包成 /assets/react.js）
+│   │   │       └── react-entry.ts     # 共享 React 构建入口（打包成 /assets/react.js）
 │   │   ├── ui-slots/                  # 浏览器：槽位服务
 │   │   │   ├── package.json
 │   │   │   └── src/client/
 │   │   │       ├── index.ts           # 插件入口：把槽位服务 provide 出去
-│   │   │       └── store.js           # 迷你槽位系统（declare / register / renderSlot）
+│   │   │       └── store.ts           # 迷你槽位系统（declare / register / renderSlot），编译成 lib/store.js
 │   │   ├── ui-renderer/               # 浏览器：唯一渲染入口
 │   │   ├── ui-layout/                 # 浏览器：root/sidebar/main 槽位 + selectPanel
 │   │   ├── ui-sidebar/                # 浏览器：侧边栏 + 收集 sidebar.panellist
@@ -100,7 +118,7 @@ dsh-mini/
 │   ├── host/
 │   │   └── webserver/                 # @dsh-mini/dsh-host-webserver：HTTP 服务、注入 __DSH_BOOT__、自定义路由
 │   │       ├── package.json
-│   │       └── src/index.mjs
+│   │       └── src/index.ts
 │   └── util/
 │       └── plugin-types/              # @dsh-mini/util-plugin-types：浏览器插件的公共 TypeScript 类型
 │           ├── package.json
@@ -108,7 +126,7 @@ dsh-mini/
 └── vendor/
     └── cordis/                        # 迷你 Cordis（对应 DSH vendor/cordis）
         ├── package.json
-        └── src/index.js
+        └── src/index.ts
 ```
 
 每个插件包目录下都有一个 `package.json`（和 DSH 一样），它同时说明包名和插件是哪半边：
@@ -124,7 +142,7 @@ dsh-mini/
 ```
 
 - `name`：包名，YAML 插件行里的 `name` 就写它；
-- 有 `main` 字段：Host 加载它的 Node 半边（例如 `src/index.mjs`）；
+- 有 `main` 字段：Host 加载它的 Node 半边（`lib/index.js`，由 `src/index.ts` 构建而来，和 DSH 的 `main: "lib/index.js"` 一致）；
 - 有 `dsh.client` 字段：`client-modules` 把它收进浏览器插件名单，浏览器入口由 `exports["./client"]` 指向 `./lib/client.js`；
 - 两个字段都有（例如 `client-hmr`）：同时作为 Host 插件和浏览器插件运行。
 
@@ -133,21 +151,21 @@ dsh-mini/
 | dsh-mini | DSH |
 | --- | --- |
 | `bundles/*/cordis.patch.yml`、`profiles/web/cordis.patch.yml` | `packages/bundle/*/cordis.patch.yml`、profile 配置 |
-| `apps/cli/src/main.mjs`、`patch.mjs`、`packages.mjs` | `apps/cli`、`packages/boot/app-boot`、`vendor/include` |
-| `vendor/cordis/src/index.js` | `vendor/cordis`（`@deepseek-ai/cordis`） |
-| `packages/client/ui-slots/src/client/store.js` | `packages/client/ui-slots` |
+| `apps/cli/src/main.ts`、`patch.ts`、`packages.ts` | `apps/cli`、`packages/boot/app-boot`、`vendor/include` |
+| `vendor/cordis/src/index.ts` | `vendor/cordis`（`@deepseek-ai/cordis`） |
+| `packages/client/ui-slots/src/client/store.ts` | `packages/client/ui-slots` |
 | `packages/util/plugin-types/src/index.ts` | `packages/util/*` 里的公共类型 |
-| `packages/client/modules/src/index.mjs` | `packages/client/modules`（Node 半边） |
-| `packages/host/webserver/src/index.mjs` | `packages/host/webserver` + web-app 胶水插件 |
-| `packages/client/hmr/src/index.mjs` + `src/client/index.ts` | `packages/client/hmr`（Host 半边 + 浏览器半边，mini 用 SSE 简化） |
-| `apps/web/index.html`、`apps/web/vite.config.js` | `apps/web/index.html`、`apps/web/vite.config.ts` |
+| `packages/client/modules/src/index.ts` | `packages/client/modules`（Node 半边） |
+| `packages/host/webserver/src/index.ts` | `packages/host/webserver` + web-app 胶水插件 |
+| `packages/client/hmr/src/index.ts` + `src/client/index.ts` | `packages/client/hmr`（Host 半边 + 浏览器半边，mini 用 SSE 简化） |
+| `apps/web/index.html`、`apps/web/vite.config.ts` | `apps/web/index.html`、`apps/web/vite.config.ts` |
 | `packages/client/web/src/boot.ts` | `packages/client/web/src/boot.ts` |
 | `packages/client/ui-react` | `packages/client/ui-react` |
 | `packages/client/ui-*` | `packages/client/ui-*` |
 
 ## 启动流程
 
-1. `npm start` 先执行 `npm run build:plugins`（用 tsdown 把各包的 `src/client/index.ts(x)` 转成 `lib/client.js`），再执行 `npm run build:web`（`vite build --config apps/web/vite.config.js` 把 `apps/web/index.html`、`packages/client/web/src/boot.ts`、`base.css` 打包到 `apps/web/dist/`，并把共享 React 打成 `apps/web/dist/assets/react.js`），最后运行 `apps/cli/src/main.mjs`；
+1. `npm start` 先执行 `npm run build:plugins`（用 tsdown 把各包的 `src/client/index.ts(x)` 转成 `lib/client.js`，把 `ui-slots` 的 `store.ts` 转成 `lib/store.js`），再执行 `npm run build:host`（用 tsdown 把 Host 半边 `src/index.ts` 打包成各包 `lib/index.js`，把 `apps/cli/src/main.ts` 打包成 `apps/cli/lib/main.js`），再执行 `npm run build:web`（`vite build --config apps/web/vite.config.ts` 把 `apps/web/index.html`、`packages/client/web/src/boot.ts`、`base.css` 打包到 `apps/web/dist/`，并把共享 React 打成 `apps/web/dist/assets/react.js`），最后运行 `apps/cli/lib/main.js`；
 2. 依次应用 `bundles/base` → `bundles/web-app` → `profiles/web` 三份补丁，得到最终插件行；
 3. Host 按 `name`（包名）找到插件包，加载有 `main` 字段的包：
    - `client-modules` 扫描插件行，找出带 `dsh.client` 的包，生成浏览器清单；
@@ -164,11 +182,11 @@ dsh-mini/
 1. `packages/client/ui-demo-panel/src/client/index.tsx`：最小示例，看懂「注册页面 + 注册入口」；
 2. `packages/client/ui-sidebar/src/client/index.tsx`：看 `sidebar.panellist` 怎么被收集、排序、画成导航行；
 3. `packages/client/ui-layout/src/client/index.tsx`：看槽位声明和 `selectPanel` 怎么切 `main`；
-4. `packages/client/ui-slots/src/client/store.js`：槽位注册表实现；
-5. `packages/client/web/src/boot.ts` + `vendor/cordis/src/index.js`：浏览器怎么加载插件、按依赖激活；
-6. `apps/cli/src/main.mjs` + `patch.mjs` + `bundles/*.yml`：Host 怎么组装插件行；
-7. `packages/client/modules/src/index.mjs` + `packages/host/webserver/src/index.mjs`：`__DSH_BOOT__` 从哪来；
-8. `packages/client/hmr/src/index.mjs` + `packages/client/hmr/src/client/index.ts` + `packages/client/web/src/boot.ts` 的 `reloadPlugin`：插件级热替换怎么实现。
+4. `packages/client/ui-slots/src/client/store.ts`：槽位注册表实现；
+5. `packages/client/web/src/boot.ts` + `vendor/cordis/src/index.ts`：浏览器怎么加载插件、按依赖激活；
+6. `apps/cli/src/main.ts` + `patch.ts` + `bundles/*.yml`：Host 怎么组装插件行；
+7. `packages/client/modules/src/index.ts` + `packages/host/webserver/src/index.ts`：`__DSH_BOOT__` 从哪来；
+8. `packages/client/hmr/src/index.ts` + `packages/client/hmr/src/client/index.ts` + `packages/client/web/src/boot.ts` 的 `reloadPlugin`：插件级热替换怎么实现。
 
 ## 动手练习
 
@@ -226,9 +244,9 @@ dsh-mini/
 
 ## 与 DSH 的差异
 
-- DSH 的界面已经全面使用 React；本项目现在也由 `ui-react` 提供共享 React 19，并通过 React 槽位渲染全部界面；所有浏览器插件都已使用 TypeScript（由 tsdown 转换成 `lib/client.js`），还没有引入模块表；「只有 renderer 调 `renderSlot('root')`」的结构一致。
-- 目录布局已经对齐 DSH：每个插件是一个包目录（`packages/client/ui-*`、`packages/client/hmr`、`packages/client/modules`、`packages/host/webserver`），浏览器半边在 `src/client/index.ts(x)`，Host 半边在 `src/index.mjs`；网页外壳在 `apps/web/index.html` + `packages/client/web/src/`，迷你 Cordis 在 `vendor/cordis`，槽位实现在 `packages/client/ui-slots`，公共类型在 `packages/util/plugin-types`。但本项目仍然是单仓单包（根目录只有一个真正的 npm 包），插件包只有 `package.json` 清单、没有加入 pnpm workspace，`apps/cli/src/packages.mjs` 用扫描代替 node_modules 解析。
-- DSH 每个包有自己的 tsconfig 和 tsdown 配置；本项目仍共用根目录一份 `tsconfig.json` 和 `tsdown.config.ts`，并使用 `unbundle` 只做语法转换、不打包依赖；Host 半边仍然是普通 `.mjs`（DSH 是 `.ts` 编译成 `lib/index.js`）。
+- DSH 的界面已经全面使用 React；本项目现在也由 `ui-react` 提供共享 React 19，并通过 React 槽位渲染全部界面；源码已全部使用 TypeScript（浏览器代码由 tsdown / Vite 去掉类型再发给浏览器），还没有引入模块表；「只有 renderer 调 `renderSlot('root')`」的结构一致。
+- 目录布局已经对齐 DSH：每个插件是一个包目录（`packages/client/ui-*`、`packages/client/hmr`、`packages/client/modules`、`packages/host/webserver`），浏览器半边在 `src/client/index.ts(x)`，Host 半边在 `src/index.ts`；网页外壳在 `apps/web/index.html` + `packages/client/web/src/`，迷你 Cordis 在 `vendor/cordis`，槽位实现在 `packages/client/ui-slots`，公共类型在 `packages/util/plugin-types`。但本项目仍然是单仓单包（根目录只有一个真正的 npm 包），插件包只有 `package.json` 清单、没有加入 pnpm workspace，`apps/cli/src/packages.ts` 用扫描代替 node_modules 解析。
+- Host 半边的运行方式已经对齐 DSH：`package.json` 的 `main` 指向 `lib/index.js`；开发时 `npm run dev`（`tsx scripts/dev.ts --poll`）用 `node --import tsx/esm apps/cli/src/main.ts` 源码启动 Host，`hostEntryOf` 把 `lib/index.js` 还原成 `src/index.ts` 加载（对应 DSH 的 tsx + tsconfig paths）；同时启动 `tsc --watch`、tsdown Host/浏览器监听和 Vite 监听，Host 源码改动自动重启 Host，并支持 `--skip-build`、`--no-serve`、`--poll[=ms]`。生产时 `npm start` 运行构建后的 `lib/*.js`。差异在构建步骤：DSH 先用 tsc 把 Host 源码编译到 `lib/types/*.js`（同时生成类型声明），再用根目录 tsdown 打包成各包 `lib/index.js`；mini 省略 `lib/types`，直接用 `tsdown.host.config.ts` 从 `src/*.ts` 打包成 `lib/index.js`，tsc 监听只做类型检查不产出文件。另外本项目仍共用根目录一份 `tsconfig.json`，每个包还没有自己的 tsconfig 和 tsdown 配置；浏览器构建仍用 `unbundle` 只做语法转换、不打包依赖。
 - 热替换方面：DSH 用定时 stat 轮询 + Remote/WebSocket 流，支持所有插件的替换和模块图同步；本项目用 `fs.watch` + SSE，只对面板插件做局部替换，基础插件改动时整页刷新兜底。
 - DSH 的 Cordis 服务注入、槽位系统有完整实现；本项目只保留最核心的同步逻辑。
 - 省略了多语言、Session、权限、Remote API、样式系统等能力。

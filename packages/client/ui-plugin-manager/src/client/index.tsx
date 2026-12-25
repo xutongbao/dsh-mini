@@ -10,7 +10,7 @@
  * 页面使用 useState 保存插件列表，页面组件直接注册到槽位，由槽位系统交给 React 渲染。
  * 源码使用 TypeScript + JSX（src/client/index.tsx），由 tsdown 去掉类型并转换 JSX 成 lib/client.js。
  */
-import type { PluginContext, PluginInfo } from '../../../../util/plugin-types/src/index.js'
+import type { PluginContext, PluginInfo } from '../../../../util/plugin-types/src/index.ts'
 
 // 需要 slots 服务（注册页面和入口）、pluginControl 服务（启停插件）和 react 服务
 export const inject = ['slots', 'pluginControl', 'react']

@@ -3,9 +3,23 @@
  *
  * 真实 DSH 里它会把 react、react-dom/client、react/jsx-runtime 放进运行时模块表；
  * dsh-mini 还没有模块表，先用最简方式：
- *   1. Vite 把 React 打包成固定文件 /assets/react.js
- *   2. 这个插件 import 它
+ *   1. Vite 把 React 打包成固定文件 apps/web/dist/assets/react.js
+ *   2. 这个插件 import 浏览器运行时地址 '/assets/react.js'
  *   3. 通过 ctx.provide('react', ...) 提供给其他插件
+ *
+ * ── 为什么 import 写的是 '/assets/react.js'？磁盘上也没有 assets 目录 ──
+ *
+ * '/assets/react.js' 不是磁盘路径，而是浏览器运行时地址：
+ *   - 网页最终地址是 http://127.0.0.1:3100/assets/react.js
+ *   - 真实源码是 packages/client/ui-react/src/react-entry.ts
+ *   - npm run build:web（Vite）会把 react-entry.ts 打包成
+ *       apps/web/dist/assets/react.js（固定文件名，不会带 hash）
+ *   - 浏览器请求 /assets/react.js 时，host-webserver 从 apps/web/dist/assets 读取它返回
+ *   - 所以磁盘上找不到 <项目根>/assets/react.js 也是正常的
+ *
+ * 为什么要单独打包一份 React：
+ *   插件 lib/client.js 里写的是 import ... from '/assets/react.js'，浏览器直接执行；
+ *   浏览器不认识 npm 包名 'react'，所以需要 Vite 先把它打成浏览器能加载的固定 URL。
  *
  * 其他插件以后可以这样拿到同一份 React：
  *   export const inject = ['react']
@@ -15,8 +29,10 @@
  *
  * 这个插件使用 TypeScript（src/client/index.ts）编写，由 tsdown 去掉类型后输出 lib/client.js。
  */
+// 注意：这是浏览器运行时地址，不是磁盘路径；Host 会把它映射到
+// apps/web/dist/assets/react.js（由 packages/client/ui-react/src/react-entry.ts 经 Vite 打包而来）
 import { React, ReactDOMClient, JsxRuntime } from '/assets/react.js'
-import type { PluginContext } from '../../../../util/plugin-types/src/index.js'
+import type { PluginContext } from '../../../../util/plugin-types/src/index.ts'
 
 // 不需要等待其他服务，浏览器加载本插件后马上执行 apply
 export const inject = []

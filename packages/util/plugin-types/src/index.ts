@@ -4,8 +4,8 @@
  * 这些类型只在编写代码和运行 npm run typecheck 时使用，
  * tsdown 构建插件时会把类型全部去掉，不会出现在浏览器加载的 lib/client.js 里。
  *
- * 迷你 Cordis 和槽位系统的实现仍然是普通 JS（vendor/cordis/src/index.js、packages/client/ui-slots/src/client/store.js），
- * 这里只描述插件实际会用到的服务接口，方便插件代码获得类型检查。
+ * 迷你 Cordis 和槽位系统的实现也都是 TypeScript（vendor/cordis/src/index.ts、packages/client/ui-slots/src/client/store.ts），
+ * 这里集中描述插件实际会用到的服务接口，方便插件代码获得类型检查。
  */
 import type * as ReactModule from 'react'
 import type * as ReactDOMClientModule from 'react-dom/client'
@@ -17,7 +17,7 @@ export interface ReactService {
   JsxRuntime: unknown
 }
 
-/** 槽位类型，对应 store.js 里的三种槽位 */
+/** 槽位类型，对应 store.ts 里的三种槽位 */
 export type SlotKind = 'single' | 'list' | 'keyed'
 
 /** slots.register 的 options 参数 */

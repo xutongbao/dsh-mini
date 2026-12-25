@@ -6,11 +6,12 @@
   "description": "一个极小的 DeepSeek Harness 架构复刻版，用来学习「插件清单 + 浏览器插件名单 + 槽位渲染」",
   "scripts": {
     "build:plugins": "tsdown",
+    "build:host": "tsdown --config tsdown.host.config.ts",
     "watch:plugins": "tsdown --watch",
-    "build:web": "vite build --config apps/web/vite.config.js",
+    "build:web": "vite build --config apps/web/vite.config.ts",
     "typecheck": "tsc --noEmit",
-    "dev": "node scripts/dev.mjs",
-    "start": "npm run build:plugins && npm run build:web && node apps/cli/src/main.mjs"
+    "dev": "tsx scripts/dev.ts --poll",
+    "start": "npm run build:plugins && npm run build:host && npm run build:web && node apps/cli/lib/main.js"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -22,6 +23,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "tsdown": "^0.22.14",
+    "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^6.4.3"
   }

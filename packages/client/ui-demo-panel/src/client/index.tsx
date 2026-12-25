@@ -15,7 +15,7 @@
  * TypeScript 类型只在编写代码和运行 npm run typecheck 时使用，
  * 构建后的 lib/client.js 里不会保留类型。
  */
-import type { PluginContext } from '../../../../util/plugin-types/src/index.js'
+import type { PluginContext } from '../../../../util/plugin-types/src/index.ts'
 
 // 需要 slots 服务（注册页面和入口）和 react 服务（由 ui-react 提供）
 export const inject = ['slots', 'react']

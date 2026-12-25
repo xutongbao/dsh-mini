@@ -2,8 +2,8 @@
  * client-hmr：插件级热更新的 Host 半边（对应 DSH 的 packages/client/hmr 的 Host 半边）。
  *
  * 它和同目录下的 src/client/index.ts 组成一个「双半边插件」：
- *   - src/index.mjs  ：Host 半边，监听插件文件并广播 SSE；
- *   - src/client/index.ts ：浏览器半边，连接 SSE，收到消息后调用 boot.ts 的 appRuntime 服务。
+ *   - src/index.ts       ：Host 半边，监听插件文件并广播 SSE；
+ *   - src/client/index.ts：浏览器半边，连接 SSE，收到消息后调用 boot.ts 的 appRuntime 服务。
  *
  * Host 半边做两件事：
  *   1. 用 fs.watch 监听每个浏览器插件的真实文件（entry 指向的 lib/client.js）
@@ -19,8 +19,10 @@
  *   - 只监听已有插件文件的变化；新增/删除插件、修改 YAML 或 package.json 仍然需要重启
  */
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, watch } from 'node:fs'
+import { existsSync, readFileSync, watch, type FSWatcher } from 'node:fs'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, dirname } from 'node:path'
+import type { PluginScope } from '../../../../vendor/cordis/src/index.ts'
 
 // 需要浏览器插件名单（拿到每个插件的真实文件路径）和 webserver 的路由注册能力
 export const inject = ['browserManifest', 'webServer']
@@ -30,28 +32,46 @@ const HMR_PATH = '/__hmr'
 // 一次保存可能触发多个文件系统事件，稍等一小会儿再检查，避免重复推送
 const DEBOUNCE_MS = 80
 
-export function apply(ctx) {
-  const manifest = ctx.get('browserManifest')
-  const webServer = ctx.get('webServer')
+/** client-modules 提供的浏览器插件名单 */
+interface BrowserManifest {
+  plugins: Array<{ id: string; name: string; url: string; toggleable: boolean }>
+  files: Map<string, string>
+}
 
-  const clients = new Set()   // 当前连着 /__hmr 的浏览器响应对象
-  const timers = new Map()    // 插件 id → 防抖定时器
-  const lastRevs = new Map()  // 插件 id → 上一次的内容版本号
-  const watchers = []         // fs.watch 返回的监听器
+/** webserver 提供的自定义路由注册能力 */
+interface WebServerService {
+  route(pathname: string, handler: (req: IncomingMessage, res: ServerResponse) => void): () => void
+}
+
+/** 推送给浏览器的 SSE 消息 */
+interface HmrEvent {
+  type: 'rebuilt'
+  id: string
+  rev: string
+}
+
+export function apply(ctx: PluginScope) {
+  const manifest = ctx.get<BrowserManifest>('browserManifest')!
+  const webServer = ctx.get<WebServerService>('webServer')!
+
+  const clients = new Set<ServerResponse>() // 当前连着 /__hmr 的浏览器响应对象
+  const timers = new Map<string, NodeJS.Timeout>() // 插件 id → 防抖定时器
+  const lastRevs = new Map<string, string>() // 插件 id → 上一次的内容版本号
+  const watchers: FSWatcher[] = [] // fs.watch 返回的监听器
 
   /** 用文件内容计算版本号：内容不变版本号就不变，避免重复刷新 */
-  function revOf(file) {
+  function revOf(file: string): string {
     return createHash('sha1').update(readFileSync(file)).digest('hex').slice(0, 10)
   }
 
   /** 把一条消息推给所有已连接的浏览器 */
-  function broadcast(message) {
+  function broadcast(message: HmrEvent): void {
     const frame = `data: ${JSON.stringify(message)}\n\n`
     for (const res of clients) res.write(frame)
   }
 
   /** 检查文件内容是否变了；变了就广播 rebuilt 事件 */
-  function checkFile(id, file) {
+  function checkFile(id: string, file: string): void {
     try {
       const rev = revOf(file)
       if (lastRevs.get(id) === rev) return // 内容没变，忽略
@@ -64,8 +84,9 @@ export function apply(ctx) {
   }
 
   /** 防抖：同一个插件短时间内连续收到事件时，只检查最后一次 */
-  function scheduleCheck(id, file) {
-    clearTimeout(timers.get(id))
+  function scheduleCheck(id: string, file: string): void {
+    const timer = timers.get(id)
+    if (timer) clearTimeout(timer)
     timers.set(id, setTimeout(() => {
       timers.delete(id)
       checkFile(id, file)
