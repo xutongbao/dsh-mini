@@ -1,4 +1,0 @@
-{
-  "name": "ui-plugin-manager",
-  "dsh": { "client": { "platform": "web", "entry": "lib/client.js" } }
-}

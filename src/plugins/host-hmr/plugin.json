@@ -1,5 +1,0 @@
-{
-  "name": "host-hmr",
-  "host": "host.mjs",
-  "dsh": { "client": { "platform": "web", "entry": "lib/client.js" } }
-}

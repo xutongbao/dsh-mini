@@ -2,6 +2,9 @@
 # Web 应用层（对应 DSH 的 packages/bundle/web-app/cordis.patch.yml）
 # 1. 按 id 覆盖基础层的默认配置（注意：config 是整块替换，要写全）
 # 2. 插入 Web 专属的 Host 插件和浏览器插件名单
+#
+# id 是插件编号，name 是插件包名（对应各包 package.json 的 name）；
+# 和 DSH 一样，id 用短名字，name 用完整包名。
 # ============================================================
 
 # 覆盖基础层的 host-webserver 配置
@@ -12,37 +15,37 @@
 
 # 插入 Web 专属插件
 - insert:
-    # Host 插件：扫描最终插件行，生成浏览器启动清单
-    - id: host-modules
-      name: host-modules
+    # client-modules：扫描最终插件行，生成浏览器启动清单
+    - id: client-modules
+      name: '@dsh-mini/dsh-client-modules'
 
-    # Host 插件：监听插件文件变化，通过 SSE /__hmr 通知浏览器做插件级热替换
-    - id: host-hmr
-      name: host-hmr
+    # client-hmr：监听插件文件变化，通过 SSE /__hmr 通知浏览器做插件级热替换
+    - id: client-hmr
+      name: '@dsh-mini/dsh-client-hmr'
 
-    # ── 浏览器端插件名单（带 dsh.client 的插件）──────────────────────
+    # ── 浏览器端插件名单（带 dsh.client 的包）────────────────────────
     # ui-react：提供共享 React，放在最前面，让其他界面插件可以 inject: ['react']
     - id: ui-react
-      name: ui-react
+      name: '@dsh-mini/dsh-client-ui-react'
 
     - id: ui-slots
-      name: ui-slots
+      name: '@dsh-mini/dsh-client-ui-slots'
 
     - id: ui-renderer
-      name: ui-renderer
+      name: '@dsh-mini/dsh-client-ui-renderer'
 
     - id: ui-layout
-      name: ui-layout
+      name: '@dsh-mini/dsh-client-ui-layout'
 
     - id: ui-sidebar
-      name: ui-sidebar
+      name: '@dsh-mini/dsh-client-ui-sidebar'
 
     # 三个全局面板入口：插件管理（order: 0）、我的演示（order: 10）、我的演示a（order: 20）
     - id: ui-plugin-manager
-      name: ui-plugin-manager
+      name: '@dsh-mini/dsh-client-ui-plugin-manager'
 
     - id: ui-demo-panel
-      name: ui-demo-panel
+      name: '@dsh-mini/dsh-client-ui-demo-panel'
 
     - id: ui-demo-a-panel
-      name: ui-demo-a-panel
+      name: '@dsh-mini/dsh-client-ui-demo-a-panel'

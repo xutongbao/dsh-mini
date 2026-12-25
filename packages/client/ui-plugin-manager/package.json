@@ -1,0 +1,12 @@
+{
+  "name": "@dsh-mini/dsh-client-ui-plugin-manager",
+  "type": "module",
+  "exports": {
+    "./client": "./lib/client.js"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web"
+    }
+  }
+}

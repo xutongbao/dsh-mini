@@ -10,7 +10,7 @@
     "strict": true,
     // JSX 使用经典转换：<div> 会按 React.createElement('div', ...) 检查类型
     "jsx": "react",
-    // 允许 TypeScript 文件 import 项目里的普通 .js 文件（例如 src/shared/context.js）
+    // 允许 TypeScript 文件 import 项目里的普通 .js 文件（例如 vendor/cordis/src/index.js）
     "allowJs": true,
     // 不检查 .js 文件内部的类型，只检查我们自己写的 .ts / .tsx 文件
     "checkJs": false,
@@ -26,9 +26,9 @@
   // 检查浏览器外壳、TypeScript 插件、公共类型文件和 tsdown 构建配置
   "include": [
     "tsdown.config.ts",
-    "src/web/**/*.ts",
-    "src/plugins/**/*.ts",
-    "src/plugins/**/*.tsx",
-    "src/shared/**/*.ts"
+    "packages/client/**/*.ts",
+    "packages/client/**/*.tsx",
+    "packages/host/**/*.ts",
+    "packages/util/**/*.ts"
   ]
 }

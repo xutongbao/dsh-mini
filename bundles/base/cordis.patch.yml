@@ -2,11 +2,14 @@
 # 基础层（对应 DSH 的 packages/bundle/base/cordis.patch.yml）
 # 这里放所有界面共用的基础插件行。
 # 第一层应用到空列表上，所以用 insert 插入初始行。
+#
+# id 是插件编号，name 是插件包名（对应 package.json 的 name）；
+# 和 DSH 一样，id 用短名字，name 用完整包名。
 # ============================================================
 
 - insert:
     - id: host-webserver
-      name: host-webserver
+      name: '@dsh-mini/dsh-host-webserver'
       config:
         port: 3100
         title: 默认标题

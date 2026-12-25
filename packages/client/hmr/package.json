@@ -1,0 +1,13 @@
+{
+  "name": "@dsh-mini/dsh-client-hmr",
+  "type": "module",
+  "main": "src/index.mjs",
+  "exports": {
+    "./client": "./lib/client.js"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web"
+    }
+  }
+}

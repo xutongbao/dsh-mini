@@ -27,28 +27,28 @@
 ## 全景图
 
 ```
-       npm start 先执行 build:plugins（tsdown 把 client.ts / client.tsx 转成 lib/client.js）
-       再执行 vite build（src/web/* → dist/web/index.html + dist/assets/*）
+       npm start 先执行 build:plugins（tsdown 把 src/client/index.ts / src/client/index.tsx 转成 lib/client.js）
+       再执行 vite build（apps/web/index.html + packages/client/web/src/* → apps/web/dist/index.html + apps/web/dist/assets/*）
                          │
-              ① 启动：node src/host/main.mjs
+              ① 启动：node apps/cli/src/main.mjs
                          │
         bundles/base + web-app + profiles/web 的 cordis.patch.yml
                          │  叠加成最终插件行
                          ▼
-       Host 加载 host-modules / host-webserver / host-hmr
+       Host 加载 client-modules / host-webserver / client-hmr
                          │
-        host-modules 扫描插件行里带 dsh.client 的
+        client-modules 扫描插件行里带 dsh.client 的
                          │  生成浏览器插件名单
                          ▼
         host-webserver 注入 window.__DSH_BOOT__ 到 HTML
-        host-hmr（Host 半边）用 fs.watch 监听插件文件，提供 SSE /__hmr
+        client-hmr（Host 半边）用 fs.watch 监听插件文件，提供 SSE /__hmr
                          │
                          ▼
-              ② 浏览器：/assets/index-xxx.js（源码 src/web/boot.ts）
+              ② 浏览器：/assets/index-xxx.js（源码 packages/client/web/src/boot.ts）
    逐个 import('/plugins/<id>/client.js') → 放进迷你 Cordis
                          │  按 inject 依赖自动激活
                          ▼
-   host-hmr/client.ts（连接 SSE，调用 appRuntime 触发热替换）
+   client-hmr/src/client/index.ts（连接 SSE，调用 appRuntime 触发热替换）
    ui-react（提供共享 React）/ ui-slots / ui-renderer / ui-layout / ui-sidebar / 各种面板插件
                          │  各自 register 到槽位
                          ▼
@@ -80,9 +80,9 @@
 ```yaml
 - insert:
     - id: ui-sidebar
-      name: ui-sidebar
+      name: '@dsh-mini/dsh-client-ui-sidebar'
     - id: ui-demo-a-panel
-      name: ui-demo-a-panel
+      name: '@dsh-mini/dsh-client-ui-demo-a-panel'
 ```
 
 三份 YAML 从低到高叠加：`bundles/base` → `bundles/web-app` → `profiles/web`，后面的可以按 `id` 覆盖前面的配置，或者 `disabled: true` 把某行关掉。
@@ -91,22 +91,28 @@
 
 ### 2. 一个插件有「两半」
 
-每个插件目录下都有 `plugin.json`：
+每个插件包目录下都有 `package.json`：
 
 ```json
-{ "name": "ui-demo-a-panel", "dsh": { "client": { "platform": "web", "entry": "lib/client.js" } } }
+{
+  "name": "@dsh-mini/dsh-client-ui-demo-a-panel",
+  "type": "module",
+  "exports": { "./client": "./lib/client.js" },
+  "dsh": { "client": { "platform": "web" } },
+  "mini": { "toggleable": true }
+}
 ```
 
-- 有 `host` 字段的（`host-modules`、`host-webserver`、`host-hmr`）：Host 在 Node 里加载；
-- 有 `dsh.client` 字段的：`host-modules` 把它收进浏览器名单，浏览器再去加载 `/plugins/<id>/client.js`；
-- 两个字段都有（`host-hmr`）：同时作为 Host 插件和浏览器插件运行，这就是 DSH 的「双半边插件」；
-- `entry` 是该插件实际提供给浏览器的文件：所有浏览器插件的源码都是 TypeScript（画界面的用 `client.tsx`，不画界面的用 `client.ts`），先由 `tsdown.config.ts` 配置的 tsdown 转成 `lib/client.js`，所以 `entry` 统一写 `lib/client.js`。
+- 有 `main` 字段的（`client-modules`、`host-webserver`、`client-hmr`）：Host 在 Node 里加载 `main` 指向的 `src/index.mjs`；
+- 有 `dsh.client` 字段的：`client-modules` 把它收进浏览器名单，浏览器再去加载 `/plugins/<id>/client.js`；
+- 两个字段都有（`client-hmr`）：同时作为 Host 插件和浏览器插件运行，这就是 DSH 的「双半边插件」；
+- `exports["./client"]` 是该插件实际提供给浏览器的文件：所有浏览器插件的源码都是 TypeScript（画界面的用 `src/client/index.tsx`，不画界面的用 `src/client/index.ts`），先由 `tsdown.config.ts` 配置的 tsdown 转成 `lib/client.js`，所以统一写 `./lib/client.js`。
 
-**浏览器加载的是通过 HTTP 取的 `client.js`（由 Host 按 `entry` 找到对应文件），不是 Host 直接执行它。**
+**浏览器加载的是通过 HTTP 取的 `client.js`（由 Host 按 `exports["./client"]` 找到对应文件），不是 Host 直接执行它。**
 
 ### 3. 迷你 Cordis：插件怎么启动
 
-`src/shared/context.js` 只有几十行，记住四个动作：
+`vendor/cordis/src/index.js` 只有几十行，记住四个动作：
 
 - `ctx.provide('slots', 对象)`：我提供一个服务；
 - `ctx.inject(['slots'], fn)`：等 `slots` 服务来了再执行我；
@@ -119,7 +125,7 @@
 
 ### 4. 槽位：界面拼图
 
-`src/shared/slots.js`：
+`packages/client/ui-slots/src/client/store.js`：
 
 - `slots.declare('main', 'keyed')`：先声明一个坑，`single` 单人坑、`list` 列表坑、`keyed` 按编号对号入座；
 - `slots.register({ name: 'main', key: 'demo-a' }, DemoPage)`：往坑里放组件；
@@ -136,8 +142,8 @@
 拿你新加的 `ui-demo-a-panel` 当导游：
 
 1. `bundles/web-app/cordis.patch.yml` 里有一行 `ui-demo-a-panel`；
-2. `host-modules` 读它的 `plugin.json`，发现有 `dsh.client`，写进 `window.__DSH_BOOT__`；
-3. 浏览器 `boot.ts` 看到名单里有它，`import('/plugins/ui-demo-a-panel/client.js')`；之后保存 `client.tsx` 时，`host-hmr` 推送 SSE 给它的浏览器半边 `client.ts`，后者通过 `boot.ts` 的 `appRuntime` 服务用带 `?rev=` 的新地址重新 import 并替换这个插件；
+2. `client-modules` 读它的 `package.json`，发现有 `dsh.client`，写进 `window.__DSH_BOOT__`；
+3. 浏览器 `boot.ts` 看到名单里有它，`import('/plugins/ui-demo-a-panel/client.js')`；之后保存 `src/client/index.tsx` 时，`client-hmr` 推送 SSE 给它的浏览器半边 `src/client/index.ts`，后者通过 `boot.ts` 的 `appRuntime` 服务用带 `?rev=` 的新地址重新 import 并替换这个插件；
 4. 模块导出 `inject = ['slots', 'react']`，等 `ui-slots` 和 `ui-react` 提供服务后执行 `apply`；
 5. `apply` 里做了两次注册：
    - `main` 槽位，`key: 'demo-a'` → 页面组件 `DemoPage`；
@@ -159,15 +165,15 @@ layout.selectPanel: main panel "xxx" is not registered
 
 别从 `main.mjs` 开始啃，容易迷路。按「界面 → 注册 → 渲染 → 启动」倒推：
 
-1. **先看最小插件**：`src/plugins/ui-demo-a-panel/client.tsx`
+1. **先看最小插件**：`packages/client/ui-demo-a-panel/src/client/index.tsx`
    只有两次 `slots.register`，看懂它就看懂了所有入口；
-2. **看侧边栏怎么接客**：`src/plugins/ui-sidebar/client.tsx`
+2. **看侧边栏怎么接客**：`packages/client/ui-sidebar/src/client/index.tsx`
    读 `entriesOfSlot`、`selectPanel`、`slots.subscribe`；
-3. **看舞台怎么换节目**：`src/plugins/ui-layout/client.tsx`
+3. **看舞台怎么换节目**：`packages/client/ui-layout/src/client/index.tsx`
    看 `declare` 的三个槽位和 `renderSlot('main', ..., { entryKey })`；
-4. **看拼图板本身**：`src/shared/slots.js`；
-5. **看插件的自我修养**：`src/shared/context.js` + `src/web/boot.ts`，以及双半边插件示例 `src/plugins/host-hmr/host.mjs` + `client.ts`；
-6. **最后再看物业**：`src/host/main.mjs`、`patch.mjs`、`host-modules`、`host-webserver` 和三个 YAML。
+4. **看拼图板本身**：`packages/client/ui-slots/src/client/store.js`；
+5. **看插件的自我修养**：`vendor/cordis/src/index.js` + `packages/client/web/src/boot.ts`，以及双半边插件示例 `packages/client/hmr/src/index.mjs` + `packages/client/hmr/src/client/index.ts`；
+6. **最后再看物业**：`apps/cli/src/main.mjs`、`patch.mjs`、`client-modules`、`host-webserver` 和三个 YAML。
 
 读的时候带着三个问题：
 
@@ -193,16 +199,16 @@ A：没有 URL 路由。主区域切换就是 `layout.activePanelId` 变了，�
 A：因为插件是「按名单开业」的。加一行 YAML 就多一个插件，删一行就少一个，宿主代码一行都不用改。
 
 **Q：为什么改完代码刷新就能看到？**
-A：因为 `host-webserver` 每次都从磁盘读 `entry` 指向的文件和静态文件，而且插件响应带 `cache-control: no-store`；如果改了 `client.ts` 或 `client.tsx`，需要先有新的 `lib/client.js`。用 `npm run dev` 时 tsdown 会自动重新生成，`host-hmr` 再通过 SSE 通知浏览器：面板插件直接热替换，基础插件整页刷新。
+A：因为 `host-webserver` 每次都从磁盘读 `exports["./client"]` 指向的文件和静态文件，而且插件响应带 `cache-control: no-store`；如果改了 `src/client/index.ts` 或 `src/client/index.tsx`，需要先有新的 `lib/client.js`。用 `npm run dev` 时 tsdown 会自动重新生成，`client-hmr` 再通过 SSE 通知浏览器：面板插件直接热替换，基础插件整页刷新。
 
 **Q：热替换为什么不刷新整页？**
-A：`host-hmr` 的浏览器半边（`client.ts`）收到 `{ type: 'rebuilt', id, rev }` 后调用 `appRuntime.reloadPlugin(id, rev)`，`boot.ts` 先 `import('/plugins/<id>/client.js?rev=' + rev)` 加载新模块，再对旧插件调用 `dispose()`（执行 `ctx.effect` 清理槽位注册和定时器），最后用新定义重新 `ctx.plugin()`。`AppFrame` 和 `ui-sidebar` 订阅了槽位变化，所以界面自动更新。
+A：`client-hmr` 的浏览器半边（`src/client/index.ts`）收到 `{ type: 'rebuilt', id, rev }` 后调用 `appRuntime.reloadPlugin(id, rev)`，`boot.ts` 先 `import('/plugins/<id>/client.js?rev=' + rev)` 加载新模块，再对旧插件调用 `dispose()`（执行 `ctx.effect` 清理槽位注册和定时器），最后用新定义重新 `ctx.plugin()`。`AppFrame` 和 `ui-sidebar` 订阅了槽位变化，所以界面自动更新。
 
 ---
 
 ## 动手 3 分钟
 
-1. **加一个入口**：复制 `ui-demo-a-panel` → `ui-x-panel`，改目录名、`plugin.json` 的 `name`、`client.tsx` 里的 `PANEL_ID`（`plugin.json` 的 `entry` 保持 `lib/client.js`），在 `bundles/web-app/cordis.patch.yml` 的 `insert` 末尾加一行 `- id: ui-x-panel / name: ui-x-panel`，重启 `npm start`。
+1. **加一个入口**：复制 `packages/client/ui-demo-a-panel` 为 `packages/client/ui-x-panel`，改 `package.json` 的 `name` 为 `@dsh-mini/dsh-client-ui-x-panel`、改 `src/client/index.tsx` 里的 `PANEL_ID`（`exports["./client"]` 保持 `./lib/client.js`），在 `bundles/web-app/cordis.patch.yml` 的 `insert` 末尾加一行 `- id: ui-x-panel / name: '@dsh-mini/dsh-client-ui-x-panel'`，重启 `npm start`。
 2. **关掉一个入口**：在 `profiles/web/cordis.patch.yml` 加上：
 
    ```yaml
