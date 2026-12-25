@@ -1,0 +1,11 @@
+# pnpm workspace 成员：告诉 pnpm 这些目录下的每个文件夹都是一个独立 npm 包。
+# 对应 DSH 的 pnpm-workspace.yaml（DSH 还有 vendor/im/*、native 等更多成员）。
+packages:
+  - packages/*/*
+  - apps/*
+  - vendor/*
+
+# pnpm 11 默认拦截依赖的安装脚本，只有这里明确放行的才会执行。
+# esbuild（被 tsx / vite 间接使用）需要安装平台对应的可执行文件。
+allowBuilds:
+  esbuild: true

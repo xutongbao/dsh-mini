@@ -1,4 +1,6 @@
 {
   "name": "@dsh-mini/dsh-client-web",
-  "type": "module"
+  "version": "0.1.0",
+  "type": "module",
+  "description": "浏览器网页外壳：boot.ts、样式与运行时模块类型声明"
 }

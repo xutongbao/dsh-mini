@@ -1,6 +1,8 @@
 {
   "name": "@dsh-mini/dsh-client-ui-renderer",
+  "version": "0.1.0",
   "type": "module",
+  "description": "槽位渲染器：读取槽位注册表并把 React 应用挂载到页面",
   "exports": {
     "./client": "./lib/client.js"
   },

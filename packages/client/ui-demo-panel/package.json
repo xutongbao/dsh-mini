@@ -1,6 +1,8 @@
 {
   "name": "@dsh-mini/dsh-client-ui-demo-panel",
+  "version": "0.1.0",
   "type": "module",
+  "description": "演示插件：往主区域注册示例页面",
   "exports": {
     "./client": "./lib/client.js"
   },

@@ -1,6 +1,8 @@
 {
   "name": "@dsh-mini/dsh-client-ui-sidebar",
+  "version": "0.1.0",
   "type": "module",
+  "description": "侧边栏插件：渲染导航入口与面板列表",
   "exports": {
     "./client": "./lib/client.js"
   },

@@ -1,6 +1,8 @@
 {
   "name": "@dsh-mini/dsh-client-ui-react",
+  "version": "0.1.0",
   "type": "module",
+  "description": "向浏览器插件提供共享 React（打包为 /assets/react.js）",
   "exports": {
     "./client": "./lib/client.js"
   },
@@ -8,5 +10,9 @@
     "client": {
       "platform": "web"
     }
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

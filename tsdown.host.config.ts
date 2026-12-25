@@ -60,6 +60,10 @@ function createHostConfig(
     dts: false,
     // 输出普通 .js 后缀（而不是 .mjs）
     fixedExtension: false,
+    // npm 依赖保持外部依赖：Node 运行时从包的 node_modules 加载，不打进构建产物
+    deps: {
+      neverBundle: ['yaml'],
+    },
     // 在输出文件顶部加一行提示，避免以后误改构建产物
     banner: {
       js: `// 此文件由 tsdown 根据 ${sourceName} 自动生成，请不要直接修改它`,
