@@ -1,6 +1,8 @@
 {
   "name": "@dsh-mini/dsh-client-ui-plugin-manager",
+  "version": "0.1.0",
   "type": "module",
+  "description": "插件管理面板：列出插件并支持启用或禁用",
   "exports": {
     "./client": "./lib/client.js"
   },

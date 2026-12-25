@@ -1,6 +1,8 @@
 {
   "name": "@dsh-mini/dsh-client-ui-layout",
+  "version": "0.1.0",
   "type": "module",
+  "description": "页面布局插件：注册根布局以及侧边栏、主区域槽位",
   "exports": {
     "./client": "./lib/client.js"
   },

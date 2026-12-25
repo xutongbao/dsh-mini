@@ -1,5 +1,7 @@
 {
   "name": "@dsh-mini/util-plugin-types",
+  "version": "0.1.0",
   "type": "module",
+  "description": "Host 与浏览器共用的插件类型定义",
   "types": "src/index.ts"
 }

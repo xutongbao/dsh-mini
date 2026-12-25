@@ -1,5 +1,7 @@
 {
   "name": "@dsh-mini/cordis",
+  "version": "0.1.0",
   "type": "module",
+  "description": "迷你 Cordis：Host 与浏览器共用的轻量插件与服务框架",
   "main": "lib/index.js"
 }

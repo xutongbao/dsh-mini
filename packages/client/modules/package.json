@@ -1,5 +1,7 @@
 {
   "name": "@dsh-mini/dsh-client-modules",
+  "version": "0.1.0",
   "type": "module",
+  "description": "浏览器插件名单：扫描带 dsh.client 字段的插件并生成启动数据（Host 半边）",
   "main": "lib/index.js"
 }

@@ -3,7 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@11.28.5",
   "description": "一个极小的 DeepSeek Harness 架构复刻版，用来学习「插件清单 + 浏览器插件名单 + 槽位渲染」",
+  "workspaces": [
+    "packages/*/*",
+    "apps/*",
+    "vendor/*"
+  ],
   "scripts": {
     "build:plugins": "tsdown",
     "build:host": "tsdown --config tsdown.host.config.ts",
@@ -11,12 +17,7 @@
     "build:web": "vite build --config apps/web/vite.config.ts",
     "typecheck": "tsc --noEmit",
     "dev": "tsx scripts/dev.ts --poll",
-    "start": "npm run build:plugins && npm run build:host && npm run build:web && node apps/cli/lib/main.js"
-  },
-  "dependencies": {
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "yaml": "^2.8.1"
+    "start": "pnpm run build:plugins && pnpm run build:host && pnpm run build:web && node apps/cli/lib/main.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

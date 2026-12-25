@@ -1,6 +1,8 @@
 {
   "name": "@dsh-mini/dsh-client-hmr",
+  "version": "0.1.0",
   "type": "module",
+  "description": "开发期浏览器插件热替换：Host 通过 SSE 通知浏览器重新加载插件（Host + 浏览器双半边）",
   "main": "lib/index.js",
   "exports": {
     "./client": "./lib/client.js"

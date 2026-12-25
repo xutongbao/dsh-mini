@@ -1,6 +1,8 @@
 {
   "name": "@dsh-mini/dsh-client-ui-slots",
+  "version": "0.1.0",
   "type": "module",
+  "description": "槽位系统：共享注册表 store.ts 与槽位服务插件",
   "exports": {
     "./client": "./lib/client.js"
   },
