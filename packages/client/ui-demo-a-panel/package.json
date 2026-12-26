@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "type": "module",
   "description": "演示插件：往主区域注册一个可开关的演示面板",
+  "scripts": {
+    "build": "tsc -b tsconfig.types.json && tsdown"
+  },
   "exports": {
     "./client": {
       "types": "./lib/types/client/index.d.ts",
@@ -24,7 +27,7 @@
   "mini": {
     "toggleable": true
   },
-  "devDependencies": {
+  "dependencies": {
     "@dsh-mini/dsh-plugin-types": "workspace:*"
   },
   "publishConfig": {

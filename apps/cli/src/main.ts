@@ -6,8 +6,8 @@
  * client-modules 会把它们整理成浏览器插件名单，再交给 host-webserver 写进 HTML。
  *
  * 这个文件有两种运行方式（和 DSH 一致）：
- *   - 开发（pnpm run dev）：用 tsx 直接运行源码 apps/cli/src/main.ts，
- *     Host 插件也加载各自的 src/index.ts，改 Host 代码方便调试；
+ *   - 开发（pnpm run dev）：由 nodemon 监听源码变化，用 tsx 直接运行源码 apps/cli/src/main.ts，
+ *     Host 插件也加载各自的 src/index.ts，改 Host 代码会自动重启，方便调试；
  *   - 生产（pnpm start）：先由 tsdown 构建成 apps/cli/lib/main.js，
  *     再由 Node 运行构建后的 JS，Host 插件加载各包的 lib/index.js。
  */
@@ -16,8 +16,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import YAML from 'yaml'
 import { createContext, type PluginScope } from '@dsh-mini/cordis'
-import { findPackage, hostEntryOf } from './packages.ts'
-import { applyPatches, type Patch, type PluginRow } from './patch.ts'
+import { applyPatches, findPackage, hostEntryOf, type Patch, type PluginRow } from '@dsh-mini/dsh-app-boot'
 
 // 当前文件是 apps/cli/src/main.ts，向上两级就是项目根目录 dsh-mini/
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -45,7 +44,7 @@ for (const relative of layers) {
   applyPatches(rows, patches, (message) => console.warn(`[${relative}] ${message}`))
 }
 console.log(`[host] 最终插件行：${rows.map((row) => row.id + (row.disabled ? '(禁用)' : '')).join(', ') }`)
-console.log('rows', rows)
+console.log('rows3', rows)
 
 // ── 2. 创建 Host 端的 ctx，并启动每个有 main 字段的插件 ─────────────────
 const ctx = createContext()
@@ -61,7 +60,7 @@ interface HostPluginModule {
 for (const row of rows) {
   if (row.disabled) continue // 被用户层禁用的插件跳过
 
-  // 按包名找到插件包目录和 package.json
+  // 按包名找到插件包目录和 package.json（从 bundles/web-app/package.json 声明的依赖里解析）
   const found = findPackage(rootDir, row.name ?? '')
   if (!found) {
     console.warn(`[host] 找不到插件包：${row.name}`)

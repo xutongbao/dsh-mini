@@ -3,7 +3,6 @@ node_modules/
 *.log
 # 构建产物（pnpm start 会自动重新生成）
 apps/web/dist/
-packages/client/*/lib/
-packages/host/*/lib/
-vendor/cordis/lib/
-apps/cli/lib/
+apps/*/lib/
+packages/*/*/lib/
+vendor/*/lib/

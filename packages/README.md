@@ -1,0 +1,67 @@
+# packages/ —— 包地图
+
+这里是 dsh-mini 的核心包目录，布局对齐 DSH 的 `packages/<组>/<包>`：
+
+- 每个子目录都是一个独立的 npm 包，有自己的 `package.json`、`README.md`、`tsdown.config.ts` 和 `src/`；
+- 包名统一用 `@dsh-mini/dsh-*`（`vendor/cordis` 用 `@dsh-mini/cordis`）；
+- 浏览器半边源码在 `src/client/index.ts(x)`，Host 半边源码在 `src/index.ts`。
+
+## client/ —— 浏览器侧
+
+| 包目录 | 包名 | 职责 |
+| --- | --- | --- |
+| [`client/hmr`](client/hmr/README.md) | `@dsh-mini/dsh-client-hmr` | 开发期插件级热替换；Host 半边监听文件并通过 SSE 通知，浏览器半边触发热替换 |
+| [`client/modules`](client/modules/README.md) | `@dsh-mini/dsh-client-modules` | Host 半边：扫描插件包，生成浏览器插件名单 `browserManifest` |
+| [`client/web`](client/web/README.md) | `@dsh-mini/dsh-client-web` | 浏览器启动内核 `boot.ts`、基础样式和运行时模块类型声明（由 apps/web 的 Vite 打包） |
+| [`client/ui-react`](client/ui-react/README.md) | `@dsh-mini/dsh-client-ui-react` | 提供共享 React 服务（`react`），对应浏览器地址 `/assets/react.js` |
+| [`client/ui-slots`](client/ui-slots/README.md) | `@dsh-mini/dsh-client-ui-slots` | 槽位系统：`store.ts` 共享实现 + `slots` 服务插件 |
+| [`client/ui-renderer`](client/ui-renderer/README.md) | `@dsh-mini/dsh-client-ui-renderer` | 把 `root` 槽位渲染到页面 `#root`，提供 `uiRenderer` 服务 |
+| [`client/ui-layout`](client/ui-layout/README.md) | `@dsh-mini/dsh-client-ui-layout` | 声明 `root` / `sidebar` / `main` 槽位，提供 `layout` 服务 |
+| [`client/ui-sidebar`](client/ui-sidebar/README.md) | `@dsh-mini/dsh-client-ui-sidebar` | 左侧导航栏，声明 `sidebar.panellist` 入口列表槽位 |
+| [`client/ui-plugin-manager`](client/ui-plugin-manager/README.md) | `@dsh-mini/dsh-client-ui-plugin-manager` | 「插件」面板：列出可启停插件并调用 `pluginControl` 启停 |
+| [`client/ui-demo-panel`](client/ui-demo-panel/README.md) | `@dsh-mini/dsh-client-ui-demo-panel` | 示例面板「我的演示」，可启停 |
+| [`client/ui-demo-a-panel`](client/ui-demo-a-panel/README.md) | `@dsh-mini/dsh-client-ui-demo-a-panel` | 第二个示例面板「我的演示a」，可启停 |
+
+## boot/ —— Host 启动辅助
+
+| 包目录 | 包名 | 职责 |
+| --- | --- | --- |
+| [`boot/app-boot`](boot/app-boot/README.md) | `@dsh-mini/dsh-app-boot` | YAML 补丁叠加 `applyPatches`、按包名解析插件包 `findPackage` / 入口路径解析（对应 DSH `packages/boot/app-boot`） |
+
+## host/ —— Host 侧
+
+| 包目录 | 包名 | 职责 |
+| --- | --- | --- |
+| [`host/webserver`](host/webserver/README.md) | `@dsh-mini/dsh-host-webserver` | 本地 HTTP 服务：页面注入、插件脚本、`/assets/*` 与 `/shared/*` 静态资源 |
+
+## util/ —— 公共类型
+
+| 包目录 | 包名 | 职责 |
+| --- | --- | --- |
+| [`util/plugin-types`](util/plugin-types/README.md) | `@dsh-mini/dsh-plugin-types` | Host 与浏览器共用的插件、服务、槽位类型定义（纯类型，无运行时代码） |
+
+## 其他工作区成员
+
+| 目录 | 包名 | 职责 |
+| --- | --- | --- |
+| `vendor/cordis` | `@dsh-mini/cordis` | 迷你 Cordis 插件框架（Host 与浏览器共用） |
+| `apps/cli` | `@dsh-mini/dsh` | Host 启动入口：应用 YAML 补丁、加载 Host 插件 |
+| `apps/web` | `@dsh-mini/dsh-web-frontend` | 网页外壳：`index.html` + Vite 构建 |
+
+## 单独构建一个包
+
+```bash
+pnpm --filter @dsh-mini/dsh-client-ui-slots run build   # 只构建 ui-slots → lib/client.js、lib/store.js
+pnpm --filter @dsh-mini/dsh-host-webserver run build    # 只构建 webserver → lib/index.js
+pnpm --filter @dsh-mini/dsh run build                   # 只构建 CLI → lib/main.js
+```
+
+也可以一次构建全部：
+
+```bash
+pnpm run build:plugins   # 所有浏览器插件 + ui-slots store
+pnpm run build:host      # 所有 Host 半边 + CLI
+pnpm run build:web       # 网页外壳（apps/web/dist）
+```
+
+每个包的 `build` 脚本先执行 `tsc -b tsconfig.types.json` 生成 `lib/types/**/*.d.ts`，再执行 `tsdown`（`@dsh-mini/dsh-plugin-types` 只有类型声明）。构建选项共用 `scripts/tsdown-presets.ts` 里的 `browserBuild` / `hostBuild` 预设，单包构建和根构建产物一致；根目录的 `pnpm run build:types` 会通过 `tsc -b tsconfig.types.json` 一次生成所有包的类型声明。

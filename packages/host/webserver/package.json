@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Host HTTP 服务：提供页面、插件脚本以及 /shared/*、/assets/* 静态资源",
+  "scripts": {
+    "build": "tsc -b tsconfig.types.json && tsdown"
+  },
   "main": "lib/index.js",
   "types": "./lib/types/index.d.ts",
   "exports": {

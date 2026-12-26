@@ -1,0 +1,28 @@
+# @dsh-mini/dsh-client-ui-sidebar
+
+左侧导航栏插件（对应 DSH `packages/client/ui-sidebar` 的精简版）。
+
+## 职责
+
+- 声明 `sidebar.panellist` 槽位（`list` 类型，按 `order` 从小到大排序）；
+- `ui-sidebar` 自己不画入口，只读取 `sidebar.panellist` 里的数据，统一渲染成左侧按钮；
+- 点击按钮时调用 `layout.selectPanel(id)` 切换主区域页面，并高亮当前选中项。
+
+## 入口与产物
+
+- `exports["./client"]` → `lib/client.js`，由 `src/client/index.tsx` 构建。
+
+## 单独构建
+
+```bash
+pnpm --filter @dsh-mini/dsh-client-ui-sidebar run build
+```
+
+## 依赖
+
+- `dependencies`：`@dsh-mini/dsh-plugin-types`（类型）；
+- 运行时依赖 `slots`、`layout`、`react` 服务。
+
+## 已知限制
+
+- 只渲染一级入口列表，没有分组、折叠、拖拽排序等能力。

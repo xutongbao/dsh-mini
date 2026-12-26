@@ -3,9 +3,16 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Host 启动入口：读取插件清单、加载 Host 插件并启动服务",
+  "scripts": {
+    "build": "tsc -b tsconfig.types.json && tsdown"
+  },
   "main": "lib/main.js",
+  "types": "./lib/types/main.d.ts",
   "exports": {
-    ".": "./lib/main.js",
+    ".": {
+      "types": "./lib/types/main.d.ts",
+      "default": "./lib/main.js"
+    },
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
@@ -16,6 +23,7 @@
   ],
   "dependencies": {
     "@dsh-mini/cordis": "workspace:*",
+    "@dsh-mini/dsh-app-boot": "workspace:*",
     "yaml": "^2.8.1"
   },
   "publishConfig": {

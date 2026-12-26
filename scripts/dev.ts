@@ -1,112 +1,138 @@
 /**
- * 开发模式一键启动脚本（pnpm run dev）。
+ * 开发模式一键启动脚本（`pnpm run dev` 实际执行的就是本文件）。
  *
  * 对应 DSH 的 scripts/dev-web.ts：先做一次完整构建，再启动一组常驻监听，最后启动 Host。
- *   1. 首次构建（--skip-build 跳过）：
- *        插件浏览器半边 → lib/client.js（含 lib/store.js）
- *        Host 半边 → lib/index.js、apps/cli/lib/main.js
- *        网页外壳 → apps/web/dist/
- *   2. 四个监听进程：
- *        tsc --noEmit --watch：类型检查（改任何 .ts 都会重新检查）
- *        tsdown --config tsdown.host.config.ts --watch：Host 半边 → lib/*.js
- *        tsdown --watch：浏览器插件 → lib/client.js
- *        vite build --watch：网页外壳 → apps/web/dist/
- *   3. Host（--no-serve 跳过）：
- *        和 DSH 的 dev:web 一样，用 tsx 直接运行 TypeScript 源码：
+ * 这个脚本自己不做编译，它像一个"包工头"：按顺序把 tsc、tsdown、Vite 这些工具叫起来，
+ * Host 则交给 nodemon 启动和自动重启，统一管理所有子进程的输出和退出。
+ *
+ * ════════════════════════════════════════════════════════════════════════
+ * 一、运行 `pnpm run dev` 之后的执行步骤（从上到下读文件末尾的"主流程"即可对应）
+ * ════════════════════════════════════════════════════════════════════════
+ *
+ *   ① 注册 Ctrl+C（SIGINT）/ SIGTERM 处理，保证退出时把子进程一起关掉
+ *         ↓
+ *   ② 首次完整构建（三条命令串行执行，全部成功才往下走）
+ *        a. tsdown                     → 浏览器插件 lib/client.js（含 lib/store.js）
+ *        b. tsdown --config Host 配置  → Host 半边 lib/index.js、apps/cli/lib/main.js
+ *        c. vite build                 → 网页外壳 apps/web/dist/
+ *         ↓
+ *   ③ 同时启动 4 个常驻"监听子进程"（各自独立运行，互不阻塞）
+ *        a. tsc --noEmit --watch               → 类型检查（改任何 .ts 重新检查）
+ *        b. tsdown --config Host --watch       → Host 半边 → lib/*.js
+ *        c. tsdown --watch                     → 浏览器插件 → lib/client.js
+ *        d. vite build --watch                 → 网页外壳 → apps/web/dist/
+ *         ↓
+ *   ④ 启动 Host：交给 nodemon（配置在根目录 nodemon.json）
+ *        nodemon 监听 Host 源码目录，执行：
  *          node --import tsx/esm apps/cli/src/main.ts
- *        Host 半边源码变化时自动重启 Host，不需要重新运行 pnpm run dev。
+ *        Host 源码一改，nodemon 自动结束旧 Host、启动新 Host。
+ *         ↓
+ *   ⑤ 脚本进入"常驻等待"状态，直到按 Ctrl+C 或某个常驻子进程意外退出
  *
- * 参数（写在 `pnpm run dev --` 后面）：
- *   --skip-build   跳过首次完整构建，直接启动监听和 Host
- *   --no-serve     只启动监听，不启动 Host（配合别处启动的 Host 使用）
- *   --poll[=ms]    把文件监听切换为轮询，默认 500ms（对应 DSH dev:web 的 --poll[=ms]）
- *                  适合收不到文件系统事件的网络盘 / Docker / WSL；
- *                  本机盘建议不带 --poll（例如 `pnpm exec tsx scripts/dev.ts`），避免无谓的 CPU 占用
+ * ════════════════════════════════════════════════════════════════════════
+ * 二、开发时改了文件，分别由谁负责重新编译
+ * ════════════════════════════════════════════════════════════════════════
  *
- * 注意：
- *   - pnpm run dev 和 DSH 的 dev:web 一样默认带上 --poll；不想轮询就直接运行 `pnpm exec tsx scripts/dev.ts`
- *   - 修改 package.json、bundles/*.yml 或新增插件目录后，仍然需要重新运行 pnpm run dev
+ *   - 改浏览器插件（packages/client 下的 src/client、store.ts 等）：
+ *       c 号 tsdown 监听重建 lib/client.js，浏览器里由 client-hmr 做插件级热替换；
+ *       a 号 tsc 监听同步做类型检查。
+ *   - 改网页外壳（apps/web、packages/client/web/src）：
+ *       d 号 Vite 监听重建 apps/web/dist/，刷新页面就能看到。
+ *   - 改 Host 源码（apps/cli/src、vendor/cordis/src、packages/boot/app-boot/src、
+ *     packages/host、client-modules / client-hmr 的 Host 半边）：
+ *       b 号 tsdown 监听重建 lib/*.js（给生产运行用）；
+ *       nodemon 发现变化后自动重启 Host（监听目录和忽略规则都在 nodemon.json）。
+ *   - 改 package.json、nodemon.json、profiles/*.yml 或新增插件目录：
+ *       这些不在监听范围内，需要重新运行 pnpm run dev。
+ *
+ * ════════════════════════════════════════════════════════════════════════
+ * 三、说明
+ * ════════════════════════════════════════════════════════════════════════
+ *
+ *   - Host 的启动和重启由 nodemon 负责，见根目录 nodemon.json；
+ *   - 其他编译监听使用工具自带的 watch（tsc / tsdown / Vite）；
+ *   - 修改 package.json、nodemon.json、profiles/*.yml 或新增插件目录后，需要重新运行 pnpm run dev。
  */
-import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, readdirSync, statSync, watch, type FSWatcher } from 'node:fs'
+
+// ── 导入 Node.js 内置模块 ──────────────────────────────────────────────
+// Node.js 自带的能力，不需要额外安装：
+//   spawn       ：启动一个外部命令（子进程），例如启动 tsc、tsdown、vite、nodemon
+//   spawnSync   ：同步执行一条命令（这里只在 Windows 上调用 taskkill 清理进程树）
+//   ChildProcess：spawn 返回的子进程对象类型（仅 TypeScript 类型，编译后消失）
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+//   dirname / join / resolve：拼接、解析文件路径
 import { dirname, join, resolve } from 'node:path'
+//   fileURLToPath：把 import.meta.url 这种 file:/// 地址转成本地磁盘路径
 import { fileURLToPath } from 'node:url'
 
-// 当前文件在 scripts/ 下，向上两级就是项目根目录
+// ── 项目路径与外部工具入口 ─────────────────────────────────────────────
+
+// 当前文件位于 scripts/dev.ts，所以从当前文件所在目录再往上一级就是项目根目录。
+// import.meta.url 是 ES Module 里获取"当前文件地址"的方式。
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-// Vite、tsdown、tsc 的命令行入口，直接用 node 执行它们，避免不同系统上 npm/npx 外壳的差异
+
+// 下面几个是 Vite、tsdown、tsc、nodemon 的命令行入口文件（都在 node_modules 里）。
+// 直接用 `node <入口文件>` 的方式执行它们，而不是调用 npx/npm：
+//   - 不依赖系统里 npm/npx 的 PATH；
+//   - Windows 上 npm 命令是 .cmd 外壳，而 node 能直接执行 .js/.mjs；
+//   - 使用项目里安装的那一份工具，版本稳定。
 const viteBin = join(rootDir, 'node_modules/vite/bin/vite.js')
 const tsdownBin = join(rootDir, 'node_modules/tsdown/dist/run.mjs')
 const tscBin = join(rootDir, 'node_modules/typescript/bin/tsc')
-// Vite 配置在 apps/web 下，需要显式指定
+const nodemonBin = join(rootDir, 'node_modules/nodemon/bin/nodemon.js')
+
+// Vite 的配置文件在 apps/web 下，所以必须显式用 --config 指定。
 const viteArgs = ['build', '--config', 'apps/web/vite.config.ts']
-// Host 构建配置：把 Host 半边的 src/*.ts 编译成 lib/*.js
+// Host 构建的 tsdown 配置：把 Host 半边的 src/*.ts 编译成 lib/*.js。
 const hostBuildArgs = ['--config', 'tsdown.host.config.ts']
+// nodemon 的配置文件：要监听哪些 Host 源码目录、忽略哪些文件、怎么启动 Host 都写在这里。
+const nodemonArgs = ['--config', 'nodemon.json']
 
-// --poll 不带数字时的默认轮询间隔（和 DSH dev-web 一样是 500ms）
-const DEFAULT_POLL_INTERVAL = 500
-
-/** 命令行参数 */
-interface DevOptions {
-  skipBuild: boolean
-  serve: boolean
-  pollInterval: number | undefined
-}
-
-/** 解析 `pnpm run dev -- ...` 传进来的参数 */
-function parseDevOptions(argv: readonly string[]): DevOptions {
-  let skipBuild = false
-  let serve = true
-  let pollInterval: number | undefined
-
-  for (const arg of argv) {
-    // pnpm run 会把 `--` 分隔符原样传进来，它本身没有含义
-    if (arg === '--') continue
-    if (arg === '--skip-build') {
-      skipBuild = true
-    } else if (arg === '--no-serve') {
-      serve = false
-    } else if (arg === '--poll' || arg.startsWith('--poll=')) {
-      pollInterval = arg === '--poll' ? DEFAULT_POLL_INTERVAL : Number(arg.slice('--poll='.length))
-      if (!Number.isInteger(pollInterval) || pollInterval <= 0) {
-        throw new Error(`[dev] 无效的 --poll 间隔："${arg}"`)
-      }
-    } else {
-      throw new Error(`[dev] 未知参数："${arg}"`)
-    }
-  }
-
-  return { skipBuild, serve, pollInterval }
-}
-
-/** 子进程环境变量：--poll 时通知 tsdown / vite 的配置改用轮询监听 */
-interface SpawnOptions {
-  env?: Record<string, string>
-}
-
+/** 已启动的常驻子进程列表（用于退出时统一关闭） */
 interface ChildEntry {
-  label: string
-  child: ChildProcess
+  label: string // 名字，比如 "Host 构建监听"，只用于日志和报错
+  child: ChildProcess // Node.js 的子进程对象
 }
 
+// 所有常驻子进程（第 ③④ 步启动的那几个）
 const children: ChildEntry[] = []
+// 是否正在退出。设为 true 后，子进程退出事件不会再触发"停止整个 dev"，避免重复清理。
 let stopping = false
 
-/** 用当前 Node 启动一个子进程，附加 --poll 环境变量 */
-function spawnNode(label: string, args: string[], options: SpawnOptions = {}): ChildProcess {
+/**
+ * 用当前 Node 可执行文件启动一个子进程。
+ *
+ * 参数说明：
+ *   args：传给 node 的参数，例如 [tscBin, '--noEmit', '--watch']
+ *
+ * spawn 的选项：
+ *   cwd            ：子进程的工作目录，统一设为项目根目录
+ *   stdio: 'inherit'：子进程的标准输出/错误直接显示在当前终端里，
+ *                     所以我们能在终端看到 tsc、tsdown、Vite、nodemon 的日志
+ *   env            ：子进程的环境变量，直接继承当前进程的 process.env
+ */
+function spawnNode(args: string[]): ChildProcess {
   return spawn(process.execPath, args, {
     cwd: rootDir,
     stdio: 'inherit',
-    env: options.env === undefined ? process.env : { ...process.env, ...options.env },
+    env: process.env,
   })
 }
 
-/** 执行一个一次性命令，完成后继续下一步 */
+/**
+ * 执行一条"一次性"命令：等它跑完（退出码为 0）才算成功，然后继续下一步。
+ *
+ * 用在第 ② 步"首次完整构建"：三条构建命令必须一条接一条串行执行。
+ * 因为 child_process 的 exit 事件是异步的，这里用 Promise 把它包装起来，
+ * 这样主流程就能用 `await runOnce(...)` 按顺序等待。
+ */
 function runOnce(label: string, args: string[]): Promise<void> {
   return new Promise((resolvePromise, reject) => {
     console.log(`\n[dev] 首次执行：${label}`)
-    const child = spawnNode(label, args)
+    const child = spawnNode(args)
+    // 进程根本没启动成功（例如路径不存在）
     child.on('error', reject)
+    // 进程正常或异常结束：退出码 0 表示成功，继续；否则失败，抛出错误。
     child.on('exit', (code) => {
       if (code === 0) {
         resolvePromise()
@@ -117,11 +143,19 @@ function runOnce(label: string, args: string[]): Promise<void> {
   })
 }
 
-/** 启动一个常驻 watcher 子进程（监听脚本） */
-function start(label: string, args: string[], options: SpawnOptions = {}): ChildProcess {
-  const child = spawnNode(label, args, options)
+/**
+ * 启动一个常驻子进程（不会等待它结束）。
+ *
+ * 和 runOnce 的区别：常驻进程会一直运行到按 Ctrl+C，
+ * 所以这里不等它的 Promise，只把它记到 children 里，
+ * 并监听它的退出事件：如果不是我们主动关闭的，说明进程意外崩了，
+ * 这时就把整个 dev 一起停掉，避免留下"半死不活"的开发环境。
+ */
+function start(label: string, args: string[]): ChildProcess {
+  const child = spawnNode(args)
   children.push({ label, child })
 
+  // 子进程创建失败
   child.on('error', (error) => {
     console.error(`[dev] 启动 ${label} 失败：${error.message}`)
     stop(1)
@@ -135,226 +169,81 @@ function start(label: string, args: string[], options: SpawnOptions = {}): Child
   return child
 }
 
-// ── Host 进程与 Host 源码监听 ─────────────────────────────────────────
-
-let hostChild: ChildProcess | undefined
-let hostRestarting = false
-let hostRestartPending = false
-let hostRestartTimer: NodeJS.Timeout | undefined
-
-/** 用 tsx 以源码方式启动 Host（和 DSH dev-web 相同的启动参数） */
-function startHost(): void {
-  console.log('[dev] 启动 Host（tsx 运行源码 apps/cli/src/main.ts）')
-  const child = spawnNode('Host', ['--import', 'tsx/esm', 'apps/cli/src/main.ts'])
-  hostChild = child
-
-  child.on('error', (error) => {
-    console.error(`[dev] 启动 Host 失败：${error.message}`)
-    stop(1)
-  })
-  child.on('exit', (code, signal) => {
-    // 重启期间旧进程的退出是正常现象；只有当前 Host 自己意外退出才停止整个 dev
-    if (stopping || hostChild !== child) return
-    console.error(`\n[dev] Host 已退出（code=${code}, signal=${signal}）`)
-    stop(code ?? 1)
-  })
-}
-
-/** 重启 Host：等旧进程退出后再启动新进程，避免端口被占用 */
-function restartHost(): void {
-  if (stopping) return
-  if (hostRestarting) {
-    hostRestartPending = true
-    return
-  }
-  const old = hostChild
-  if (!old) {
-    startHost()
-    return
-  }
-
-  hostRestarting = true
-  hostChild = undefined
-  old.once('exit', () => {
-    hostRestarting = false
-    if (stopping) return
-    startHost()
-    if (hostRestartPending) {
-      hostRestartPending = false
-      restartHost()
-    }
-  })
-  old.kill()
-}
-
-/** 防抖后重启 Host，一次保存可能触发多个文件事件 */
-function scheduleHostRestart(): void {
-  if (stopping) return
-  if (hostRestartTimer === undefined) console.log('[dev] 检测到 Host 源码变化，重启 Host...')
-  if (hostRestartTimer) clearTimeout(hostRestartTimer)
-  hostRestartTimer = setTimeout(() => {
-    hostRestartTimer = undefined
-    restartHost()
-  }, 80)
-}
-
-// 需要监听变化以重启 Host 的源码目录（浏览器半边由 tsdown / client-hmr 处理，不在这里重启）
-const HOST_SOURCE_ROOTS = [
-  'apps/cli/src',
-  'vendor/cordis/src',
-  'packages/host',
-  'packages/client/modules/src',
-  'packages/client/hmr/src',
-]
-
-/** 递归收集 Host 相关 .ts 文件（跳过浏览器半边 src/client 目录和构建产物目录） */
-function collectHostSourceFiles(dir: string, files: string[]): void {
-  if (!existsSync(dir)) return
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === 'lib' || entry.name === 'dist') continue
-    const full = join(dir, entry.name)
-    if (entry.isDirectory()) {
-      if (entry.name === 'client') continue // 浏览器半边：src/client/*
-      collectHostSourceFiles(full, files)
-    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
-      files.push(full)
-    }
+/**
+ * 结束一个子进程。
+ *
+ * Windows 上 child.kill() 只能结束直接子进程；而 nodemon 下面还挂着真正的 Host 进程，
+ * 只结束 nodemon 可能把 Host 留在后台占着 3100 端口。
+ * 所以 Windows 上统一用 `taskkill /T /F` 把整棵进程树一起结束；
+ * macOS / Linux 上直接用 child.kill() 即可。
+ */
+function killChild(child: ChildProcess): void {
+  if (child.killed || child.pid === undefined) return
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+  } else {
+    child.kill()
   }
 }
 
-/** 生成 Host 源码快照：文件路径 → mtime + size */
-function hostSourceSnapshot(): Map<string, string> {
-  const files: string[] = []
-  for (const root of HOST_SOURCE_ROOTS) collectHostSourceFiles(join(rootDir, root), files)
-
-  const snapshot = new Map<string, string>()
-  for (const file of files) {
-    try {
-      const stat = statSync(file)
-      snapshot.set(file, `${stat.mtimeMs}:${stat.size}`)
-    } catch {
-      // 文件可能在扫描过程中被删除，忽略即可
-    }
-  }
-  return snapshot
-}
-
-/** 比较两份快照是否完全一致 */
-function sameSnapshot(a: Map<string, string>, b: Map<string, string>): boolean {
-  if (a.size !== b.size) return false
-  for (const [file, stamp] of a) {
-    if (b.get(file) !== stamp) return false
-  }
-  return true
-}
-
-/** 监听 Host 源码：--poll 时定时扫描；否则用 fs.watch */
-function watchHostSources(pollInterval: number | undefined): void {
-  let snapshot = hostSourceSnapshot()
-
-  if (pollInterval !== undefined) {
-    // 轮询模式：每隔 pollInterval 毫秒重新扫描一遍文件 mtime / size
-    setInterval(() => {
-      const next = hostSourceSnapshot()
-      if (!sameSnapshot(snapshot, next)) {
-        snapshot = next
-        scheduleHostRestart()
-      }
-    }, pollInterval)
-    return
-  }
-
-  // 原生事件模式：用 fs.watch 监听目录，收到事件后稍等片刻再比较快照
-  let checkTimer: NodeJS.Timeout | undefined
-  const check = (): void => {
-    const next = hostSourceSnapshot()
-    if (!sameSnapshot(snapshot, next)) {
-      snapshot = next
-      scheduleHostRestart()
-    }
-  }
-  const watchers: FSWatcher[] = []
-  for (const root of HOST_SOURCE_ROOTS) {
-    const dir = join(rootDir, root)
-    if (!existsSync(dir)) continue
-    try {
-      const watcher = watch(dir, { recursive: true }, () => {
-        if (checkTimer) clearTimeout(checkTimer)
-        checkTimer = setTimeout(check, 100)
-      })
-      watcher.on('error', (error) => console.warn(`[dev] Host 源码监听出错：${dir}`, error))
-      watchers.push(watcher)
-    } catch (error) {
-      console.warn(`[dev] 无法监听 Host 源码目录：${dir}`, error)
-    }
-  }
-}
-
-/** 关闭所有子进程并退出 */
+/**
+ * 关闭所有子进程并退出脚本。
+ *
+ * 触发时机：Ctrl+C、终端关闭、某个常驻子进程意外退出等。
+ * stopping 是一次性开关：防止多个退出事件同时到来时重复执行清理。
+ */
 function stop(code = 0): void {
-  if (stopping) return
+  if (stopping) return // 已经在关闭中，忽略重复调用
   stopping = true
-  if (hostRestartTimer) clearTimeout(hostRestartTimer)
+  // 关掉所有常驻子进程
   for (const { child } of children) {
-    if (!child.killed) child.kill()
+    killChild(child)
   }
-  if (hostChild && !hostChild.killed) hostChild.kill()
+  // 退出本脚本，退出码原样传给终端
   process.exit(code)
 }
 
-// 解析参数，写错时给出用法提示
-let options: DevOptions
-try {
-  options = parseDevOptions(process.argv.slice(2))
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error))
-  console.error('[dev] 用法：pnpm run dev [-- --skip-build] [-- --no-serve] [-- --poll[=ms]]')
-  process.exit(1)
-}
+// ════════════════════════════════════════════════════════════════════════
+// 主流程从这里开始（对应文件开头"执行步骤"①～⑤）
+// ════════════════════════════════════════════════════════════════════════
 
-// 终端按 Ctrl+C 时，把所有子进程一起关掉
+// ① 终端按 Ctrl+C 时，把后面启动的所有子进程一起关掉
 process.on('SIGINT', () => stop(0))
 process.on('SIGTERM', () => stop(0))
 
+// ② 首次完整构建（对应 DSH dev-web 先执行 build:artifacts）
+//    三条命令依次 await，前面失败会抛出错误，被 catch 捕获后打印并退出。
 try {
-  if (options.skipBuild) {
-    console.log(`[dev] 已指定 --skip-build：跳过首次构建，直接启动${options.serve ? '监听和 Host' : '监听'}`)
-  } else {
-    // 先完成首次完整构建（对应 DSH dev-web 先执行 build:artifacts）
-    await runOnce('构建插件', [tsdownBin])
-    await runOnce('构建 Host', [tsdownBin, ...hostBuildArgs])
-    await runOnce('构建网页外壳', [viteBin, ...viteArgs])
-  }
+  // a. 浏览器插件：packages/client 下的 src/client/index.ts(x) → lib/client.js
+  await runOnce('构建插件', [tsdownBin])
+  // b. Host 半边：packages/boot、packages/host、apps/cli 等 → lib/*.js
+  await runOnce('构建 Host', [tsdownBin, ...hostBuildArgs])
+  // c. 网页外壳：apps/web/index.html + packages/client/web/src → apps/web/dist/
+  await runOnce('构建网页外壳', [viteBin, ...viteArgs])
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error))
   process.exit(1)
 }
 
-const pollEnv = options.pollInterval === undefined
-  ? undefined
-  : { DSH_MINI_POLL_INTERVAL: String(options.pollInterval) }
+console.log('\n[dev] 启动监听和 Host')
 
-console.log(
-  `\n[dev] 启动监听${options.serve ? '和 Host' : '（--no-serve：不启动 Host）'}`
-  + `${options.pollInterval === undefined ? '' : `，文件监听使用轮询（${options.pollInterval}ms）`}`,
-)
+// ③ 同时启动 4 个常驻监听子进程（不会阻塞，下面代码会立刻继续执行）
+//    start() 把每个子进程记录进 children，并在它们意外退出时关闭整个 dev。
 
 // 1. 类型检查监听：覆盖所有 TypeScript 源码（Host + 浏览器）。
-//    mini 使用 TypeScript 7 原生编译器，它和 DSH 文档说的一样没有 --watchFile 轮询参数
+//    只检查不输出（--noEmit）；--preserveWatchOutput 让重新检查时不清屏。
+//    mini 使用 TypeScript 7 原生编译器。
 start('类型检查监听', [tscBin, '--noEmit', '--watch', '--preserveWatchOutput'])
-// 2. Host 构建监听：Host 半边 src/index.ts → lib/index.js（--poll 时改用轮询）
-start('Host 构建监听', [tsdownBin, ...hostBuildArgs, '--watch'], { env: pollEnv })
+// 2. Host 构建监听：Host 半边 src/index.ts → lib/index.js
+start('Host 构建监听', [tsdownBin, ...hostBuildArgs, '--watch'])
 // 3. 浏览器插件监听：src/client/index.ts(x) → lib/client.js，保存后浏览器插件级热替换
-start('插件监听', [tsdownBin, '--watch'], { env: pollEnv })
+start('插件监听', [tsdownBin, '--watch'])
 // 4. 网页外壳监听：apps/web/index.html + packages/client/web/src/* → apps/web/dist/
-//    轮询模式下 vite.config.ts 已经设置了 build.watch，vite build 自己进入监听模式
-const viteWatchArgs = options.pollInterval === undefined
-  ? [...viteArgs, '--watch']
-  : viteArgs
-start('网页外壳监听', [viteBin, ...viteWatchArgs], { env: pollEnv })
+start('网页外壳监听', [viteBin, ...viteArgs, '--watch'])
 
-// 5. Host：用 tsx 运行源码；源码变化时自动重启
-if (options.serve) {
-  startHost()
-  watchHostSources(options.pollInterval)
-}
+// ④ 启动 Host：交给 nodemon，它会按 nodemon.json 监听 Host 源码并自动重启 Host
+// 去看nodemon.json的代码，那里有启动入口 node --import tsx/esm apps/cli/src/main.ts
+start('Host（nodemon）', [nodemonBin, ...nodemonArgs])
+
+// ⑤ 到这一步，所有监听进程和 Host 都在后台常驻，Node 事件循环会一直等待，
+//    直到 Ctrl+C 触发 stop()，或某个常驻子进程意外退出触发 stop()。

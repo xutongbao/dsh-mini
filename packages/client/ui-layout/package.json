@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "type": "module",
   "description": "页面布局插件：注册根布局以及侧边栏、主区域槽位",
+  "scripts": {
+    "build": "tsc -b tsconfig.types.json && tsdown"
+  },
   "exports": {
     "./client": {
       "types": "./lib/types/client/index.d.ts",
@@ -21,7 +24,7 @@
       "platform": "web"
     }
   },
-  "devDependencies": {
+  "dependencies": {
     "@dsh-mini/dsh-plugin-types": "workspace:*"
   },
   "publishConfig": {

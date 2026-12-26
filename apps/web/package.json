@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "type": "module",
   "description": "网页外壳前端工程：Vite 配置与 index.html",
+  "scripts": {
+    "build": "vite build"
+  },
   "exports": {
     "./dist/*": "./dist/*",
     "./package.json": "./package.json"

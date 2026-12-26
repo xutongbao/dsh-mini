@@ -24,7 +24,8 @@
     // tsc、tsx 和 Vite（Vite 侧另外在 vite.config.ts 里配了 resolve.alias）都不用先构建 lib/
     "paths": {
       "@dsh-mini/cordis": ["./vendor/cordis/src/index.ts"],
-      "@dsh-mini/dsh-plugin-types": ["./packages/util/plugin-types/src/index.ts"]
+      "@dsh-mini/dsh-plugin-types": ["./packages/util/plugin-types/src/index.ts"],
+      "@dsh-mini/dsh-app-boot": ["./packages/boot/app-boot/src/index.ts"]
     }
   },
   // 检查所有 TypeScript 源码：CLI、网页外壳、插件包、公共类型、Cordis 和构建脚本
@@ -32,12 +33,15 @@
     "tsdown.config.ts",
     "tsdown.host.config.ts",
     "apps/cli/src/**/*.ts",
+    "apps/cli/tsdown.config.ts",
     "apps/web/vite.config.ts",
+    "packages/boot/*/src/**/*.ts",
     "packages/client/**/*.ts",
     "packages/client/**/*.tsx",
     "packages/host/**/*.ts",
     "packages/util/**/*.ts",
     "scripts/**/*.ts",
-    "vendor/cordis/src/**/*.ts"
+    "vendor/cordis/src/**/*.ts",
+    "vendor/cordis/tsdown.config.ts"
   ]
 }

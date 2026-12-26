@@ -14,8 +14,7 @@
  *   }
  */
 import { join } from 'node:path'
-import { clientEntryOf, findPackage } from '../../../../apps/cli/src/packages.ts'
-import type { PluginRow } from '../../../../apps/cli/src/patch.ts'
+import { clientEntryOf, findPackage, type PluginRow } from '@dsh-mini/dsh-app-boot'
 import type { PluginScope } from '@dsh-mini/cordis'
 
 // 需要 hostRows 服务：main.ts 已经提供了最终插件配置列表，所以这个插件会马上启动
@@ -42,7 +41,7 @@ export function apply(ctx: PluginScope, { rootDir }: ModulesMeta) {
   for (const row of ctx.get<PluginRow[]>('hostRows') ?? []) {
     if (row.disabled) continue // 被用户层禁用的插件不放进浏览器名单
 
-    // 按包名找到插件包（对应 DSH 从 node_modules 里解析包）
+    // 按包名找到插件包（从 bundles/web-app 声明的依赖里通过 Node 的 node_modules 解析）
     const found = findPackage(rootDir, row.name ?? '')
     if (!found) continue
 

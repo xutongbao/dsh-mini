@@ -30,7 +30,7 @@
        pnpm start 先执行 build:plugins（tsdown 把浏览器半边转成 lib/client.js、store.ts 转成 lib/store.js）
        再执行 build:host（tsdown 把 Host 半边 src/index.ts 打包成 lib/index.js，apps/cli/src/main.ts → apps/cli/lib/main.js）
        再执行 vite build（apps/web/index.html + packages/client/web/src/* → apps/web/dist/index.html + apps/web/dist/assets/*）
-       （开发模式 pnpm run dev：首次完整构建后，同时运行 tsc、tsdown、vite 监听，并用 tsx 源码启动 Host；Host 源码变化自动重启）
+       （开发模式 pnpm run dev：首次完整构建后，同时运行 tsc、tsdown、vite 监听，并用 nodemon + tsx 源码启动 Host；Host 源码变化自动重启）
                          │
               ① 启动：node apps/cli/lib/main.js
                          │
@@ -175,7 +175,7 @@ layout.selectPanel: main panel "xxx" is not registered
    看 `declare` 的三个槽位和 `renderSlot('main', ..., { entryKey })`；
 4. **看拼图板本身**：`packages/client/ui-slots/src/client/store.ts`；
 5. **看插件的自我修养**：`vendor/cordis/src/index.ts` + `packages/client/web/src/boot.ts`，以及双半边插件示例 `packages/client/hmr/src/index.ts` + `packages/client/hmr/src/client/index.ts`；
-6. **最后再看物业**：`apps/cli/src/main.ts`、`patch.ts`、`client-modules`、`host-webserver` 和三个 YAML。
+6. **最后再看物业**：`apps/cli/src/main.ts`、`packages/boot/app-boot/src/patch.ts`、`client-modules`、`host-webserver` 和三个 YAML。
 
 读的时候带着三个问题：
 
@@ -201,7 +201,7 @@ A：没有 URL 路由。主区域切换就是 `layout.activePanelId` 变了，�
 A：因为插件是「按名单开业」的。加一行 YAML 就多一个插件，删一行就少一个，宿主代码一行都不用改。
 
 **Q：为什么改完代码刷新就能看到？**
-A：因为 `host-webserver` 每次都从磁盘读 `exports["./client"]` 指向的文件和静态文件，而且插件响应带 `cache-control: no-store`；如果改了 `src/client/index.ts` 或 `src/client/index.tsx`，需要先有新的 `lib/client.js`。用 `pnpm run dev` 时 tsdown 会自动重新生成，`client-hmr` 再通过 SSE 通知浏览器：面板插件直接热替换，基础插件整页刷新。改 Host 源码时，tsc / tsdown 监听会重新检查和构建，dev 脚本检测到变化后自动重启 Host。
+A：因为 `host-webserver` 每次都从磁盘读 `exports["./client"]` 指向的文件和静态文件，而且插件响应带 `cache-control: no-store`；如果改了 `src/client/index.ts` 或 `src/client/index.tsx`，需要先有新的 `lib/client.js`。用 `pnpm run dev` 时 tsdown 会自动重新生成，`client-hmr` 再通过 SSE 通知浏览器：面板插件直接热替换，基础插件整页刷新。改 Host 源码时，tsc / tsdown 监听会重新检查和构建，nodemon 检测到变化后自动重启 Host。
 
 **Q：热替换为什么不刷新整页？**
 A：`client-hmr` 的浏览器半边（`src/client/index.ts`）收到 `{ type: 'rebuilt', id, rev }` 后调用 `appRuntime.reloadPlugin(id, rev)`，`boot.ts` 先 `import('/plugins/<id>/client.js?rev=' + rev)` 加载新模块，再对旧插件调用 `dispose()`（执行 `ctx.effect` 清理槽位注册和定时器），最后用新定义重新 `ctx.plugin()`。`AppFrame` 和 `ui-sidebar` 订阅了槽位变化，所以界面自动更新。

@@ -1,0 +1,29 @@
+{
+  "name": "@dsh-mini/dsh-web-app",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Web 应用插件组合包：cordis.patch.yml 插件清单 + 依赖声明（对应 DSH packages/bundle/web-app）",
+  "exports": {
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "cordis.patch.yml"
+  ],
+  "dependencies": {
+    "@dsh-mini/dsh-host-webserver": "workspace:*",
+    "@dsh-mini/dsh-client-modules": "workspace:*",
+    "@dsh-mini/dsh-client-hmr": "workspace:*",
+    "@dsh-mini/dsh-client-ui-react": "workspace:*",
+    "@dsh-mini/dsh-client-ui-slots": "workspace:*",
+    "@dsh-mini/dsh-client-ui-renderer": "workspace:*",
+    "@dsh-mini/dsh-client-ui-layout": "workspace:*",
+    "@dsh-mini/dsh-client-ui-sidebar": "workspace:*",
+    "@dsh-mini/dsh-client-ui-plugin-manager": "workspace:*",
+    "@dsh-mini/dsh-client-ui-demo-panel": "workspace:*",
+    "@dsh-mini/dsh-client-ui-demo-a-panel": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

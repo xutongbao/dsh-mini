@@ -1,0 +1,22 @@
+{
+  // 类型声明构建入口：tsc -b 按 references 顺序为每个包生成 lib/types/**/*.d.ts。
+  // 根 tsconfig.json 仍用于整仓类型检查（noEmit）；这个文件只负责产出声明。
+  "files": [],
+  "references": [
+    { "path": "./vendor/cordis/tsconfig.types.json" },
+    { "path": "./packages/util/plugin-types/tsconfig.types.json" },
+    { "path": "./packages/boot/app-boot/tsconfig.types.json" },
+    { "path": "./packages/host/webserver/tsconfig.types.json" },
+    { "path": "./packages/client/modules/tsconfig.types.json" },
+    { "path": "./packages/client/hmr/tsconfig.types.json" },
+    { "path": "./packages/client/ui-demo-a-panel/tsconfig.types.json" },
+    { "path": "./packages/client/ui-demo-panel/tsconfig.types.json" },
+    { "path": "./packages/client/ui-layout/tsconfig.types.json" },
+    { "path": "./packages/client/ui-plugin-manager/tsconfig.types.json" },
+    { "path": "./packages/client/ui-react/tsconfig.types.json" },
+    { "path": "./packages/client/ui-renderer/tsconfig.types.json" },
+    { "path": "./packages/client/ui-sidebar/tsconfig.types.json" },
+    { "path": "./packages/client/ui-slots/tsconfig.types.json" },
+    { "path": "./apps/cli/tsconfig.types.json" }
+  ]
+}
