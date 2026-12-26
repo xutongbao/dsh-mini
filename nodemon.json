@@ -1,0 +1,20 @@
+{
+  "watch": [
+    "apps/cli/src",
+    "vendor/cordis/src",
+    "packages/boot/app-boot/src",
+    "packages/host",
+    "packages/client/modules/src",
+    "packages/client/hmr/src"
+  ],
+  "ignore": [
+    "**/src/client/**",
+    "**/lib/**",
+    "**/dist/**",
+    "**/*.d.ts"
+  ],
+  "ext": "ts",
+  "delay": 200,
+  "signal": "SIGINT",
+  "exec": "node --import tsx/esm apps/cli/src/main.ts"
+}

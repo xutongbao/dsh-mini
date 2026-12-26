@@ -1,0 +1,34 @@
+# @dsh-mini/dsh-client-ui-react
+
+提供共享 React 的浏览器插件（对应 DSH `packages/client/ui-react`）。
+
+## 职责
+
+- 通过 `ctx.provide('react', { React, ReactDOMClient, JsxRuntime })` 把同一份 React 提供给所有界面插件；
+- 其他插件通过 `export const inject = ['react']` 等待这个服务。
+
+## 入口与产物
+
+- `exports["./client"]` → `lib/client.js`，由 `src/client/index.ts` 构建，内容很薄：import `/assets/react.js` 后提供 `react` 服务；
+- 共享 React 本体是另一个运行时产物：`/assets/react.js`，由 **apps/web 的 Vite** 从本包的 `src/react-entry.ts` 打包到 `apps/web/dist/assets/react.js`（固定文件名）。`lib/client.js` 里写的是浏览器运行时地址，不是磁盘路径。
+
+## 单独构建
+
+```bash
+pnpm --filter @dsh-mini/dsh-client-ui-react run build
+```
+
+只产出 `lib/client.js`。需要连同 `/assets/react.js` 一起更新时，请运行：
+
+```bash
+pnpm run build:plugins && pnpm run build:web
+```
+
+## 依赖
+
+- `dependencies`：`react`、`react-dom`（`react-entry.ts` 打包用），`@dsh-mini/dsh-plugin-types`（类型）。
+
+## 已知限制
+
+- 还没有 DSH 的浏览器运行时模块表，靠 Vite 打一份固定文件名 `/assets/react.js` 共享；
+- 单包 `build` 不构建 `react-entry.ts`，它归 `apps/web` 的 Vite 构建。

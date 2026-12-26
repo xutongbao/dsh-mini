@@ -4,6 +4,7 @@ packages:
   - packages/*/*
   - apps/*
   - vendor/*
+  - bundles/*
 
 # pnpm 11 默认拦截依赖的安装脚本，只有这里明确放行的才会执行。
 # esbuild（被 tsx / vite 间接使用）需要安装平台对应的可执行文件。

@@ -8,21 +8,26 @@
   "workspaces": [
     "packages/*/*",
     "apps/*",
-    "vendor/*"
+    "vendor/*",
+    "bundles/*"
   ],
   "scripts": {
+    "build": "pnpm run build:plugins && pnpm run build:host && pnpm run build:types && pnpm run build:web",
     "build:plugins": "tsdown",
     "build:host": "tsdown --config tsdown.host.config.ts",
+    "build:types": "tsc -b tsconfig.types.json",
     "watch:plugins": "tsdown --watch",
     "build:web": "vite build --config apps/web/vite.config.ts",
     "typecheck": "tsc --noEmit",
-    "dev": "tsx scripts/dev.ts --poll",
-    "start": "pnpm run build:plugins && pnpm run build:host && pnpm run build:web && node apps/cli/lib/main.js"
+    "check:versions": "tsx scripts/check-versions.ts",
+    "dev": "tsx scripts/dev.ts",
+    "start": "pnpm run build && node apps/cli/lib/main.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "nodemon": "^3.1.14",
     "tsdown": "^0.22.14",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
