@@ -107,18 +107,55 @@
  *      由 ui-sidebar 读取这些数据后自己画按钮。
  */
 import type * as ReactModule from 'react'
-import type {
-  SlotKind,
-  SlotRegisterOptions,
-  SlotsService,
-} from '@dsh-mini/dsh-plugin-types'
+
+// ── 槽位系统的对外类型 ────────────────────────────────────────────────
+// 这些类型和实现放在同一个包里（对应 DSH 由 ui-slots 包声明槽位服务类型），
+// 其他插件通过 `import type { ... } from '@dsh-mini/dsh-client-ui-slots/client'` 使用。
+
+/** 槽位类型：single 只渲染第一个，list 按 order 排序全部渲染，keyed 按 key 选一个 */
+export type SlotKind = 'single' | 'list' | 'keyed'
+
+/** slots.register 的 options 参数 */
+export interface SlotRegisterOptions {
+  /** 要注册到哪个槽位，例如 'main'、'sidebar.panellist' */
+  name: string
+  /** keyed 槽位按 key 匹配，例如 main 按面板 id 选择页面 */
+  key?: string
+  /** 注册项编号，例如侧边栏入口的 id */
+  id?: string
+  /** list 槽位按 order 从小到大排序 */
+  order?: number
+  /** list 槽位显示的文字 */
+  label?: string
+}
+
+/** 槽位里保存的一项：options 是注册信息，component 是 React 组件函数（入口信息项为 null） */
+export interface SlotEntry {
+  options: SlotRegisterOptions
+  component: unknown
+}
+
+/** ui-slots 插件提供的槽位服务类型 */
+export interface SlotsService {
+  /** 声明槽位；同一个槽位只能声明一次 */
+  declare(name: string, kind: SlotKind): void
+  /** 等槽位声明后执行 fn，并返回取消函数 */
+  inject(name: string, fn: () => (() => void) | void): () => void
+  /** 往已声明的槽位里注册一项，返回注销函数 */
+  register(options: SlotRegisterOptions, component?: unknown): () => void
+  /** 读取槽位里的全部注册项（返回复制后的数组） */
+  entriesOfSlot(name: string): SlotEntry[]
+  /** 订阅槽位变化，返回取消订阅函数 */
+  subscribe(name: string, listener: () => void): () => void
+  /** 渲染槽位里的 React 组件，返回 React 元素 */
+  renderSlot(name: string, props?: Record<string, unknown>, opts?: { entryKey?: string }): ReactModule.ReactNode
+}
 
 /** 槽位里能注册的 React 组件类型 */
 type ComponentType = ReactModule.ComponentType<any>
 
-/** 槽位里保存的一项：options 是注册信息，component 是 React 组件函数（入口信息项为 null） */
-interface SlotEntryInternal {
-  options: SlotRegisterOptions
+/** 槽位里保存的一项（内部使用，比对外类型更具体：component 要么是组件函数，要么是 null） */
+interface SlotEntryInternal extends SlotEntry {
   component: ComponentType | null
 }
 

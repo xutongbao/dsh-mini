@@ -23,7 +23,7 @@ pnpm --filter @dsh-mini/dsh-client-ui-sidebar run build
 
 ## 依赖
 
-- `dependencies`：`@dsh-mini/dsh-plugin-types`（类型）；
+- `devDependencies`：`@dsh-mini/cordis`（`PluginScope` 类型，同时是 `peerDependencies`）、`@dsh-mini/dsh-client-ui-react`、`@dsh-mini/dsh-client-ui-slots`、`@dsh-mini/dsh-client-ui-layout`（`import type` 引入服务类型增强）；
 - 运行时依赖 `slots`、`layout`、`react` 服务。
 
 ## 已知限制

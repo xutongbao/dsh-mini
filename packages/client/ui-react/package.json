@@ -30,12 +30,15 @@
       "platform": "web"
     }
   },
-  "dependencies": {
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "@dsh-mini/dsh-plugin-types": "workspace:*"
-  },
   "publishConfig": {
     "access": "public"
+  },
+  "peerDependencies": {
+    "@dsh-mini/cordis": "workspace:*"
+  },
+  "devDependencies": {
+    "@dsh-mini/cordis": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

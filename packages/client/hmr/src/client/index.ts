@@ -11,7 +11,9 @@
  *
  * 源码使用 TypeScript（src/client/index.ts），由 tsdown 去掉类型后输出 lib/client.js。
  */
-import type { PluginContext } from '@dsh-mini/dsh-plugin-types'
+import type { PluginScope } from '@dsh-mini/cordis'
+// 类型导入：引入 appRuntime 服务的模块增强，让 ctx.get('appRuntime') 自动得到 AppRuntimeService 类型
+import type {} from '@dsh-mini/dsh-client-web/services'
 
 /** Host 通过 SSE 推过来的热更新消息 */
 interface HmrMessage {
@@ -23,7 +25,7 @@ interface HmrMessage {
 // 需要 boot.ts 提供的 appRuntime 服务，通过它把热替换任务排进队列
 export const inject = ['appRuntime']
 
-export function apply(ctx: PluginContext) {
+export function apply(ctx: PluginScope) {
   const appRuntime = ctx.get('appRuntime')
 
   // 用 ctx.effect 包住 SSE 连接：插件停用或整个页面退出时关闭连接

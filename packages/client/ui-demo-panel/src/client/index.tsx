@@ -15,7 +15,10 @@
  * TypeScript 类型只在编写代码和运行 pnpm run typecheck 时使用，
  * 构建后的 lib/client.js 里不会保留类型。
  */
-import type { PluginContext } from '@dsh-mini/dsh-plugin-types'
+import type { PluginScope } from '@dsh-mini/cordis'
+// 类型导入：引入 react、slots 服务的模块增强，让 ctx.get(...) 自动得到对应类型
+import type {} from '@dsh-mini/dsh-client-ui-react/client'
+import type {} from '@dsh-mini/dsh-client-ui-slots/client'
 
 // 需要 slots 服务（注册页面和入口）和 react 服务（由 ui-react 提供）
 export const inject = ['slots', 'react']
@@ -23,7 +26,7 @@ export const inject = ['slots', 'react']
 // 面板编号：同时作为 main 的 key 和 sidebar.panellist 的 id
 export const PANEL_ID = 'demo'
 
-export function apply(ctx: PluginContext) {
+export function apply(ctx: PluginScope) {
   const slots = ctx.get('slots')
   // 从 ui-react 提供的 react 服务里取出共享 React
   // 下面 JSX 会被 tsdown 转换成 React.createElement(...)，所以需要这个 React 变量

@@ -10,12 +10,14 @@
     "tsBuildInfoFile": "lib/tsconfig.types.tsbuildinfo"
   },
   "include": [
-    "src",
-    "../web/src/asset-modules.d.ts"
+    "src"
   ],
   "references": [
     {
-      "path": "../../../packages/util/plugin-types/tsconfig.types.json"
+      "path": "../../../vendor/cordis/tsconfig.types.json"
+    },
+    {
+      "path": "../ui-react/tsconfig.types.json"
     }
   ]
 }

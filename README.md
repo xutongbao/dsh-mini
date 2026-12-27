@@ -152,8 +152,7 @@ pnpm --filter @dsh-mini/dsh-web-frontend run build       # apps/web/dist
 │   │   ├── modules/          # @dsh-mini/dsh-client-modules：生成浏览器插件名单
 │   │   ├── web/              # @dsh-mini/dsh-client-web：浏览器启动内核 boot.ts
 │   │   └── ui-*/             # @dsh-mini/dsh-client-ui-*：React 界面与槽位插件
-│   ├── host/webserver/       # @dsh-mini/dsh-host-webserver：本地 HTTP 服务
-│   └── util/plugin-types/    # @dsh-mini/dsh-plugin-types：公共类型
+│   └── host/webserver/       # @dsh-mini/dsh-host-webserver：本地 HTTP 服务
 ├── vendor/cordis/            # @dsh-mini/cordis：迷你 Cordis 与迷你 Loader
 ├── scripts/                  # dev.ts、tsdown-presets.ts、check-versions.ts
 ├── doc/                      # 分阶段学习笔记
@@ -180,7 +179,7 @@ pnpm --filter @dsh-mini/dsh-web-frontend run build       # apps/web/dist
    ```
 
 4. 在 `bundles/web-app/package.json` 的 `dependencies` 里加入 `"@dsh-mini/dsh-client-ui-my-panel": "workspace:*"`，然后执行 `pnpm install`；
-5. 开发模式还需要在根 `tsconfig.json` 的 `paths` 里加入 `"@dsh-mini/dsh-client-ui-my-panel": ["./packages/client/ui-my-panel/src/index.ts"]`；
+5. 开发模式还需要在根 `tsconfig.json` 的 `paths` 里加入 `"@dsh-mini/dsh-client-ui-my-panel": ["./packages/client/ui-my-panel/src/index.ts"]`；如果其他插件要 `import type` 它的 `/client`，再加一行 `"@dsh-mini/dsh-client-ui-my-panel/client": ["./packages/client/ui-my-panel/src/client/index.tsx"]`，并像其他面板包一样在 `devDependencies` 里声明 `@dsh-mini/cordis`、`@dsh-mini/dsh-client-ui-react`、`@dsh-mini/dsh-client-ui-slots`；
 6. 重新运行 `pnpm run dev` 或 `pnpm start`。
 
 ## 和 DSH 的对应关系
@@ -197,7 +196,7 @@ pnpm --filter @dsh-mini/dsh-web-frontend run build       # apps/web/dist
 | `packages/client/ui-slots/src/client/store.ts` | `packages/client/ui-slots` |
 | `packages/client/ui-*` | `packages/client/ui-*` |
 | `packages/client/web/src/boot.ts` | `packages/client/web/src/boot.ts` |
-| `packages/util/plugin-types/src/index.ts` | `packages/util/*` 公共类型 |
+| 各服务包里的 `declare module '@dsh-mini/cordis'` 与 `ServiceMap` | 各插件包对 Cordis `Context` 的类型增强（`declare module '@deepseek-ai/cordis'`） |
 | `apps/web/index.html`、`apps/web/vite.config.ts` | `apps/web/index.html`、`apps/web/vite.config.ts` |
 
 ### 已知简化

@@ -10,12 +10,17 @@
  * SidebarRoot 是使用 TypeScript + JSX（src/client/index.tsx）编写的 React 组件：
  * 用 useState 保存数据、用 useEffect 订阅变化，由 tsdown 去掉类型并转换 JSX 后交给浏览器。
  */
-import type { PluginContext } from '@dsh-mini/dsh-plugin-types'
+import type { PluginScope } from '@dsh-mini/cordis'
+// 类型导入：三个 import type {} 分别引入 layout、react、slots 服务的模块增强，
+// 让 ctx.get('layout') / ctx.get('react') / ctx.get('slots') 自动得到各自的类型
+import type {} from '@dsh-mini/dsh-client-ui-layout/client'
+import type {} from '@dsh-mini/dsh-client-ui-react/client'
+import type {} from '@dsh-mini/dsh-client-ui-slots/client'
 
 // 需要 slots 服务（注册入口、读取列表）、layout 服务（切换面板、读取当前选中项）和 react 服务
 export const inject = ['slots', 'layout', 'react']
 
-export function apply(ctx: PluginContext) {
+export function apply(ctx: PluginScope) {
   const slots = ctx.get('slots')
   const layout = ctx.get('layout')
   const { React } = ctx.get('react')

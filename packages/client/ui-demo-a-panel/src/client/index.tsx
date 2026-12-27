@@ -11,7 +11,10 @@
  * DemoPage 是使用 TypeScript + JSX（src/client/index.tsx）编写的 React 组件，
  * 由 tsdown 去掉类型并转换 JSX 成 lib/client.js 后再交给浏览器。
  */
-import type { PluginContext } from '@dsh-mini/dsh-plugin-types'
+import type { PluginScope } from '@dsh-mini/cordis'
+// 类型导入：引入 react、slots 服务的模块增强，让 ctx.get(...) 自动得到对应类型
+import type {} from '@dsh-mini/dsh-client-ui-react/client'
+import type {} from '@dsh-mini/dsh-client-ui-slots/client'
 
 // 需要 slots 服务（注册页面和入口）和 react 服务
 export const inject = ['slots', 'react']
@@ -19,7 +22,7 @@ export const inject = ['slots', 'react']
 // 面板编号：同时作为 main 的 key 和 sidebar.panellist 的 id
 export const PANEL_ID = 'demo-a'
 
-export function apply(ctx: PluginContext) {
+export function apply(ctx: PluginScope) {
   const slots = ctx.get('slots')
   const { React } = ctx.get('react')
 

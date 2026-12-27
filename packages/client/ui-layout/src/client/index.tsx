@@ -10,7 +10,27 @@
  * AppFrame 和 ConversationPage 是使用 TypeScript + JSX（src/client/index.tsx）编写的 React 组件，
  * 由 React Hooks 管理状态和订阅；源码由 tsdown 去掉类型并转换 JSX 后交给浏览器。
  */
-import type { PluginContext, SlotsService } from '@dsh-mini/dsh-plugin-types'
+import type { PluginScope } from '@dsh-mini/cordis'
+// 类型导入：引入 react、slots 服务的模块增强；SlotsService 也用于 AppFrameProps 的类型
+import type {} from '@dsh-mini/dsh-client-ui-react/client'
+import type { SlotsService } from '@dsh-mini/dsh-client-ui-slots/client'
+
+/** ui-layout 提供的 layout 服务类型 */
+export interface LayoutService {
+  /** 当前选中的面板 id；null 表示显示默认的 conversation 页面 */
+  readonly activePanelId: string | null
+  /** 切换主区域显示的面板，传 null 回到默认对话页 */
+  selectPanel(id: string | null): void
+  /** 订阅面板切换，返回取消订阅函数 */
+  subscribe(fn: () => void): () => void
+}
+
+// 模块增强：告诉迷你 Cordis，名为 'layout' 的服务是 LayoutService 类型
+declare module '@dsh-mini/cordis' {
+  interface ServiceMap {
+    layout: LayoutService
+  }
+}
 
 // 需要 slots 服务（声明槽位、注册页面）和 react 服务（使用 Hooks；JSX 会转成 React.createElement）
 export const inject = ['slots', 'react']
@@ -20,7 +40,7 @@ interface AppFrameProps {
   renderSlot: SlotsService['renderSlot']
 }
 
-export function apply(ctx: PluginContext) {
+export function apply(ctx: PluginScope) {
   const slots = ctx.get('slots')
   const { React } = ctx.get('react')
 
@@ -37,7 +57,8 @@ export function apply(ctx: PluginContext) {
   // activePanelId 为 null 时，主区域显示默认的 conversation 页面
   let activePanelId: string | null = null
   const listeners = new Set<() => void>() // 所有订阅「面板切换」的函数
-  const layout = {
+  // 标注服务类型，确保提供的对象和上面声明的 LayoutService 一致
+  const layout: LayoutService = {
     get activePanelId() {
       return activePanelId
     },

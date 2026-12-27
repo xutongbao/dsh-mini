@@ -23,7 +23,7 @@ pnpm --filter @dsh-mini/dsh-client-ui-plugin-manager run build
 
 ## 依赖
 
-- `dependencies`：`@dsh-mini/dsh-plugin-types`（`PluginContext`、`PluginInfo` 类型）；
+- `devDependencies`：`@dsh-mini/cordis`（`PluginScope` 类型，同时是 `peerDependencies`）、`@dsh-mini/dsh-client-ui-react`、`@dsh-mini/dsh-client-ui-slots`、`@dsh-mini/dsh-client-web`（`services` 子路径提供 `PluginInfo` 和 `pluginControl` 类型）；
 - 运行时依赖 `slots`、`pluginControl`、`react` 服务。
 
 ## 已知限制

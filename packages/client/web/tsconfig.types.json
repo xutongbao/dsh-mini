@@ -10,6 +10,11 @@
     "tsBuildInfoFile": "lib/tsconfig.types.tsbuildinfo"
   },
   "include": [
-    "src"
+    "src/services.ts"
+  ],
+  "references": [
+    {
+      "path": "../../../vendor/cordis/tsconfig.types.json"
+    }
   ]
 }

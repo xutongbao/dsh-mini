@@ -27,7 +27,9 @@ pnpm run build:plugins && pnpm run build:web
 
 ## 依赖
 
-- `dependencies`：`react`、`react-dom`（`react-entry.ts` 打包用），`@dsh-mini/dsh-plugin-types`（类型）。
+- `devDependencies`：`@dsh-mini/cordis`（`PluginScope` 类型，同时是 `peerDependencies`）、`react`、`react-dom`（`react-entry.ts` 打包和 `ReactService` 类型用）；
+- `src/client/index.ts` 导出 `ReactService`，并用 `declare module '@dsh-mini/cordis'` 把 `react` 服务登记到 `ServiceMap`；
+- `src/runtime-modules.d.ts` 声明浏览器运行时地址 `/assets/react.js` 的模块类型，只供类型检查。
 
 ## 已知限制
 

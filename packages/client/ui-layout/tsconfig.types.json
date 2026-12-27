@@ -14,7 +14,13 @@
   ],
   "references": [
     {
-      "path": "../../../packages/util/plugin-types/tsconfig.types.json"
+      "path": "../../../vendor/cordis/tsconfig.types.json"
+    },
+    {
+      "path": "../ui-slots/tsconfig.types.json"
+    },
+    {
+      "path": "../ui-react/tsconfig.types.json"
     }
   ]
 }
