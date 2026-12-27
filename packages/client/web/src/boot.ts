@@ -17,7 +17,9 @@
  *   }
  */
 import { createContext } from '@dsh-mini/cordis'
-import type { AppRuntimeService } from '@dsh-mini/dsh-plugin-types'
+// 类型导入：引入 ui-renderer 的模块增强，让 scope.get('uiRenderer') 有正确类型
+import type {} from '@dsh-mini/dsh-client-ui-renderer/client'
+import type { AppRuntimeService, PluginControlService } from './services.ts'
 
 // ── 类型声明：只描述本文件用到的数据结构 ──────────────────────────────
 // TypeScript 的类型只在开发/检查阶段存在，Vite 构建后会被完全删掉，不会影响运行结果。
@@ -126,7 +128,7 @@ async function start() {
   // 2. 提供给插件的「插件启停服务」
   //    ui-plugin-manager 插件声明 inject: ['slots', 'pluginControl']，
   //    页面上的「停用 / 启用」按钮就是调用这里的方法。
-  const pluginControl = {
+  const pluginControl: PluginControlService = {
     /** 列出所有浏览器插件，以及它们是否正在运行、是否允许用户启停 */
     list() {
       return bootData.plugins.map((item) => ({
@@ -228,11 +230,10 @@ async function start() {
 
   // 4. 等 uiRenderer 服务可用后，把页面挂载到 #root（对应 DSH 的 mountClient）
   //    mini 的 ctx.inject 会把根 ctx 传给这里面的函数，所以用 scope.get('uiRenderer') 取服务；
+  //    文件顶部 import type 了 ui-renderer/client，scope.get('uiRenderer') 自动推导出 UiRendererService 类型；
   //    如果 uiRenderer 已经提供，这个函数会马上执行。
   ctx.inject(['uiRenderer'], (scope) => {
-    // cordis 的 get 方法返回 unknown，这里用 as 告诉 TypeScript：
-    // 取出来的 uiRenderer 服务有 mount 方法
-    const uiRenderer = (scope as { get: (name: string) => { mount: (container: HTMLElement) => void } }).get('uiRenderer')
+    const uiRenderer = scope.get('uiRenderer')
     uiRenderer.mount(root)
     console.log('[boot] 界面挂载完成')
   })

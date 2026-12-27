@@ -5,7 +5,8 @@
 - 每个子目录都是一个独立的 npm 包，有自己的 `package.json`、`README.md`、`tsdown.config.ts` 和 `src/`；
 - 包名统一用 `@dsh-mini/dsh-*`（`vendor/cordis` 用 `@dsh-mini/cordis`）；
 - 浏览器半边源码在 `src/client/index.ts(x)`，Host 半边源码在 `src/index.ts`；
-- 只有浏览器半边的 `ui-*` 插件也有一个空的 Host 入口 `src/index.ts`（`apply` 什么也不做），生产时构建成 `lib/index.js`，让迷你 Loader 能按包名加载每个插件包（和 DSH 一致）。
+- 只有浏览器半边的 `ui-*` 插件也有一个空的 Host 入口 `src/index.ts`（`apply` 什么也不做），生产时构建成 `lib/index.js`，让迷你 Loader 能按包名加载每个插件包（和 DSH 一致）；
+- 服务类型由提供服务的包自己声明：在 `src/client/index.ts(x)`（或 `packages/client/web/src/services.ts`）里导出服务接口，并用 `declare module '@dsh-mini/cordis'` 增强 `ServiceMap`；使用方通过 `import type {} from '<提供服务的包>/client'` 引入类型（和 DSH 用模块增强给 Cordis 的 `Context` 增加服务属性一致）。
 
 ## client/ —— 浏览器侧
 
@@ -13,7 +14,7 @@
 | --- | --- | --- |
 | [`client/hmr`](client/hmr/README.md) | `@dsh-mini/dsh-client-hmr` | 开发期插件级热替换；Host 半边监听文件并通过 SSE 通知，浏览器半边触发热替换 |
 | [`client/modules`](client/modules/README.md) | `@dsh-mini/dsh-client-modules` | Host 半边：从 Loader 已加载插件里生成浏览器插件名单 `browserManifest` |
-| [`client/web`](client/web/README.md) | `@dsh-mini/dsh-client-web` | 浏览器启动内核 `boot.ts`、基础样式和运行时模块类型声明（由 apps/web 的 Vite 打包） |
+| [`client/web`](client/web/README.md) | `@dsh-mini/dsh-client-web` | 浏览器启动内核 `boot.ts`、基础样式和服务类型 `services.ts`（由 apps/web 的 Vite 打包） |
 | [`client/ui-react`](client/ui-react/README.md) | `@dsh-mini/dsh-client-ui-react` | 提供共享 React 服务（`react`），对应浏览器地址 `/assets/react.js` |
 | [`client/ui-slots`](client/ui-slots/README.md) | `@dsh-mini/dsh-client-ui-slots` | 槽位系统：`store.ts` 共享实现 + `slots` 服务插件 |
 | [`client/ui-renderer`](client/ui-renderer/README.md) | `@dsh-mini/dsh-client-ui-renderer` | 把 `root` 槽位渲染到页面 `#root`，提供 `uiRenderer` 服务 |
@@ -34,12 +35,6 @@
 | 包目录 | 包名 | 职责 |
 | --- | --- | --- |
 | [`host/webserver`](host/webserver/README.md) | `@dsh-mini/dsh-host-webserver` | 本地 HTTP 服务：页面注入、插件脚本、`/assets/*` 与 `/shared/*` 静态资源 |
-
-## util/ —— 公共类型
-
-| 包目录 | 包名 | 职责 |
-| --- | --- | --- |
-| [`util/plugin-types`](util/plugin-types/README.md) | `@dsh-mini/dsh-plugin-types` | Host 与浏览器共用的插件、服务、槽位类型定义（纯类型，无运行时代码） |
 
 ## 其他工作区成员
 
@@ -65,4 +60,4 @@ pnpm run build:host      # 所有 Host 半边 + CLI
 pnpm run build:web       # 网页外壳（apps/web/dist）
 ```
 
-每个包的 `build` 脚本先执行 `tsc -b tsconfig.types.json` 生成 `lib/types/**/*.d.ts`，再执行 `tsdown`（`@dsh-mini/dsh-plugin-types` 只有类型声明）。构建选项共用 `scripts/tsdown-presets.ts` 里的 `browserBuild` / `hostBuild` 预设，单包构建和根构建产物一致；根目录的 `pnpm run build:types` 会通过 `tsc -b tsconfig.types.json` 一次生成所有包的类型声明。
+每个包的 `build` 脚本先执行 `tsc -b tsconfig.types.json` 生成 `lib/types/**/*.d.ts`，再执行 `tsdown`（`@dsh-mini/dsh-client-web` 只生成 `services` 的类型声明，网页外壳仍由 `apps/web` 的 Vite 打包）。构建选项共用 `scripts/tsdown-presets.ts` 里的 `browserBuild` / `hostBuild` 预设，单包构建和根构建产物一致；根目录的 `pnpm run build:types` 会通过 `tsc -b tsconfig.types.json` 一次生成所有包的类型声明。

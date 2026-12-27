@@ -71,13 +71,30 @@
 // 注意：这是浏览器运行时地址，不是磁盘路径；Host 会把它映射到
 // packages/client/ui-slots/lib/store.js（由同目录 store.ts 构建而来）
 import { createSlotRegistry } from '/shared/store.js'
-import type { PluginContext } from '@dsh-mini/dsh-plugin-types'
+import type { PluginScope } from '@dsh-mini/cordis'
+// 类型导入：只为了把 ui-react 的 ServiceMap 增强带进来，让 ctx.get('react') 有正确类型；
+// tsdown 构建时会擦掉 import type，不会出现在 lib/client.js 里
+import type {} from '@dsh-mini/dsh-client-ui-react/client'
+import type { SlotsService } from './store.ts'
+
+// 从 index.ts 重新导出槽位类型，其他插件可以写：
+//   import type { SlotsService } from '@dsh-mini/dsh-client-ui-slots/client'
+export type { SlotEntry, SlotKind, SlotRegisterOptions, SlotsService } from './store.ts'
+
+// 模块增强：告诉迷你 Cordis，名为 'slots' 的服务是 SlotsService 类型。
+// 其他插件 import type {} from '@dsh-mini/dsh-client-ui-slots/client' 后，
+// ctx.get('slots') 就会自动得到 SlotsService 类型（对应 DSH 在 ui-renderer 里增强 Context.slots）。
+declare module '@dsh-mini/cordis' {
+  interface ServiceMap {
+    slots: SlotsService
+  }
+}
 
 // 槽位里的组件是 React 组件，renderSlot 需要 React.createElement 生成 React 元素，
 // 所以要先等 ui-react 提供 react 服务，再创建槽位记录表
 export const inject = ['react']
 
-export function apply(ctx: PluginContext) {
+export function apply(ctx: PluginScope) {
   // 取出共享 React，传给 createSlotRegistry，供 renderSlot 创建 React 元素使用
   const { React } = ctx.get('react')
 

@@ -27,7 +27,9 @@ pnpm --filter @dsh-mini/dsh-client-ui-slots run build
 
 ## 依赖
 
-- `dependencies`：`@dsh-mini/dsh-plugin-types`（类型）；
+- `devDependencies`：`@dsh-mini/cordis`（`PluginScope` 类型，同时是 `peerDependencies`）、`@dsh-mini/dsh-client-ui-react`（引入 `react` 服务类型增强）、`react`（`store.ts` 里 `ReactModule` 类型）；
+- `src/client/store.ts` 导出 `SlotsService`、`SlotEntry` 等槽位类型，`src/client/index.ts` 重新导出它们并用 `declare module '@dsh-mini/cordis'` 把 `slots` 服务登记到 `ServiceMap`；
+- `src/client/runtime-modules.d.ts` 声明浏览器运行时地址 `/shared/store.js` 的模块类型，只供类型检查。
 - 运行时依赖 `react` 服务（由 `ui-react` 提供，通过 `/assets/react.js` 加载）。
 
 ## 已知限制

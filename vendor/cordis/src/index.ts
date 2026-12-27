@@ -51,12 +51,35 @@ export interface PluginHandle {
   dispose(): void
 }
 
+/**
+ * 服务类型表：每个服务名对应它的类型，对应 DSH 用模块增强给 Cordis 的 Context 增加服务属性。
+ *
+ * 这里默认是空的。提供服务的插件在自己的文件里用「模块增强」补充一项，例如：
+ *   declare module '@dsh-mini/cordis' {
+ *     interface ServiceMap {
+ *       slots: SlotsService
+ *     }
+ *   }
+ *
+ * 使用服务的插件只要 import type 那个提供服务的包，就能让 ctx.get('slots') 自动得到 SlotsService 类型。
+ * 下面的 get 有两个重载：
+ *   1. 服务名在 ServiceMap 里：返回 ServiceMap[服务名]，不会是 undefined；
+ *   2. 其他服务名：走原来的泛型写法 get<T>(name)，返回 T | undefined。
+ */
+export interface ServiceMap {}
+
+/** get 方法的完整类型：已知服务返回确定类型，未知服务返回 T | undefined */
+interface ServiceGetter {
+  <K extends keyof ServiceMap>(name: K): ServiceMap[K]
+  <T = unknown>(name: string): T | undefined
+}
+
 /** 每个插件自己的 ctx；插件代码 apply(scope, meta) 收到的就是它 */
 export interface PluginScope {
   /** 提供一个服务，让等待它的插件可以启动 */
   provide(name: string, value: unknown): void
   /** 获取一个服务；没有提供过就返回 undefined */
-  get<T = unknown>(name: string): T | undefined
+  get: ServiceGetter
   /** 等服务就绪后执行 fn，返回取消等待的函数 */
   inject(deps: readonly string[], fn: (ctx: RootContext) => void): () => void
   /** 启动一个插件，返回它的控制对象 */
@@ -70,7 +93,7 @@ export interface RootContext {
   /** 提供一个服务，让等待它的插件可以启动 */
   provide(name: string, value: unknown): void
   /** 获取一个服务；没有提供过就返回 undefined */
-  get<T = unknown>(name: string): T | undefined
+  get: ServiceGetter
   /** 等服务就绪后执行 fn，返回取消等待的函数 */
   inject(deps: readonly string[], fn: (ctx: RootContext) => void): () => void
   /** 启动一个插件，返回它的控制对象 */
@@ -97,6 +120,11 @@ export function createContext(): RootContext {
   const waiting = new Set<InjectTask>()       // 还在等服务就绪的 inject 任务：{ deps, fn }
   const handles = new Set<PluginHandle>()     // 所有正在运行的插件控制对象，ctx.dispose() 时逐个停用
   let flushing = false                        // 防止 flush 函数自己套自己重复执行
+
+  // 实现 get 方法：运行时只是从 services 表里取值；
+  // 类型上通过类型断言变成 ServiceGetter，让上面两个重载签名生效
+  // （具体服务类型由各插件用 declare module '@dsh-mini/cordis' 增强 ServiceMap 得到）。
+  const get = ((name: string) => services.get(name)) as unknown as ServiceGetter
 
   // ── 根 ctx：应用启动时创建的那个 ctx ─────────────────────────────────
   // 注意：根 ctx 没有 effect 方法；effect 只在每个插件自己的 ctx（下面的 scope）上。
@@ -127,10 +155,8 @@ export function createContext(): RootContext {
       flush()
     },
 
-    /** 获取一个服务；没有提供过就返回 undefined */
-    get<T = unknown>(name: string): T | undefined {
-      return services.get(name) as T | undefined
-    },
+    /** 获取一个服务；已知服务名（在 ServiceMap 里）返回确定类型，其他服务返回 T | undefined */
+    get,
 
     /**
      * 等服务都就绪后，执行传进来的函数 fn。

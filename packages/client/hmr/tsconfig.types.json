@@ -17,7 +17,7 @@
       "path": "../../../vendor/cordis/tsconfig.types.json"
     },
     {
-      "path": "../../../packages/util/plugin-types/tsconfig.types.json"
+      "path": "../web/tsconfig.types.json"
     }
   ]
 }

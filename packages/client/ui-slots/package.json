@@ -31,10 +31,15 @@
       "platform": "web"
     }
   },
-  "dependencies": {
-    "@dsh-mini/dsh-plugin-types": "workspace:*"
-  },
   "publishConfig": {
     "access": "public"
+  },
+  "peerDependencies": {
+    "@dsh-mini/cordis": "workspace:*"
+  },
+  "devDependencies": {
+    "@dsh-mini/cordis": "workspace:*",
+    "@dsh-mini/dsh-client-ui-react": "workspace:*",
+    "react": "^19.3.1"
   }
 }

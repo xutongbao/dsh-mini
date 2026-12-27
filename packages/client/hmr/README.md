@@ -26,7 +26,7 @@ pnpm --filter @dsh-mini/dsh-client-hmr run build
 ## 依赖
 
 - `@dsh-mini/cordis`：`peerDependencies` + `devDependencies`（只用到 `PluginScope` 类型）；
-- `@dsh-mini/dsh-plugin-types`：`dependencies`（`workspace:*`，浏览器半边用到 `PluginContext` 类型，声明文件也引用它）；
+- `@dsh-mini/dsh-client-web`：`devDependencies`（`workspace:*`，浏览器半边 `import type` 它的 `/services` 子路径，拿到 `appRuntime` 服务类型）；
 - Node 内置模块：`node:crypto`、`node:fs`、`node:http`、`node:path`。
 
 ## 实现要点

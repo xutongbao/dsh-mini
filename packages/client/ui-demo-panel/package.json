@@ -33,10 +33,15 @@
   "mini": {
     "toggleable": true
   },
-  "dependencies": {
-    "@dsh-mini/dsh-plugin-types": "workspace:*"
-  },
   "publishConfig": {
     "access": "public"
+  },
+  "peerDependencies": {
+    "@dsh-mini/cordis": "workspace:*"
+  },
+  "devDependencies": {
+    "@dsh-mini/cordis": "workspace:*",
+    "@dsh-mini/dsh-client-ui-react": "workspace:*",
+    "@dsh-mini/dsh-client-ui-slots": "workspace:*"
   }
 }

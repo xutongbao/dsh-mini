@@ -31,16 +31,14 @@
       "platform": "web"
     }
   },
-  "dependencies": {
-    "@dsh-mini/dsh-plugin-types": "workspace:*"
+  "publishConfig": {
+    "access": "public"
   },
   "peerDependencies": {
     "@dsh-mini/cordis": "workspace:*"
   },
   "devDependencies": {
-    "@dsh-mini/cordis": "workspace:*"
-  },
-  "publishConfig": {
-    "access": "public"
+    "@dsh-mini/cordis": "workspace:*",
+    "@dsh-mini/dsh-client-web": "workspace:*"
   }
 }

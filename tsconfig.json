@@ -28,22 +28,31 @@
     "paths": {
       "@dsh-mini/cordis": ["./vendor/cordis/src/index.ts"],
       "@dsh-mini/cordis/loader": ["./vendor/cordis/src/loader.ts"],
-      "@dsh-mini/dsh-plugin-types": ["./packages/util/plugin-types/src/index.ts"],
       "@dsh-mini/dsh-app-boot": ["./packages/boot/app-boot/src/index.ts"],
       "@dsh-mini/dsh-host-webserver": ["./packages/host/webserver/src/index.ts"],
       "@dsh-mini/dsh-client-modules": ["./packages/client/modules/src/index.ts"],
       "@dsh-mini/dsh-client-hmr": ["./packages/client/hmr/src/index.ts"],
+      "@dsh-mini/dsh-client-hmr/client": ["./packages/client/hmr/src/client/index.ts"],
       "@dsh-mini/dsh-client-ui-react": ["./packages/client/ui-react/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-react/client": ["./packages/client/ui-react/src/client/index.ts"],
       "@dsh-mini/dsh-client-ui-slots": ["./packages/client/ui-slots/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-slots/client": ["./packages/client/ui-slots/src/client/index.ts"],
       "@dsh-mini/dsh-client-ui-renderer": ["./packages/client/ui-renderer/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-renderer/client": ["./packages/client/ui-renderer/src/client/index.tsx"],
       "@dsh-mini/dsh-client-ui-layout": ["./packages/client/ui-layout/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-layout/client": ["./packages/client/ui-layout/src/client/index.tsx"],
       "@dsh-mini/dsh-client-ui-sidebar": ["./packages/client/ui-sidebar/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-sidebar/client": ["./packages/client/ui-sidebar/src/client/index.tsx"],
       "@dsh-mini/dsh-client-ui-plugin-manager": ["./packages/client/ui-plugin-manager/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-plugin-manager/client": ["./packages/client/ui-plugin-manager/src/client/index.tsx"],
       "@dsh-mini/dsh-client-ui-demo-panel": ["./packages/client/ui-demo-panel/src/index.ts"],
-      "@dsh-mini/dsh-client-ui-demo-a-panel": ["./packages/client/ui-demo-a-panel/src/index.ts"]
+      "@dsh-mini/dsh-client-ui-demo-panel/client": ["./packages/client/ui-demo-panel/src/client/index.tsx"],
+      "@dsh-mini/dsh-client-ui-demo-a-panel": ["./packages/client/ui-demo-a-panel/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-demo-a-panel/client": ["./packages/client/ui-demo-a-panel/src/client/index.tsx"],
+      "@dsh-mini/dsh-client-web/services": ["./packages/client/web/src/services.ts"]
     }
   },
-  // 检查所有 TypeScript 源码：CLI、网页外壳、插件包、公共类型、Cordis 和构建脚本
+  // 检查所有 TypeScript 源码：CLI、网页外壳、插件包、Cordis 和构建脚本
   "include": [
     "tsdown.config.ts",
     "tsdown.host.config.ts",
@@ -54,7 +63,6 @@
     "packages/client/**/*.ts",
     "packages/client/**/*.tsx",
     "packages/host/**/*.ts",
-    "packages/util/**/*.ts",
     "scripts/**/*.ts",
     "vendor/cordis/src/**/*.ts",
     "vendor/cordis/tsdown.config.ts"
