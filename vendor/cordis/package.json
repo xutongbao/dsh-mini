@@ -2,7 +2,7 @@
   "name": "@dsh-mini/cordis",
   "version": "0.1.0",
   "type": "module",
-  "description": "迷你 Cordis：Host 与浏览器共用的轻量插件与服务框架",
+  "description": "迷你 Cordis：Host 与浏览器共用的轻量插件与服务框架（含 Host 插件加载器）",
   "scripts": {
     "build": "tsc -b tsconfig.types.json && tsdown"
   },
@@ -13,11 +13,16 @@
       "types": "./lib/types/index.d.ts",
       "default": "./lib/index.js"
     },
+    "./loader": {
+      "types": "./lib/types/loader.d.ts",
+      "default": "./lib/loader.js"
+    },
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
   "files": [
     "lib/index.js",
+    "lib/loader.js",
     "lib/types/**/*.d.ts",
     "src"
   ],

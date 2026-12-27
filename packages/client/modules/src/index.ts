@@ -2,10 +2,21 @@
  * modules：对应 DSH @deepseek-ai/dsh-client-modules 的 Node 半边。
  *
  * 它做的事：
- *   1. 读取最终插件配置列表（hostRows 服务）
- *   2. 按包名找到插件包，读取它的 package.json
- *   3. 找出声明了 dsh.client（platform 为 web）的包，整理成浏览器名单
- *   4. 用 browserManifest 服务把名单和文件路径交给 host-webserver
+ *   1. 遍历迷你 Loader 已经加载的插件条目（loader 服务），每个条目里已经带着包目录和 package.json；
+ *   2. 找出声明了 dsh.client（platform 为 web）的包，整理成浏览器名单；
+ *   3. 用 browserManifest 服务把名单和文件路径交给 host-webserver。
+ *
+ * 对应 DSH：DSH 的 client-modules 也是遍历 ctx.loader.entries()，
+ * 再用 entry.options.name 和 baseUrl 找到包目录 / package.json，而不是重新扫插件行。
+ *
+ * 调用链：
+ *   apps/cli/src/main.ts 提供 loader 服务 → await loader.load(rows)
+ *     → loader.ts 第二阶段 ctx.plugin(client-modules)
+ *       → Cordis 发现它 inject 的 ['loader'] 已经存在
+ *         → 立即调用本文件的 apply(ctx)
+ *           → 遍历 loader.entries() 生成名单
+ *             → ctx.provide('browserManifest', ...)
+ *               → 唤醒正在等待 browserManifest 的 host-webserver（启动 HTTP 服务）
  *
  * browserManifest 的结构：
  *   {
@@ -14,11 +25,13 @@
  *   }
  */
 import { join } from 'node:path'
-import { clientEntryOf, findPackage, type PluginRow } from '@dsh-mini/dsh-app-boot'
 import type { PluginScope } from '@dsh-mini/cordis'
+import type { Loader, PackageJson } from '@dsh-mini/cordis/loader'
 
-// 需要 hostRows 服务：main.ts 已经提供了最终插件配置列表，所以这个插件会马上启动
-export const inject = ['hostRows']
+// 需要 loader 服务：main.ts 会在加载插件前提供迷你 Loader。
+// 语法：这只是模块的一个普通具名导出（一个字符串数组），Loader 里用 `mod.inject` 读到它，
+// 再传给 ctx.plugin({ inject, ... })；迷你 Cordis 会等 loader 服务 provide 后才调用 apply()。
+export const inject = ['loader']
 
 /** 浏览器名单里的一项，会写进 window.__DSH_BOOT__ */
 interface BrowserPlugin {
@@ -28,44 +41,74 @@ interface BrowserPlugin {
   toggleable: boolean
 }
 
-/** 启动插件时传进来的附加信息：项目根目录 */
-interface ModulesMeta {
-  rootDir: string
+/**
+ * 浏览器半边入口：优先读 package.json 的 exports["./client"]，兼容旧的 dsh.client.entry。
+ *
+ * 语法说明：
+ *   - pkg.exports?.['./client']：可选链（?.）——如果 pkg.exports 是 undefined，
+ *     整个表达式直接返回 undefined，不会报错；['./client'] 是读取对象的属性；
+ *   - typeof exported === 'string'：typeof 判断运行时类型；
+ *   - exported as { default?: unknown; import?: unknown }：TypeScript 类型断言，
+ *     告诉编译器「把 exported 当成这个形状的对象来看」，不会改变运行时值；
+ *   - 函数返回类型 string | undefined：表示可能找到路径字符串，也可能找不到。
+ */
+function clientEntryOf(pkg: PackageJson): string | undefined {
+  const exported = pkg.exports?.['./client']
+  if (typeof exported === 'string') return exported
+  if (exported && typeof exported === 'object') {
+    const record = exported as { default?: unknown; import?: unknown }
+    if (typeof record.default === 'string') return record.default
+    if (typeof record.import === 'string') return record.import
+  }
+  return pkg.dsh?.client?.entry
 }
 
-export function apply(ctx: PluginScope, { rootDir }: ModulesMeta) {
-  const plugins: BrowserPlugin[] = [] // 浏览器插件名单
+/**
+ * 插件启动函数：由迷你 Cordis 在 loader 服务就绪后调用。
+ * 调用时机发生在 main.ts 的 `await loader.load(rows)` 里面（见文件顶部调用链）。
+ */
+export function apply(ctx: PluginScope) {
+  // ctx.get<Loader>('loader')：从 Cordis 服务表里取名为 'loader' 的服务；
+  // <Loader> 是 TypeScript 泛型参数，用来告诉编译器取出来的类型；
+  // 末尾的 ! 是「非空断言」，表示我们确定 loader 已经被 main.ts 提供过了，不会是 undefined。
+  const loader = ctx.get<Loader>('loader')!
+  const plugins: BrowserPlugin[] = [] // 浏览器插件名单（数组，最后会写进 window.__DSH_BOOT__）
   const files = new Map<string, string>() // 插件 id → client.js 文件在磁盘上的完整路径
 
-  // 逐个检查最终插件配置
-  for (const row of ctx.get<PluginRow[]>('hostRows') ?? []) {
-    if (row.disabled) continue // 被用户层禁用的插件不放进浏览器名单
+  // 逐个检查 Loader 里已加载的插件条目（禁用或加载失败的行不在 entries 里）。
+  // for...of 每次取出一个 LoaderEntry，循环变量名叫 entry。
+  for (const entry of loader.entries()) {
+    const pkg = entry.packageJson // Loader 在第一阶段已经帮我们读好了 package.json
 
-    // 按包名找到插件包（从 bundles/web-app 声明的依赖里通过 Node 的 node_modules 解析）
-    const found = findPackage(rootDir, row.name ?? '')
-    if (!found) continue
-
-    // 只收集声明了「浏览器端、web 平台」的包
-    const client = found.pkg.dsh?.client
+    // 只收集声明了「浏览器端、web 平台」的包。
+    // pkg.dsh?.client 用可选链读取：没有 dsh 字段时得到 undefined；
+    // !client 表示没有声明，platform !== 'web' 表示不是 web 端，都跳过这一条。
+    const client = pkg.dsh?.client
     if (!client || client.platform !== 'web') continue
 
     plugins.push({
-      id: row.id,
-      name: row.name ?? '',
-      // 浏览器里用这个地址加载插件文件
-      url: `/plugins/${row.id}/client.js`,
+      id: entry.id,
+      name: entry.options.name,
+      // 模板字符串（反引号）：把 ${entry.id} 替换成实际 id，拼出浏览器请求的 URL
+      url: `/plugins/${entry.id}/client.js`,
       // package.json 里写了 mini.toggleable: true 的包，才会出现在插件管理页的启停列表中
-      toggleable: found.pkg.mini?.toggleable === true,
+      toggleable: pkg.mini?.toggleable === true,
     })
 
-    // 浏览器入口：package.json 的 exports["./client"]，例如 ./lib/client.js
-    const entry = clientEntryOf(found.pkg) ?? './lib/client.js'
-    files.set(row.id, join(found.dir, entry))
+    // 浏览器入口：package.json 的 exports["./client"]，例如 ./lib/client.js；
+    // ?? 是空值合并运算符：左边是 undefined / null 时才使用右边的 './lib/client.js' 兜底。
+    const entryFile = clientEntryOf(pkg) ?? './lib/client.js'
+    // join 把包目录和入口文件拼成完整路径，例如
+    // D:\source\dsh-mini\packages\client\ui-layout + ./lib/client.js → ...\ui-layout\lib\client.js
+    files.set(entry.id, join(entry.packageDir, entryFile))
   }
 
+  // 打印一行日志，方便观察名单里最终有哪些浏览器插件
   console.log(`[client-modules] 浏览器插件名单：${plugins.map((p) => p.id).join(', ')}`)
 
   // 提供 browserManifest 服务。
   // host-webserver 声明了 inject: ['browserManifest']，所以它拿到这个服务后就会启动。
+  // 关键：ctx.provide() 内部会调用 flush()，立刻检查等待中的插件——
+  // host-webserver 的 apply() 就是在这里被连锁调用的，随后 server.listen(3100) 开始监听。
   ctx.provide('browserManifest', { plugins, files })
 }

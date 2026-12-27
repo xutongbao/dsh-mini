@@ -96,10 +96,6 @@ importers:
         version: link:../../../vendor/cordis
 
   packages/client/modules:
-    dependencies:
-      '@dsh-mini/dsh-app-boot':
-        specifier: workspace:*
-        version: link:../../boot/app-boot
     devDependencies:
       '@dsh-mini/cordis':
         specifier: workspace:*

@@ -4,14 +4,15 @@
 
 - 每个子目录都是一个独立的 npm 包，有自己的 `package.json`、`README.md`、`tsdown.config.ts` 和 `src/`；
 - 包名统一用 `@dsh-mini/dsh-*`（`vendor/cordis` 用 `@dsh-mini/cordis`）；
-- 浏览器半边源码在 `src/client/index.ts(x)`，Host 半边源码在 `src/index.ts`。
+- 浏览器半边源码在 `src/client/index.ts(x)`，Host 半边源码在 `src/index.ts`；
+- 只有浏览器半边的 `ui-*` 插件也有一个空的 Host 入口 `src/index.ts`（`apply` 什么也不做），生产时构建成 `lib/index.js`，让迷你 Loader 能按包名加载每个插件包（和 DSH 一致）。
 
 ## client/ —— 浏览器侧
 
 | 包目录 | 包名 | 职责 |
 | --- | --- | --- |
 | [`client/hmr`](client/hmr/README.md) | `@dsh-mini/dsh-client-hmr` | 开发期插件级热替换；Host 半边监听文件并通过 SSE 通知，浏览器半边触发热替换 |
-| [`client/modules`](client/modules/README.md) | `@dsh-mini/dsh-client-modules` | Host 半边：扫描插件包，生成浏览器插件名单 `browserManifest` |
+| [`client/modules`](client/modules/README.md) | `@dsh-mini/dsh-client-modules` | Host 半边：从 Loader 已加载插件里生成浏览器插件名单 `browserManifest` |
 | [`client/web`](client/web/README.md) | `@dsh-mini/dsh-client-web` | 浏览器启动内核 `boot.ts`、基础样式和运行时模块类型声明（由 apps/web 的 Vite 打包） |
 | [`client/ui-react`](client/ui-react/README.md) | `@dsh-mini/dsh-client-ui-react` | 提供共享 React 服务（`react`），对应浏览器地址 `/assets/react.js` |
 | [`client/ui-slots`](client/ui-slots/README.md) | `@dsh-mini/dsh-client-ui-slots` | 槽位系统：`store.ts` 共享实现 + `slots` 服务插件 |
@@ -26,7 +27,7 @@
 
 | 包目录 | 包名 | 职责 |
 | --- | --- | --- |
-| [`boot/app-boot`](boot/app-boot/README.md) | `@dsh-mini/dsh-app-boot` | YAML 补丁叠加 `applyPatches`、按包名解析插件包 `findPackage` / 入口路径解析（对应 DSH `packages/boot/app-boot`） |
+| [`boot/app-boot`](boot/app-boot/README.md) | `@dsh-mini/dsh-app-boot` | YAML 补丁叠加 `applyPatches`（对应 DSH `packages/boot/app-boot`） |
 
 ## host/ —— Host 侧
 
@@ -44,14 +45,14 @@
 
 | 目录 | 包名 | 职责 |
 | --- | --- | --- |
-| `vendor/cordis` | `@dsh-mini/cordis` | 迷你 Cordis 插件框架（Host 与浏览器共用） |
+| `vendor/cordis` | `@dsh-mini/cordis` | 迷你 Cordis 插件框架（Host 与浏览器共用）+ `@dsh-mini/cordis/loader` 迷你 Loader（按包名加载 Host 插件） |
 | `apps/cli` | `@dsh-mini/dsh` | Host 启动入口：应用 YAML 补丁、加载 Host 插件 |
 | `apps/web` | `@dsh-mini/dsh-web-frontend` | 网页外壳：`index.html` + Vite 构建 |
 
 ## 单独构建一个包
 
 ```bash
-pnpm --filter @dsh-mini/dsh-client-ui-slots run build   # 只构建 ui-slots → lib/client.js、lib/store.js
+pnpm --filter @dsh-mini/dsh-client-ui-slots run build   # 只构建 ui-slots → lib/index.js、lib/client.js、lib/store.js
 pnpm --filter @dsh-mini/dsh-host-webserver run build    # 只构建 webserver → lib/index.js
 pnpm --filter @dsh-mini/dsh run build                   # 只构建 CLI → lib/main.js
 ```

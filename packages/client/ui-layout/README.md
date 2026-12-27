@@ -11,6 +11,7 @@
 
 ## 入口与产物
 
+- `main` / `exports["."]` → `lib/index.js`，由 `src/index.ts` 构建（Host 半边是空的 `apply`，让迷你 Loader 按包名加载）；
 - `exports["./client"]` → `lib/client.js`，由 `src/client/index.tsx` 构建。
 
 ## 单独构建
@@ -18,6 +19,8 @@
 ```bash
 pnpm --filter @dsh-mini/dsh-client-ui-layout run build
 ```
+
+输出 `lib/index.js` 和 `lib/client.js`。
 
 ## 依赖
 

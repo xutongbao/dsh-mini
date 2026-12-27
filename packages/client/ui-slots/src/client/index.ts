@@ -29,10 +29,42 @@
  *   4. 浏览器加载 /plugins/ui-slots/client.js 后，执行这句 import，
  *      再请求 http://127.0.0.1:3100/shared/store.js，拿到 createSlotRegistry 函数
  *
- * 为什么要拆成两个文件？
- *   - index.ts 是插件入口，只负责把槽位服务 provide 出去；
- *   - store.ts 是槽位系统的具体实现（declare / register / renderSlot），
- *     单独编译成一份共享代码，由浏览器按 URL 加载，结构对应 DSH 的 packages/client/ui-slots。
+ * ── 为什么要拆成两个文件？──────────────────────────────────────────────
+ *
+ * 1. 职责分开：
+ *    - index.ts（当前文件）是「插件入口」：等 ui-react 提供 react 服务，
+ *      调用 createSlotRegistry(React) 创建槽位记录表，再通过 ctx.provide('slots', ...)
+ *      把服务提供给其他插件；
+ *    - store.ts 是「槽位核心实现」：declare / register / inject / entriesOfSlot / subscribe /
+ *      renderSlot 这些逻辑都在那里；它不依赖 Cordis，只导出一个工厂函数 createSlotRegistry。
+ *
+ * 2. 核心可以被单独共享：
+ *    store.ts 单独编译成 lib/store.js，浏览器通过 /shared/store.js 加载（原因见上面流程）。
+ *    以后如果有其他浏览器插件也要复用槽位相关的工具函数，可以 import 这个稳定地址，
+ *    而不用去导入 /plugins/ui-slots/client.js —— 插件入口的地址在热替换时会变成 ?rev=...
+ *    这种拆分也是对 DSH 的模拟：DSH 的 packages/client/ui-slots 同样把槽位核心实现
+ *    （store.ts / renderer.ts）与对外模块入口分开，核心可被其他模块复用；
+ *    只是 DSH 用浏览器模块表来共享模块，mini 用 /shared/store.js 这个 URL 简化实现。
+ *
+ * 3. 明确「整个页面只有一份槽位记录表」：
+ *    store.ts 导出的是工厂函数：每调用一次 createSlotRegistry(React) 都会新建一份记录表。
+ *    真正调用它的是当前文件 index.ts，而且整个页面只调用一次，再通过 ctx.provide('slots', ...)
+ *    提供给所有插件；其他插件用 ctx.get('slots') 拿到的是同一个对象。
+ *    把实现放在 store.ts、把「创建并注册服务」放在 index.ts，也能提醒大家不要在别的插件里
+ *    再调用 createSlotRegistry 创建第二份互不相通的槽位表。
+ *
+ * 4. 一个取舍（不是 bug）：
+ *    目前 mini 里只有当前文件 index.ts 导入了 '/shared/store.js'，其他插件都是通过
+ *    ctx.get('slots') 使用槽位服务，并没有直接 import 这个共享文件。
+ *    所以从「当前功能必需」的角度看，把 createSlotRegistry 直接写进 index.ts 也能跑通；
+ *    拆开的真正价值是架构对齐和后续扩展。
+ *    代价是：开发时的插件级热替换只监听各插件的 /plugins/<id>/client.js
+ *    （client-hmr 监听的是 client-modules 提供的 manifest.files），
+ *    /shared/store.js 不在这个名单里。因此修改 src/client/store.ts 后：
+ *      - tsdown 会重新生成 lib/store.js；
+ *      - 但插件级热替换不会自动通知浏览器换掉已加载的 store 模块；
+ *      - 通常需要整页刷新，重新加载模块后才能拿到新的 store。
+ *    这是 mini 简化方案的取舍，不是 bug。
  *
  * 这个插件使用 TypeScript（src/client/index.ts）编写，由 tsdown 去掉类型后输出 lib/client.js。
  */

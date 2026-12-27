@@ -1,28 +1,33 @@
 /**
  * Host 入口（Node 进程）：
- *   读取多层补丁 → 得到最终插件行 → 创建 Host 端的 ctx → 启动带有 main 字段的插件。
+ *   读取多层补丁 → 得到最终插件行 → 创建 Host 端 ctx 和迷你 Loader →
+ *   由 Loader 按包名加载每个插件包并启动插件。
  *
- * 只有浏览器端代码的插件（package.json 里没有 main 字段）不会在这里执行；
- * client-modules 会把它们整理成浏览器插件名单，再交给 host-webserver 写进 HTML。
+ * 所有插件包都有 Host 半边入口（src/index.ts）：
+ *   - Host 插件在这里干活，例如 host-webserver、client-modules、client-hmr；
+ *   - 只有浏览器半边的插件导出空的 apply，Host 端什么也不做，
+ *     真正代码由浏览器通过 /plugins/<id>/client.js 加载。
+ * client-modules 从 Loader 已加载的条目里读取 package.json，生成浏览器插件名单，再交给 host-webserver。
  *
  * 这个文件有两种运行方式（和 DSH 一致）：
  *   - 开发（pnpm run dev）：由 nodemon 监听源码变化，用 tsx 直接运行源码 apps/cli/src/main.ts，
- *     Host 插件也加载各自的 src/index.ts，改 Host 代码会自动重启，方便调试；
+ *     迷你 Loader 通过 tsx + tsconfig paths 把插件包名解析到各包的 src/index.ts，改 Host 代码会自动重启；
  *   - 生产（pnpm start）：先由 tsdown 构建成 apps/cli/lib/main.js，
- *     再由 Node 运行构建后的 JS，Host 插件加载各包的 lib/index.js。
+ *     再由 Node 运行构建后的 JS，迷你 Loader 从 bundles/web-app/package.json 按 node_modules 解析到各包的 lib/index.js。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import YAML from 'yaml'
-import { createContext, type PluginScope } from '@dsh-mini/cordis'
-import { applyPatches, findPackage, hostEntryOf, type Patch, type PluginRow } from '@dsh-mini/dsh-app-boot'
+import { createContext } from '@dsh-mini/cordis'
+import { createLoader } from '@dsh-mini/cordis/loader'
+import { applyPatches, type Patch, type PluginRow } from '@dsh-mini/dsh-app-boot'
 
 // 当前文件是 apps/cli/src/main.ts，向上两级就是项目根目录 dsh-mini/
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
 // 当前入口是 .ts（pnpm run dev 用 tsx 运行源码）还是 .js（pnpm start 运行 apps/cli/lib/main.js）：
-// DSH 的源码启动靠 tsx + tsconfig paths 把包名解析到 src，mini 用入口扩展名判断同样的「源码模式」
+// 迷你 Loader 用它决定按包名解析到 src 源码还是 lib 构建产物（对应 DSH 用 tsx + tsconfig paths 的源码启动）
 const fromSource = import.meta.url.endsWith('.ts')
 console.log(`[host] 运行模式：${fromSource ? '源码（tsx 运行 src/*.ts）' : '构建产物（Node 运行 lib/*.js）'}`)
 
@@ -44,48 +49,40 @@ for (const relative of layers) {
   applyPatches(rows, patches, (message) => console.warn(`[${relative}] ${message}`))
 }
 console.log(`[host] 最终插件行：${rows.map((row) => row.id + (row.disabled ? '(禁用)' : '')).join(', ') }`)
-console.log('rows3', rows)
 
-// ── 2. 创建 Host 端的 ctx，并启动每个有 main 字段的插件 ─────────────────
+// ── 2. 创建 Host 端的 ctx 和迷你 Loader，按包名加载所有插件 ─────────────
 const ctx = createContext()
-// 提供 hostRows 服务：client-modules 会 inject: ['hostRows'] 并读取这份最终插件行
-ctx.provide('hostRows', rows)
 
-/** Host 半边插件模块导出的内容 */
-interface HostPluginModule {
-  inject?: string[]
-  apply: (scope: PluginScope, meta?: unknown) => void
-}
+// 迷你 Loader：负责按插件行里的包名解析、import 插件模块，并记录每个插件的 package.json。
+// baseUrl 是解析基准：bundles/web-app/package.json 声明了所有 Web 插件依赖
+// （对应 DSH 从 profile 目录的 node_modules 解析插件包）。
+const loader = createLoader(ctx, {
+  baseUrl: join(rootDir, 'bundles/web-app/package.json'),
+  rootDir,
+  source: fromSource,
+})
 
-for (const row of rows) {
-  if (row.disabled) continue // 被用户层禁用的插件跳过
+// 提供 loader 服务：client-modules 会 inject: ['loader']，从 loader.entries() 读取已加载插件
+ctx.provide('loader', loader)
 
-  // 按包名找到插件包目录和 package.json（从 bundles/web-app/package.json 声明的依赖里解析）
-  const found = findPackage(rootDir, row.name ?? '')
-  if (!found) {
-    console.warn(`[host] 找不到插件包：${row.name}`)
-    continue
-  }
-  const { dir, pkg } = found
-  if (!pkg.main) continue // 没有 main 字段：只有浏览器半边，留给浏览器加载
-
-  // 开发时加载源码 src/index.ts，生产时加载构建产物 lib/index.js
-  let entry = hostEntryOf(pkg, fromSource) ?? pkg.main
-  if (!existsSync(join(dir, entry))) entry = pkg.main // 没有源码入口时退回 package.json 的 main
-
-  // 动态 import 插件的 Host 半边（例如 packages/host/webserver/src/index.ts 或 lib/index.js）
-  const mod = await import(pathToFileURL(join(dir, entry)).href) as HostPluginModule
-
-  // 交给迷你 Cordis 启动：
-  //   inject 来自模块导出；apply 是启动函数；
-  //   meta 把 YAML 里的 config 和项目根目录传给插件
-  ctx.plugin({
-    name: row.name ?? row.id,
-    inject: mod.inject ?? [],
-    apply: mod.apply,
-    meta: { config: row.config ?? {}, rootDir },
-  })
-}
+// ── 注意：Host 服务和所有 Host 插件就是在这里启动的 ────────────────────
+// loader.load(rows) 内部做两件事：
+//   1. 按包名解析并 import 每个插件模块；
+//   2. 按 YAML 顺序调用 ctx.plugin()，依赖的服务齐了就会立刻执行插件的 apply()。
+//
+// 所以这一行执行期间会连锁发生：
+//   - client-modules.apply()：遍历 loader.entries()，提供 browserManifest 服务；
+//   - host-webserver.apply()：拿到 browserManifest 后执行 apply，里面的 server.listen(3100)
+//     让 HTTP 服务真正开始监听（后面没有单独的“启动服务器”代码）；
+//   - client-hmr.apply()：注册 /__hmr 路由并监听插件文件；
+//   - 只有浏览器半边的 ui-* 插件：Host 端加载的是空的 apply()，也会被 Cordis 激活，
+//     但什么都不做，不会在 Node 里执行浏览器代码；它们的 src/client 代码要等浏览器
+//     按 window.__DSH_BOOT__ 请求 /plugins/<id>/client.js 时才会在浏览器里执行。
+//
+// 如果某个插件 inject 的服务还没提供，ctx.plugin() 会先挂起等待，等服务 provide 后再激活。
+// 这一行之所以要 await，是因为第一阶段动态 import() 是异步的；执行完后 Host 服务已经启动，
+// 事件循环会一直运行，直到按 Ctrl+C 或进程被关闭。
+await loader.load(rows)
 
 // ── 3. 退出时清理 ──────────────────────────────────────────────────────
 // 按 Ctrl+C 时调用 ctx.dispose()，它会执行所有插件用 ctx.effect 保存的清理函数
