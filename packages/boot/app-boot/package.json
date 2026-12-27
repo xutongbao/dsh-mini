@@ -2,7 +2,7 @@
   "name": "@dsh-mini/dsh-app-boot",
   "version": "0.1.0",
   "type": "module",
-  "description": "Host 启动辅助：YAML 补丁叠加与按包名解析插件包（对应 DSH packages/boot/app-boot）",
+  "description": "Host 启动辅助：YAML 补丁叠加（对应 DSH packages/boot/app-boot）",
   "scripts": {
     "build": "tsc -b tsconfig.types.json && tsdown"
   },

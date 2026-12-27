@@ -7,17 +7,18 @@
  *   - packages/host/webserver/src/index.ts  → packages/host/webserver/lib/index.js
  *   - packages/client/modules/src/index.ts  → packages/client/modules/lib/index.js
  *   - packages/client/hmr/src/index.ts      → packages/client/hmr/lib/index.js
+ *   - packages/client/ui-<包>/src/index.ts  → 各包的 lib/index.js（只有浏览器半边的插件，Host 入口是空的 apply）
  *   - vendor/cordis/src/index.ts            → vendor/cordis/lib/index.js
+ *   - vendor/cordis/src/loader.ts           → vendor/cordis/lib/loader.js（迷你 Loader）
  *   - apps/cli/src/main.ts                  → apps/cli/lib/main.js
  *
- * 这里只列出要构建的 5 个入口；具体选项在 scripts/tsdown-presets.ts 的 hostBuild 里，
+ * 具体选项在 scripts/tsdown-presets.ts 的 hostBuild 里，
  * 每个包自己的 tsdown.config.ts 也调用同一个 hostBuild，
  * 所以根构建和单包构建（pnpm --filter <包名> run build）的产物完全一致。
  *
  * 和浏览器构建的区别：
  *   - platform: 'node'：Node 环境，node: 开头的内置模块保持外部依赖
- *   - 不设置 unbundle：同一个入口引用的本地相对模块会打进同一个 lib/*.js，
- *     例如 modules 引用的 apps/cli/src/packages.ts 会被打包进 modules/lib/index.js；
+ *   - 不设置 unbundle：同一个入口引用的本地相对模块会打进同一个 lib/*.js；
  *     npm 依赖（yaml）和工作区包（@dsh-mini/*）保持外部依赖
  *   - 不处理 JSX：Host 半边不画界面
  *
@@ -62,6 +63,60 @@ export default defineConfig([
   hostBuild({
     name: 'host-cordis',
     packageDir: join(rootDir, 'vendor/cordis'),
+    source: 'src/index.ts',
+    entryName: 'index',
+  }),
+  hostBuild({
+    name: 'host-cordis-loader',
+    packageDir: join(rootDir, 'vendor/cordis'),
+    source: 'src/loader.ts',
+    entryName: 'loader',
+  }),
+  hostBuild({
+    name: 'host-ui-react',
+    packageDir: join(rootDir, 'packages/client/ui-react'),
+    source: 'src/index.ts',
+    entryName: 'index',
+  }),
+  hostBuild({
+    name: 'host-ui-slots',
+    packageDir: join(rootDir, 'packages/client/ui-slots'),
+    source: 'src/index.ts',
+    entryName: 'index',
+  }),
+  hostBuild({
+    name: 'host-ui-renderer',
+    packageDir: join(rootDir, 'packages/client/ui-renderer'),
+    source: 'src/index.ts',
+    entryName: 'index',
+  }),
+  hostBuild({
+    name: 'host-ui-layout',
+    packageDir: join(rootDir, 'packages/client/ui-layout'),
+    source: 'src/index.ts',
+    entryName: 'index',
+  }),
+  hostBuild({
+    name: 'host-ui-sidebar',
+    packageDir: join(rootDir, 'packages/client/ui-sidebar'),
+    source: 'src/index.ts',
+    entryName: 'index',
+  }),
+  hostBuild({
+    name: 'host-ui-plugin-manager',
+    packageDir: join(rootDir, 'packages/client/ui-plugin-manager'),
+    source: 'src/index.ts',
+    entryName: 'index',
+  }),
+  hostBuild({
+    name: 'host-ui-demo-panel',
+    packageDir: join(rootDir, 'packages/client/ui-demo-panel'),
+    source: 'src/index.ts',
+    entryName: 'index',
+  }),
+  hostBuild({
+    name: 'host-ui-demo-a-panel',
+    packageDir: join(rootDir, 'packages/client/ui-demo-a-panel'),
     source: 'src/index.ts',
     entryName: 'index',
   }),

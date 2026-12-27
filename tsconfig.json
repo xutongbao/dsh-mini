@@ -21,11 +21,26 @@
     // 浏览器环境可用的全局类型：DOM 元素、window、document 等
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     // 按包名引用工作区包时，直接解析到对应包的 src 源码（ESM 显式写 .ts 后缀的扩展名规则）：
-    // tsc、tsx 和 Vite（Vite 侧另外在 vite.config.ts 里配了 resolve.alias）都不用先构建 lib/
+    //   - tsc：类型检查直接读源码；
+    //   - tsx（pnpm run dev）：迷你 Loader 的 import.meta.resolve(包名) 通过这里把插件包名解析到 src/index.ts，
+    //     对应 DSH 用 tsx + tsconfig paths 源码启动 Host 插件；
+    //   - Vite 侧另外在 vite.config.ts 里配了 resolve.alias，不用先构建 lib/
     "paths": {
       "@dsh-mini/cordis": ["./vendor/cordis/src/index.ts"],
+      "@dsh-mini/cordis/loader": ["./vendor/cordis/src/loader.ts"],
       "@dsh-mini/dsh-plugin-types": ["./packages/util/plugin-types/src/index.ts"],
-      "@dsh-mini/dsh-app-boot": ["./packages/boot/app-boot/src/index.ts"]
+      "@dsh-mini/dsh-app-boot": ["./packages/boot/app-boot/src/index.ts"],
+      "@dsh-mini/dsh-host-webserver": ["./packages/host/webserver/src/index.ts"],
+      "@dsh-mini/dsh-client-modules": ["./packages/client/modules/src/index.ts"],
+      "@dsh-mini/dsh-client-hmr": ["./packages/client/hmr/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-react": ["./packages/client/ui-react/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-slots": ["./packages/client/ui-slots/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-renderer": ["./packages/client/ui-renderer/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-layout": ["./packages/client/ui-layout/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-sidebar": ["./packages/client/ui-sidebar/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-plugin-manager": ["./packages/client/ui-plugin-manager/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-demo-panel": ["./packages/client/ui-demo-panel/src/index.ts"],
+      "@dsh-mini/dsh-client-ui-demo-a-panel": ["./packages/client/ui-demo-a-panel/src/index.ts"]
     }
   },
   // 检查所有 TypeScript 源码：CLI、网页外壳、插件包、公共类型、Cordis 和构建脚本

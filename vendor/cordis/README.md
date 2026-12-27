@@ -1,8 +1,10 @@
 # @dsh-mini/cordis
 
-迷你 Cordis：Host 和浏览器共用的轻量插件/服务框架（对应 DSH 的 `@deepseek-ai/cordis`）。
+迷你 Cordis：Host 和浏览器共用的轻量插件/服务框架（对应 DSH 的 `@deepseek-ai/cordis`），另外在 `@dsh-mini/cordis/loader` 子路径里提供一个 Host 专用的迷你 Loader（对应 DSH 的 `@deepseek-ai/cordis-plugin-loader`）。
 
 ## 职责
+
+### `@dsh-mini/cordis`（`src/index.ts`，Host 和浏览器共用）
 
 用「共享服务 + 依赖注入」管理插件，插件之间不互相 import：
 
@@ -13,9 +15,29 @@
 - `scope.effect(fn, label)`：登记收尾函数，插件停用时按相反顺序执行；
 - `ctx.dispose()`：停用所有插件并清空服务表。
 
+### `@dsh-mini/cordis/loader`（`src/loader.ts`，只给 Host 用）
+
+迷你 Loader 负责「按插件行里的包名加载 Host 插件」：
+
+- `createLoader(ctx, { baseUrl, rootDir, source })`：创建 Loader；
+  - `baseUrl`：解析基准文件，mini 传 `bundles/web-app/package.json`（对应 DSH 里 Loader tree 的 `baseUrl`）；
+  - `rootDir`：放进插件 `meta.rootDir`；
+  - `source`：`true` 表示源码模式（tsx 运行），让包名通过根 `tsconfig.json` 的 `paths` 解析到各包 `src/index.ts`；`false` 表示产物模式，用 `createRequire(baseUrl).resolve(包名)` 从 `bundles/web-app` 的依赖里按 `node_modules` 解析到各包 `lib/index.js`。
+- `loader.load(rows)`：分两阶段加载：
+  1. 逐行按包名解析模块 URL、`import` 模块、从模块文件所在目录向上找最近的 `package.json`（要求 `name` 等于包名），生成 entry；禁用或加载失败的行跳过；
+  2. 把准备好的模块交给 `ctx.plugin()` 启动，注入 `meta: { config, rootDir }`；
+- `loader.entries()`：返回所有已加载插件的 entry，包含 `id`、`options.name`、`options.config`、`baseUrl`、`moduleUrl`、`packageDir`、`packageJson`、`handle`。
+
+两阶段的原因：`client-modules` 激活时会遍历 `loader.entries()` 生成浏览器名单，所以先把所有插件行都解析进 entries，再开始启动插件。
+
 ## 入口与产物
 
-- `main` / `exports["."]` → `lib/index.js`，由 `src/index.ts` 构建。
+| 入口 | 产物 | 说明 |
+| --- | --- | --- |
+| `main` / `exports["."]` | `lib/index.js` | `createContext`，Host 和浏览器共用 |
+| `exports["./loader"]` | `lib/loader.js` | Host 专用迷你 Loader，使用 Node 内置的 `fs` / `module` / `path` / `url` |
+
+`src/index.ts` 不重新导出 `loader.ts`，这样浏览器打 `boot.ts` 时不会把 Node 内置模块带进浏览器包。
 
 ## 单独构建
 
@@ -23,17 +45,22 @@
 pnpm --filter @dsh-mini/cordis run build
 ```
 
+输出 `lib/index.js` 和 `lib/loader.js`。
+
 ## 依赖
 
-无外部依赖（纯 TypeScript 实现）。
+`src/index.ts` 无外部依赖（纯 TypeScript 实现）；`src/loader.ts` 只用 Node 内置模块 `node:fs`、`node:module`、`node:path`、`node:url`。
 
 ## 实现要点
 
 - 服务表、等待列表和插件控制对象是 `createContext()` 闭包里的共享数据；
 - `flush()` 用 `while + changed` 循环和 `flushing` 标记，处理「任务执行时又 provide 新服务」的连锁激活；
-- 每个插件的清理函数保存在自己的 `cleanups` 数组里，停用时逐个 `pop()` 执行。
+- 每个插件的清理函数保存在自己的 `cleanups` 数组里，停用时逐个 `pop()` 执行；
+- Loader 的包目录不是猜出来的：源码模式 `moduleUrl` 指向 `src/index.ts`，产物模式指向 `lib/index.js`，再向上找到包名匹配的 `package.json`（对应 DSH 的 `nearestPackage`）。
 
 ## 已知限制
 
 - 只支持同步 `effect`，不支持 async、生成器、dispose 异步等待；
-- 没有 DSH 真实 Cordis 的事件、生命周期钩子、realm/isolate 等能力。
+- 没有 DSH 真实 Cordis 的事件、生命周期钩子、realm/isolate 等能力；
+- 迷你 Loader 只在启动时加载一次，不支持运行时热增删插件、模块解析钩子或 profile 目录；
+- Loader 只负责按包名加载，不解析包内子路径；`client-modules` 的浏览器入口由各包 `exports["./client"]` 决定。

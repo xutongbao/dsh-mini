@@ -11,6 +11,7 @@
 
 | 源码 | 产物 | 浏览器运行时地址 |
 | --- | --- | --- |
+| `src/index.ts` | `lib/index.js` | Host 半边（空的 `apply`，让迷你 Loader 按包名加载） |
 | `src/client/index.ts` | `lib/client.js` | `/plugins/ui-slots/client.js` |
 | `src/client/store.ts` | `lib/store.js` | `/shared/store.js` |
 
@@ -22,7 +23,7 @@
 pnpm --filter @dsh-mini/dsh-client-ui-slots run build
 ```
 
-`tsdown.config.ts` 配置了两个入口，产出 `lib/client.js` 和 `lib/store.js`。
+`tsdown.config.ts` 配置了三个入口，产出 `lib/index.js`、`lib/client.js` 和 `lib/store.js`。
 
 ## 依赖
 
