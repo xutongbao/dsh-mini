@@ -1,6 +1,25 @@
 /**
  * 迷你 Loader：按插件行里的包名加载 Host 插件（对应 DSH 的 @deepseek-ai/cordis-plugin-loader）。
  *
+ * ── 新手对照：普通 SPA 和 dsh-mini 怎么找模块？────────────────────────
+ * 普通 SPA（Vite + React）：
+ *   - 代码里写 import App from './App' 或 import React from 'react'；
+ *   - Vite 在「构建时」把这些 import 解析好：相对路径读项目文件，包名读 node_modules
+ *     （node_modules 里的第三方包是 pnpm/npm 从 npm registry 下载来的）；
+ *   - 最终打成一个或几个 JS 文件，浏览器只加载这些打包产物，运行时不再按包名找东西。
+ *
+ * dsh-mini（和 DSH）：
+ *   - 插件不是在 main.ts 里静态 import 的，而是写在 YAML 插件行里，只有「包名」；
+ *   - Host 是 Node 进程，加载插件发生在「运行时」：Loader 拿到包名后，
+ *     用 import.meta.resolve（源码模式）或 createRequire(baseUrl).resolve（产物模式）找到模块文件，
+ *     再 await import(moduleUrl) 执行它；
+ *   - 「只在 workspace 内部按包名解析」的意思是：dsh-mini 没有把插件包发布到 npm，
+ *     而是依赖 pnpm workspace：pnpm install 时会根据 bundles/web-app/package.json 的
+ *     "workspace:*" 把本仓库的 packages/... 链接到 bundles/web-app/node_modules；
+ *     所以 Node 按包名找 @dsh-mini/... 时，找到的是本仓库自己的包目录（或 tsconfig paths
+ *     映射到的 src），而不是从 npm 下载的包。它模拟了 DSH 从 profile 的 node_modules
+ *     解析已安装插件的方式。
+ *
  * 和 DSH 一样，加载插件靠的是「包名 + 解析基准 baseUrl」：
  *   1. 先把包名解析成模块文件 URL：
  *        - 源码模式（pnpm run dev 用 tsx 运行）：tsx 读取根 tsconfig 的 paths，
@@ -82,7 +101,12 @@ export interface LoaderEntry {
 
 /** 创建 Loader 时的参数 */
 export interface LoaderOptions {
-  /** 解析基准文件：Node 从它所在目录开始查找 node_modules（对应 DSH 里 Loader tree 的 baseUrl） */
+  /**
+   * 解析基准文件：Node 从它所在目录开始查找 node_modules（对应 DSH 里 Loader tree 的 baseUrl）。
+   * dsh-mini 传的是 bundles/web-app/package.json；它 dependencies 里的包都用 "workspace:*" 声明，
+   * pnpm install 后会在 bundles/web-app/node_modules 建链接指向本仓库的 packages/...（不是从 npm 下载），
+   * 所以这里解析到的都是 workspace 内部的包。
+   */
   baseUrl: string
   /** 项目根目录，启动插件时放进 meta.rootDir */
   rootDir: string
@@ -145,6 +169,10 @@ interface PreparedPlugin {
  * 写法上的 `if (source) return A` 等价于 `if (source) { return A }`：
  * 单行 if 没有写花括号，return 和条件写在同一行。
  * 这里特意拆成两段写，方便对照上面两条解析路径。
+ *
+ * 注意：两条路径解析的都是「本仓库 workspace 内的包」。
+ * mini 没有把 @dsh-mini/* 发布到 npm，只是用 pnpm workspace 的链接和 tsconfig paths
+ * 把仓库里的包名映射到源码或构建产物，用来模拟 DSH 从 npm 安装插件后的解析结果。
  */
 function resolveModuleUrl(name: string, baseUrl: string, source: boolean): string {
   if (source) {

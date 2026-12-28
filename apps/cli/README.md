@@ -7,7 +7,7 @@ Host 进程的启动入口：读取 YAML 补丁得到最终插件行，再用迷
 1. 读取 `bundles/base/cordis.patch.yml` → `bundles/web-app/cordis.patch.yml` → `profiles/web/cordis.patch.yml`，按层应用补丁（`insert` 插入行、按 `id` 覆盖配置、`disabled` 禁用）；
 2. 通过工作区包 `@dsh-mini/dsh-app-boot` 使用迷你补丁算法（`packages/boot/app-boot/src/patch.ts`）；
 3. 创建 `ctx` 和迷你 Loader（`createLoader`，来自 `@dsh-mini/cordis/loader`）：
-   - 解析基准 `baseUrl` 为 `bundles/web-app/package.json`（声明了所有 Web 插件依赖）；
+   - 解析基准 `baseUrl` 为 `bundles/web-app/package.json`（声明了所有 Web 插件依赖，且都是 `"workspace:*"`，由 pnpm install 链接到本仓库的包，不是从 npm 下载的；普通 SPA 则是 Vite 在构建时解析 `import` 并打包）；
    - 提供 `loader` 服务，再 `await loader.load(rows)` 按包名加载每个插件包；
    - Host 插件执行自己的 Host 半边；只有浏览器半边的插件加载空的 Host 入口（`apply` 什么也不做）。
 4. `client-modules` 从 `loader.entries()` 读取已加载插件和 `package.json`，生成浏览器名单交给 `host-webserver`。

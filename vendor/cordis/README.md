@@ -30,6 +30,8 @@
 
 两阶段的原因：`client-modules` 激活时会遍历 `loader.entries()` 生成浏览器名单，所以先把所有插件行都解析进 entries，再开始启动插件。
 
+新手对照：普通 SPA 由 Vite 在**构建时**解析 `import` 并打包，浏览器运行时不再按包名找模块；Loader 是 Host 在**运行时**按 YAML 插件行里的包名解析模块。mini 的解析只发生在 workspace 内部：`bundles/web-app/package.json` 里的 `"workspace:*"` 依赖由 pnpm install 链接到本仓库的 `packages/...`（开发模式则通过根 `tsconfig.json` 的 `paths` 直接指到各包 `src/index.ts`），不会从 npm 下载包，用来模拟 DSH 从 profile 的 `node_modules` 加载 npm 插件。
+
 ## 入口与产物
 
 | 入口 | 产物 | 说明 |
