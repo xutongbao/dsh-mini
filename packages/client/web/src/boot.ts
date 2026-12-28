@@ -15,6 +15,15 @@
  *       ...
  *     ]
  *   }
+ *
+ * ── 新手对照：普通 SPA 和这里加载页面代码的方式有什么不同？─────────────
+ * 普通 SPA：页面组件在构建时就被 Vite 打进 dist/assets/index-xxx.js，浏览器加载这个文件，
+ *   运行时不再按包名找模块，也不需要额外请求页面组件文件。
+ * 这里：boot.ts 自己会被 Vite 打进页面外壳，但它启动后会读取 window.__DSH_BOOT__，
+ *   再按 URL 动态 import('/plugins/<id>/client.js') 逐个加载插件；
+ *   这些 URL 由 Host 的 host-webserver 映射到本仓库各插件包的 lib/client.js
+ *   （路径来自 pnpm workspace 链接的包目录，不是 npm 下载的包）。
+ *   所以浏览器里没有「按 npm 包名解析模块」这一步，只有普通的 HTTP URL 请求。
  */
 import { createContext } from '@dsh-mini/cordis'
 // 类型导入：引入 ui-renderer 的模块增强，让 scope.get('uiRenderer') 有正确类型

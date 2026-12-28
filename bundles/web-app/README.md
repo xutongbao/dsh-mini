@@ -7,6 +7,14 @@ Web 应用插件组合包（对应 DSH `packages/bundle/web-app` 的精简版）
 - `cordis.patch.yml`：Web 层插件清单，覆盖基础层配置并插入 Host / 浏览器插件；
 - `package.json` 的 `dependencies`：声明这个 Web 应用用到的所有插件包（`workspace:*`）。pnpm install 后这些包会链接到 `bundles/web-app/node_modules`，迷你 Loader（`@dsh-mini/cordis/loader`）在产物模式下从 `bundles/web-app/package.json` 出发按包名解析插件包，和 DSH 从 profile 的 `node_modules` 解析插件一致。
 
+### 新手对照：这里的依赖为什么不是从 npm 下载的？
+
+普通 SPA 的 `package.json` 里写 `"react": "^19.x"`，`pnpm install` 会去 npm 下载 react 到 `node_modules`；代码里的 `import React from 'react'` 在构建时由 Vite 解析。
+
+这里每一项依赖都写成 `"workspace:*"`，意思是「使用同一个 pnpm workspace 里的本仓库包」。`pnpm install` 不会访问 npm 下载它们，而是在 `bundles/web-app/node_modules/@dsh-mini/...` 建一个指向 `packages/...` 的链接（符号链接）。所以迷你 Loader 按包名解析时，找到的都是本仓库自己的包目录和构建产物；这模拟了 DSH 里「profile 的 node_modules 中安装了 npm 插件包」的结果。
+
+开发模式（`pnpm run dev`）连这个链接都不经过：tsx 直接读根 `tsconfig.json` 的 `paths`，把包名映射到各包的 `src/index.ts`。
+
 ## 使用
 
 新增 Web 插件时：

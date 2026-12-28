@@ -88,6 +88,60 @@ Host  ── 迷你 Loader 按包名加载所有插件（记录 package.json 到
 - `exports["./client"]`：浏览器半边文件，由 `host-webserver` 通过 `/plugins/<id>/client.js` 提供给浏览器；
 - `mini.toggleable`：是否允许在「插件」页面启停，并出现在页面里的插件管理列表。
 
+### 为什么插件包也要发布到 npm？
+
+DSH 里像 `ui-sidebar` 这样的浏览器插件包，并不是只给自己仓库内部用的，它们在 npm 上都有对应的包，例如：
+
+<https://www.npmjs.com/package/@deepseek-ai/dsh-client-ui-sidebar>
+
+原因是 DSH 用「npm 包名」作为插件的坐标：
+
+1. **用户用 npm 安装 DSH 时，插件文件要从 npm 下载**
+   - 用户执行 `npx @deepseek-ai/dsh web`，npm 会安装 CLI 包 `@deepseek-ai/dsh`；
+   - CLI 依赖 web bundle `@deepseek-ai/dsh-web-app`，bundle 的 `dependencies` 里列着 `@deepseek-ai/dsh-client-ui-sidebar`、`@deepseek-ai/dsh-client-ui-layout` 等插件包；
+   - bundle 的 `cordis.patch.yml` 里写的是插件包名：
+     ```yaml
+     - id: ui-sidebar
+       name: '@deepseek-ai/dsh-client-ui-sidebar'
+     ```
+   - 运行时 Loader 按这个包名从 `node_modules` 找到插件包，读取它的 `package.json`、Host 入口和浏览器入口 `lib/client.js`。如果插件包不在 npm 上，npm 安装出来的 DSH 就找不到这些文件。
+
+2. **插件可以按 profile 从 npm 安装和升级**
+   - DSH 提供 `dsh plugin --profile <名字> add <包名>`，本质是在 profile 目录里执行 pnpm 添加 npm 包；
+   - 官方 bundle 和第三方插件都通过包名从 registry 解析，所以每个插件包都需要能单独从 npm 安装。
+
+3. **第三方插件开发需要引用官方包的类型**
+   - 浏览器插件通过 `import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'` 这样的语句获得 Cordis 服务类型（模块增强）；
+   - 外部插件作者会把这些官方包写进自己的 `devDependencies`，从 npm 获取 `.d.ts` 类型声明，所以发布的包里会带上 `lib/types/**/*.d.ts` 和 `src`。
+
+4. **npm 的安装单位是单个包**
+   - 运行时按包名解析每个插件，所以 web bundle 依赖的整组插件包都必须分别存在于 npm；
+   - DSH 的发布脚本会把同一套包用同一个版本号、按「被依赖的先发」的顺序一起发布，让它们作为一个整体版本演进，而不是每个 UI 插件各自独立发版。
+
+所以发布 `ui-sidebar` 这类包，主要不是让人单独 `npm install` 它来当库用，而是因为**插件系统以 npm 包名寻找插件，npm 安装、profile 安装和类型依赖都要求插件包在 npm 上**。
+
+dsh-mini 目前只在 workspace 内部按包名解析，并没有真正发布到 npm；但各插件包都保留了和 DSH 对齐的结构（`name`、`exports` 的 `./client` 子路径、`files` 包含 `lib/*.js`、`lib/types/**/*.d.ts` 和 `src`、`publishConfig.access: "public"`），方便对照学习，也方便以后演练打包发布（见 [doc/33-第22批-打包与发布演练.md](doc/33-第22批-打包与发布演练.md)）。
+
+#### 新手对照：只在 workspace 内部按包名解析是什么意思？
+
+如果你只写过普通 SPA，可以先这样对比：
+
+- **普通 SPA（Vite + React）**
+  1. 在 `src/main.tsx` 里写 `import App from './App'`，Vite 在**构建时**就去读项目里的 `./App.tsx`；
+  2. 写 `import React from 'react'`，Vite 在构建时去 `node_modules` 里找 `react`，这个包是 `pnpm add` 时从 npm 下载的；
+  3. 所有代码会被打成一个或几个 JS 文件（例如 `dist/assets/index-xxx.js`），浏览器只加载这些打包产物；
+  4. 浏览器运行时不会去「按包名找模块」，页面里有哪些组件在打包时就已经固定了。
+
+- **dsh-mini（和 DSH）**
+  1. 有哪些插件不是写死在 `main.tsx` 的 `import` 里，而是写在 YAML 插件清单中，每行只写**包名**，例如 `@dsh-mini/dsh-client-ui-layout`；
+  2. Host 启动后，迷你 Loader 在**运行时**按包名找模块：
+     - 开发模式（`pnpm run dev`）：tsx 读取根 `tsconfig.json` 的 `paths`，把包名直接映射到本仓库的 `packages/.../src/index.ts`；
+     - 生产模式（`pnpm start`）：Node 从 `bundles/web-app/package.json` 出发，按 `node_modules` 查找规则找到对应包的 `lib/index.js`；
+  3. 「**只在 workspace 内部**」是说：mini 没有把 `@dsh-mini/*` 这些包发布到 npm，而是利用 pnpm workspace —— `pnpm install` 时 pnpm 会根据各 `package.json` 里的 `"workspace:*"` 把本仓库的包目录链接进 `node_modules`（例如 `bundles/web-app/node_modules/@dsh-mini/dsh-client-ui-layout` 指向 `packages/client/ui-layout`）。所以 Node 按包名解析到的始终是本仓库里的包，不会去 npm 下载；
+  4. 浏览器端同样不按 npm 包名找代码：Host 的 `client-modules` 根据 Loader 记下的包目录，把每个插件的 `lib/client.js` 映射成 `/plugins/<id>/client.js`；浏览器里的 `boot.ts` 只请求这些 URL，共享 React 也是通过 `/assets/react.js` 这样的地址提供。
+
+这样做是为了对齐 DSH 的插件方式：DSH 正式发布后插件包在 npm 上，profile 的 `node_modules` 里是真正从 npm 安装的包；mini 用一个仓库 + pnpm workspace 链接来模拟这个结果，方便本地学习。
+
 ## 常用命令
 
 | 命令 | 说明 |
@@ -205,6 +259,7 @@ pnpm --filter @dsh-mini/dsh-web-frontend run build       # apps/web/dist
 - 开发/生产模式由入口扩展名（`.ts` / `.js`）判断，分别走 tsx + `tsconfig` 的 `paths` 和 `createRequire(baseUrl).resolve`；DSH 通过 tsx + profile-resolution 的解析钩子统一处理。
 - 热替换用 `fs.watch` + SSE，只对面板插件做局部替换；DSH 使用 stat 轮询 + Remote/WebSocket 流，支持所有插件替换和模块图同步。
 - 构建上 tsdown 直接从 `src/*.ts` 产出 `lib/*.js`；DSH 先由 tsc 输出 `lib/types/*.js` 再打包。
+- mini 的包目前只在 workspace 内使用，没有真正发布到 npm；DSH 的每个非 `private` 包都会按依赖顺序发布到 npm（原因见上面「为什么插件包也要发布到 npm？」）。
 - 只保留最小的 Cordis 服务注入、槽位系统和 React 渲染，省略了多语言、Session、权限、Remote API、样式系统等能力。
 
 ## 学习与参考

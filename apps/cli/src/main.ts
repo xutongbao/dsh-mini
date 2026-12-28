@@ -53,9 +53,30 @@ console.log(`[host] 最终插件行：${rows.map((row) => row.id + (row.disabled
 // ── 2. 创建 Host 端的 ctx 和迷你 Loader，按包名加载所有插件 ─────────────
 const ctx = createContext()
 
+// ── 新手对照：为什么插件要靠包名找，而不是像 SPA 一样直接 import？──────
+// 普通 SPA（Vite + React）：
+//   - src/main.tsx 里写 import App from './App' 和 import React from 'react'；
+//   - Vite 在「构建时」解析这些 import：相对路径读项目文件，npm 包名读 node_modules
+//     （里面的第三方包是 pnpm/npm 从 npm registry 下载的）；
+//   - 最后打成一个/几个 JS 文件，浏览器只加载打包产物，运行时不再按包名找模块。
+//
+// dsh-mini（和 DSH）：
+//   - 页面由哪几个插件组成不写死在 import 里，而是写在 YAML 插件清单里，每行只有包名，
+//     例如 '@dsh-mini/dsh-client-ui-layout'；
+//   - Host 启动后，下面的 Loader 在「运行时」按包名找到插件包，再动态 import 它的 Host 入口。
+//
+// 这里的「只在 workspace 内部按包名解析」是指：
+//   - mini 没有把 @dsh-mini/* 这些包发布到 npm；
+//   - pnpm install 时，pnpm 根据 bundles/web-app/package.json 里的 "workspace:*"
+//     把本仓库 packages/... 的包目录链接到 bundles/web-app/node_modules（符号链接）；
+//   - 所以 Node 按包名查找时，找到的始终是本仓库自己的包，不会去 npm 下载；
+//   - 开发模式更进一步：tsx 通过根 tsconfig.json 的 paths 直接把包名映射到各包 src/index.ts。
+// 这样模拟 DSH 里「profile 的 node_modules 中安装了 npm 插件包」的结果。
+
 // 迷你 Loader：负责按插件行里的包名解析、import 插件模块，并记录每个插件的 package.json。
 // baseUrl 是解析基准：bundles/web-app/package.json 声明了所有 Web 插件依赖
 // （对应 DSH 从 profile 目录的 node_modules 解析插件包）。
+// 注意这里传的是 package.json 文件的完整路径，不是目录：Node 会从该文件所在目录开始找 node_modules。
 const loader = createLoader(ctx, {
   baseUrl: join(rootDir, 'bundles/web-app/package.json'),
   rootDir,

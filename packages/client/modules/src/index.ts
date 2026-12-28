@@ -23,6 +23,16 @@
  *     plugins: [{ id, name, url, toggleable }, ...], // 会写进 window.__DSH_BOOT__
  *     files:   Map<id, 文件的绝对路径>                // host-webserver 根据 id 读取 client.js
  *   }
+ *
+ * ── 新手对照：浏览器这边也不按 npm 包名加载 ─────────────────────────
+ * 普通 SPA 是 Vite 在构建时把所有页面组件打进 dist/assets/index-xxx.js，浏览器加载一个文件。
+ * 这里浏览器插件是在运行时按 URL 一个个加载的：
+ *   - 本文件运行在 Host（Node）里，通过 loader.entries() 拿到每个插件包的真实目录 packageDir；
+ *   - 从 package.json 读 exports["./client"]（一般是 ./lib/client.js），拼成磁盘绝对路径放进 manifest.files；
+ *   - 写给浏览器的是 URL /plugins/<id>/client.js，host-webserver 收到请求后按 id 找到磁盘文件返回；
+ *   - 浏览器 boot.ts 只认这个 URL，不认识 @dsh-mini/... 这些包名，也不会去 node_modules 找包。
+ * 这些 packageDir 是迷你 Loader 在 workspace 内部按包名解析出来的（pnpm workspace 链接），
+ * 没有经过 npm 下载；对应 DSH 的 client-modules 把 npm 安装好的插件入口暴露给浏览器。
  */
 import { join } from 'node:path'
 import type { PluginScope } from '@dsh-mini/cordis'

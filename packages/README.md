@@ -6,6 +6,7 @@
 - 包名统一用 `@dsh-mini/dsh-*`（`vendor/cordis` 用 `@dsh-mini/cordis`）；
 - 浏览器半边源码在 `src/client/index.ts(x)`，Host 半边源码在 `src/index.ts`；
 - 只有浏览器半边的 `ui-*` 插件也有一个空的 Host 入口 `src/index.ts`（`apply` 什么也不做），生产时构建成 `lib/index.js`，让迷你 Loader 能按包名加载每个插件包（和 DSH 一致）；
+- 所有包都在同一个 pnpm workspace 里：`package.json` 里的 `"workspace:*"` 表示引用本仓库的包，`pnpm install` 只在 `node_modules` 里建链接，不会从 npm 下载；所以 dsh-mini 的「按包名解析」只发生在 workspace 内部（和普通 SPA 构建时解析的对比见根 [README.md](../README.md) 的「新手对照」）；
 - 服务类型由提供服务的包自己声明：在 `src/client/index.ts(x)`（或 `packages/client/web/src/services.ts`）里导出服务接口，并用 `declare module '@dsh-mini/cordis'` 增强 `ServiceMap`；使用方通过 `import type {} from '<提供服务的包>/client'` 引入类型（和 DSH 用模块增强给 Cordis 的 `Context` 增加服务属性一致）。
 
 ## client/ —— 浏览器侧

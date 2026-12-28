@@ -10,6 +10,13 @@
  *
  * 浏览器端的插件文件不是在这里执行的，而是作为普通文件通过 HTTP 发给浏览器去 import。
  * 所有发给浏览器的都是普通 JS：TS 源码已经在 tsdown / Vite 构建时去掉了类型。
+ *
+ * ── 新手对照 ─────────────────────────────────────────────────────────
+ * 普通 SPA 里，Vite 构建时把页面组件都打进 dist，浏览器只请求 /assets/index-xxx.js；
+ * 浏览器运行时不会按包名找模块。
+ * dsh-mini 的页面由插件组成：浏览器请求 /plugins/<id>/client.js 时，Host 才按 id
+ * 从 client-modules 记录的 workspace 插件包目录读取 lib/client.js 返回。
+ * 所以这里多了「按插件 id 找文件」的路由；浏览器只认 URL，不认 @dsh-mini/... 包名。
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -131,7 +138,9 @@ export function apply(ctx: PluginScope, { config, rootDir }: WebServerMeta) {
       }
 
       // ── 情况 2：请求插件文件 /plugins/<id>/client.js ───────────────
-      // 浏览器的 boot.ts 执行 import('/plugins/ui-slots/client.js') 时会请求这里
+      // 浏览器的 boot.ts 执行 import('/plugins/ui-slots/client.js') 时会请求这里。
+      // 这个 URL 不是普通 SPA 里 Vite 打出来的固定 bundle，而是每个插件包单独的 lib/client.js；
+      // client-modules 已经从迷你 Loader 的解析结果里记下了每个插件包的磁盘目录，这里按 id 取用。
       if (pathname.startsWith('/plugins/') && pathname.endsWith('/client.js')) {
         // 从路径里取出插件 id。
         // slice(开始位置, 结束位置)：从 '/plugins/' 之后截到最后一个 '/client.js' 之前；

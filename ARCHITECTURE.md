@@ -162,6 +162,16 @@ await loader.load(rows)
 
 `client-modules` 因此不需要自己找包：它直接读取 `entry.packageJson` 的 `dsh.client`，用 `entry.packageDir` 拼出浏览器文件路径，生成 `browserManifest` 服务。
 
+#### 新手对照：和普通 SPA 的模块解析有什么不同？
+
+| | 普通 SPA | dsh-mini（和 DSH） |
+| --- | --- | --- |
+| 模块什么时候解析 | Vite 在**构建时**解析 `import`，打成一个/几个 JS 文件 | Host 在**运行时**由迷你 Loader 按插件行里的包名解析 |
+| 包从哪里来 | `pnpm add` 从 npm registry 下载到 `node_modules` | mini 没有发布到 npm：pnpm workspace 用 `"workspace:*"` 在 `node_modules` 建链接，指向本仓库的 `packages/...`（模拟 DSH 从 npm 安装插件后的结果） |
+| 浏览器加载什么 | `dist/assets/index-xxx.js` 一个打包文件 | `boot.ts` 按 `window.__DSH_BOOT__` 的 URL 逐个请求 `/plugins/<id>/client.js`，Host 从 workspace 插件包的 `lib/client.js` 读取返回 |
+
+所以「只在 workspace 内部按包名解析」说的是 Host 端：从 `bundles/web-app/package.json`（或开发模式的 `tsconfig.json` `paths`）找到的 `@dsh-mini/*` 都是本仓库内的包，没有经过 npm registry；浏览器端则只认 `/plugins/<id>/client.js` 这样的 URL，根本不认识 npm 包名。
+
 ### 4. 槽位：界面拼图
 
 实现在 `packages/client/ui-slots/src/client/store.ts`：
@@ -241,6 +251,9 @@ A：没有 URL 路由。主区域切换就是 `layout` 的当前面板 id 变化
 
 **Q：为什么不把所有插件都 import 到 `main.js` 里？**
 A：插件是「按名单开业」的：加一行 YAML 就多一个插件，删一行就少一个，宿主代码不用改。Loader 按包名加载插件，浏览器端再按名单动态 import `client.js`。
+
+**Q：「只在 workspace 内部按包名解析」是什么意思？**
+A：普通 SPA 用相对路径或 npm 包名写 `import`，由 Vite 在构建时处理；dsh-mini 是 Host 运行时由 Loader 按 YAML 里的包名找模块。mini 没有把 `@dsh-mini/*` 发给 npm，而是靠 pnpm workspace 的 `"workspace:*"` 在 `bundles/web-app/node_modules` 建链接（开发模式则用 `tsconfig.json` 的 `paths` 直接指向 `src/index.ts`），所以解析到的都是本仓库内的包。详见 [README.md](README.md) 的「新手对照」。
 
 **Q：为什么改完代码刷新就能看到？**
 A：`host-webserver` 每次都从磁盘读 `exports["./client"]` 指向的文件和静态资源，而且响应带 `cache-control: no-store`。用 `pnpm run dev` 时 tsdown / Vite 会自动重建，`client-hmr` 再通过 SSE 通知浏览器；Host 源码改动由 nodemon 自动重启。
