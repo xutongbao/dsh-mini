@@ -72,6 +72,10 @@ const ctx = createContext()
 //   - 所以 Node 按包名查找时，找到的始终是本仓库自己的包，不会去 npm 下载；
 //   - 开发模式更进一步：tsx 通过根 tsconfig.json 的 paths 直接把包名映射到各包 src/index.ts。
 // 这样模拟 DSH 里「profile 的 node_modules 中安装了 npm 插件包」的结果。
+// 补充：package.json 里的 workspace 协议本地效果一样，发布时才有区别——
+//   workspace:* 变成精确版本（如 "0.1.0"），workspace:~ 变成范围（如 "~0.1.0"）；
+//   mini 里引用 @dsh-mini/cordis 用 workspace:~，其他 @dsh-mini/dsh-* 包用 workspace:*，
+//   对应 DSH 的 vendor 系列与 dsh 系列。详见 doc/37-pnpm-workspace协议新手教程.md。
 
 // 迷你 Loader：负责按插件行里的包名解析、import 插件模块，并记录每个插件的 package.json。
 // baseUrl 是解析基准：bundles/web-app/package.json 声明了所有 Web 插件依赖

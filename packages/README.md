@@ -6,7 +6,7 @@
 - 包名统一用 `@dsh-mini/dsh-*`（`vendor/cordis` 用 `@dsh-mini/cordis`）；
 - 浏览器半边源码在 `src/client/index.ts(x)`，Host 半边源码在 `src/index.ts`；
 - 只有浏览器半边的 `ui-*` 插件也有一个空的 Host 入口 `src/index.ts`（`apply` 什么也不做），生产时构建成 `lib/index.js`，让迷你 Loader 能按包名加载每个插件包（和 DSH 一致）；
-- 所有包都在同一个 pnpm workspace 里：`package.json` 里的 `"workspace:*"` 表示引用本仓库的包，`pnpm install` 只在 `node_modules` 里建链接，不会从 npm 下载；所以 dsh-mini 的「按包名解析」只发生在 workspace 内部（和普通 SPA 构建时解析的对比见根 [README.md](../README.md) 的「新手对照」）；
+- 所有包都在同一个 pnpm workspace 里：`package.json` 里的 `"workspace:*"`（dsh 系列内部包，发布时转成精确版本）或 `"workspace:~"`（对 vendor 包 `@dsh-mini/cordis`，和 DSH 一样发布时转成 `~0.1.0` 范围）表示引用本仓库的包，`pnpm install` 只在 `node_modules` 里建链接，不会从 npm 下载；所以 dsh-mini 的「按包名解析」只发生在 workspace 内部（和普通 SPA 构建时解析的对比见根 [README.md](../README.md) 的「新手对照」，workspace 协议详解见 [doc/37-pnpm-workspace协议新手教程.md](../doc/37-pnpm-workspace协议新手教程.md)）；
 - 服务类型由提供服务的包自己声明：在 `src/client/index.ts(x)`（或 `packages/client/web/src/services.ts`）里导出服务接口，并用 `declare module '@dsh-mini/cordis'` 增强 `ServiceMap`；使用方通过 `import type {} from '<提供服务的包>/client'` 引入类型（和 DSH 用模块增强给 Cordis 的 `Context` 增加服务属性一致）。
 
 ## client/ —— 浏览器侧
@@ -61,4 +61,4 @@ pnpm run build:host      # 所有 Host 半边 + CLI
 pnpm run build:web       # 网页外壳（apps/web/dist）
 ```
 
-每个包的 `build` 脚本先执行 `tsc -b tsconfig.types.json` 生成 `lib/types/**/*.d.ts`，再执行 `tsdown`（`@dsh-mini/dsh-client-web` 只生成 `services` 的类型声明，网页外壳仍由 `apps/web` 的 Vite 打包）。构建选项共用 `scripts/tsdown-presets.ts` 里的 `browserBuild` / `hostBuild` 预设，单包构建和根构建产物一致；根目录的 `pnpm run build:types` 会通过 `tsc -b tsconfig.types.json` 一次生成所有包的类型声明。
+每个包的 `build` 脚本先执行 `tsc -b tsconfig.types.json` 生成 `lib/types/**/*.d.ts`，再执行 `tsdown`（`@dsh-mini/dsh-client-web` 只生成 `services` 的类型声明，网页外壳仍由 `apps/web` 的 Vite 打包）。根 `tsdown.config.ts` 用 tsdown 的 workspace 模式驱动所有包，进入每个包读取它的 `tsdown.config.ts`；包级配置用 `scripts/tsdown-presets.ts` 里的 `browserBuild` / `hostBuild` 生成任务，再用 `packageBuild({ host, client })` 包一层，根据 `--env.DSH_BUILD_FACE host|client` 只返回对应的半边（单包构建不传 face，返回全部），所以单包构建和根构建产物一致；根目录的 `pnpm run build:types` 会通过 `tsc -b tsconfig.types.json` 一次生成所有包的类型声明。

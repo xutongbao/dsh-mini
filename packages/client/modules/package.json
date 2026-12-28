@@ -22,10 +22,10 @@
     "src"
   ],
   "peerDependencies": {
-    "@dsh-mini/cordis": "workspace:*"
+    "@dsh-mini/cordis": "workspace:~"
   },
   "devDependencies": {
-    "@dsh-mini/cordis": "workspace:*"
+    "@dsh-mini/cordis": "workspace:~"
   },
   "publishConfig": {
     "access": "public"

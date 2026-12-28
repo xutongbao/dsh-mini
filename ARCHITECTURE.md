@@ -62,6 +62,8 @@ pnpm run dev：首次完整构建后同时运行 tsc / tsdown / Vite 监听，
                   └─ renderSlot('main', { entryKey: 当前面板 id })
 ```
 
+构建时，根 `tsdown.config.ts` 用 tsdown 的 workspace 模式一次驱动所有包，进入每个包读取它自己的 `tsdown.config.ts`；`build:host` 和 `build:plugins` 分别通过 `--env.DSH_BUILD_FACE host` / `client` 让各包只构建 Host 半边或浏览器半边（和 DSH 的做法一致，详见 [doc/38-第25批-根tsdown配置改用workspace模式.md](doc/38-第25批-根tsdown配置改用workspace模式.md)）。
+
 浏览器里点击某个导航按钮：
 
 ```text
@@ -171,6 +173,8 @@ await loader.load(rows)
 | 浏览器加载什么 | `dist/assets/index-xxx.js` 一个打包文件 | `boot.ts` 按 `window.__DSH_BOOT__` 的 URL 逐个请求 `/plugins/<id>/client.js`，Host 从 workspace 插件包的 `lib/client.js` 读取返回 |
 
 所以「只在 workspace 内部按包名解析」说的是 Host 端：从 `bundles/web-app/package.json`（或开发模式的 `tsconfig.json` `paths`）找到的 `@dsh-mini/*` 都是本仓库内的包，没有经过 npm registry；浏览器端则只认 `/plugins/<id>/client.js` 这样的 URL，根本不认识 npm 包名。
+
+这里的 `"workspace:*"` 和 `"workspace:~"` 是 pnpm 的 workspace 协议，本地开发时都链接到本仓库的包，只有打包发布时才会改写成不同的版本范围；mini 里 dsh 系列内部包用 `workspace:*`，vendor 包 `@dsh-mini/cordis` 用 `workspace:~`，完整教程见 [doc/37-pnpm-workspace协议新手教程.md](doc/37-pnpm-workspace协议新手教程.md)。
 
 ### 4. 槽位：界面拼图
 

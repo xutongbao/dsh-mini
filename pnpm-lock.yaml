@@ -36,7 +36,7 @@ importers:
   apps/cli:
     dependencies:
       '@dsh-mini/cordis':
-        specifier: workspace:*
+        specifier: workspace:~
         version: link:../../vendor/cordis
       '@dsh-mini/dsh-app-boot':
         specifier: workspace:*
@@ -88,7 +88,7 @@ importers:
   packages/client/hmr:
     devDependencies:
       '@dsh-mini/cordis':
-        specifier: workspace:*
+        specifier: workspace:~
         version: link:../../../vendor/cordis
       '@dsh-mini/dsh-client-web':
         specifier: workspace:*
@@ -97,13 +97,13 @@ importers:
   packages/client/modules:
     devDependencies:
       '@dsh-mini/cordis':
-        specifier: workspace:*
+        specifier: workspace:~
         version: link:../../../vendor/cordis
 
   packages/client/ui-demo-a-panel:
     devDependencies:
       '@dsh-mini/cordis':
-        specifier: workspace:*
+        specifier: workspace:~
         version: link:../../../vendor/cordis
       '@dsh-mini/dsh-client-ui-react':
         specifier: workspace:*
@@ -115,7 +115,7 @@ importers:
   packages/client/ui-demo-panel:
     devDependencies:
       '@dsh-mini/cordis':
-        specifier: workspace:*
+        specifier: workspace:~
         version: link:../../../vendor/cordis
       '@dsh-mini/dsh-client-ui-react':
         specifier: workspace:*
@@ -127,7 +127,7 @@ importers:
   packages/client/ui-layout:
     devDependencies:
       '@dsh-mini/cordis':
-        specifier: workspace:*
+        specifier: workspace:~
         version: link:../../../vendor/cordis
       '@dsh-mini/dsh-client-ui-react':
         specifier: workspace:*
@@ -139,7 +139,7 @@ importers:
   packages/client/ui-plugin-manager:
     devDependencies:
       '@dsh-mini/cordis':
-        specifier: workspace:*
+        specifier: workspace:~
         version: link:../../../vendor/cordis
       '@dsh-mini/dsh-client-ui-react':
         specifier: workspace:*
@@ -154,7 +154,7 @@ importers:
   packages/client/ui-react:
     devDependencies:
       '@dsh-mini/cordis':
-        specifier: workspace:*
+        specifier: workspace:~
         version: link:../../../vendor/cordis
       react:
         specifier: ^19.3.1
@@ -166,7 +166,7 @@ importers:
   packages/client/ui-renderer:
     devDependencies:
       '@dsh-mini/cordis':
-        specifier: workspace:*
+        specifier: workspace:~
         version: link:../../../vendor/cordis
       '@dsh-mini/dsh-client-ui-react':
         specifier: workspace:*
@@ -178,7 +178,7 @@ importers:
   packages/client/ui-sidebar:
     devDependencies:
       '@dsh-mini/cordis':
-        specifier: workspace:*
+        specifier: workspace:~
         version: link:../../../vendor/cordis
       '@dsh-mini/dsh-client-ui-layout':
         specifier: workspace:*
@@ -193,7 +193,7 @@ importers:
   packages/client/ui-slots:
     devDependencies:
       '@dsh-mini/cordis':
-        specifier: workspace:*
+        specifier: workspace:~
         version: link:../../../vendor/cordis
       '@dsh-mini/dsh-client-ui-react':
         specifier: workspace:*
@@ -205,7 +205,7 @@ importers:
   packages/client/web:
     devDependencies:
       '@dsh-mini/cordis':
-        specifier: workspace:*
+        specifier: workspace:~
         version: link:../../../vendor/cordis
       '@dsh-mini/dsh-client-ui-renderer':
         specifier: workspace:*
@@ -214,7 +214,7 @@ importers:
   packages/host/webserver:
     devDependencies:
       '@dsh-mini/cordis':
-        specifier: workspace:*
+        specifier: workspace:~
         version: link:../../../vendor/cordis
 
   vendor/cordis: {}

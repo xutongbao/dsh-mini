@@ -22,7 +22,7 @@
     "src"
   ],
   "dependencies": {
-    "@dsh-mini/cordis": "workspace:*",
+    "@dsh-mini/cordis": "workspace:~",
     "@dsh-mini/dsh-app-boot": "workspace:*",
     "yaml": "^2.8.1"
   },

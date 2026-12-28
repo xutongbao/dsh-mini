@@ -19,6 +19,10 @@
  *     所以 Node 按包名找 @dsh-mini/... 时，找到的是本仓库自己的包目录（或 tsconfig paths
  *     映射到的 src），而不是从 npm 下载的包。它模拟了 DSH 从 profile 的 node_modules
  *     解析已安装插件的方式。
+ *   - 补充：workspace 协议里 "workspace:*" 发布时会变成精确版本（如 "0.1.0"），
+ *     "workspace:~" 发布时会变成 "~0.1.0"；mini 里引用 @dsh-mini/cordis 的包用的是 workspace:~，
+ *     其他 dsh 系列包用 workspace:*，和 DSH 一样按「dsh 系列 / vendor 系列」区分。
+ *     详见 doc/37-pnpm-workspace协议新手教程.md。
  *
  * 和 DSH 一样，加载插件靠的是「包名 + 解析基准 baseUrl」：
  *   1. 先把包名解析成模块文件 URL：
@@ -106,6 +110,8 @@ export interface LoaderOptions {
    * dsh-mini 传的是 bundles/web-app/package.json；它 dependencies 里的包都用 "workspace:*" 声明，
    * pnpm install 后会在 bundles/web-app/node_modules 建链接指向本仓库的 packages/...（不是从 npm 下载），
    * 所以这里解析到的都是 workspace 内部的包。
+   * （引用 @dsh-mini/cordis 的包则写 "workspace:~"，本地同样是本仓库链接，只是发布时范围不同，
+   *   详见 doc/37-pnpm-workspace协议新手教程.md。）
    */
   baseUrl: string
   /** 项目根目录，启动插件时放进 meta.rootDir */
