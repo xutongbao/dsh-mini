@@ -13,10 +13,10 @@
   ],
   "scripts": {
     "build": "pnpm run build:plugins && pnpm run build:host && pnpm run build:types && pnpm run build:web",
-    "build:plugins": "tsdown",
-    "build:host": "tsdown --config tsdown.host.config.ts",
+    "build:plugins": "tsdown --env.DSH_BUILD_FACE client",
+    "build:host": "tsdown --env.DSH_BUILD_FACE host",
     "build:types": "tsc -b tsconfig.types.json",
-    "watch:plugins": "tsdown --watch",
+    "watch:plugins": "tsdown --env.DSH_BUILD_FACE client --watch",
     "build:web": "vite build --config apps/web/vite.config.ts",
     "typecheck": "tsc --noEmit",
     "check:versions": "tsx scripts/check-versions.ts",

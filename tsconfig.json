@@ -65,7 +65,6 @@
   // 检查所有 TypeScript 源码：CLI、网页外壳、插件包、Cordis 和构建脚本
   "include": [
     "tsdown.config.ts",
-    "tsdown.host.config.ts",
     "apps/cli/src/**/*.ts",
     "apps/cli/tsdown.config.ts",
     "apps/web/vite.config.ts",

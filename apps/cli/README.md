@@ -25,7 +25,7 @@ pnpm --filter @dsh-mini/dsh run build
 
 ## 依赖
 
-- `dependencies`：`@dsh-mini/cordis`（`workspace:*`）、`@dsh-mini/dsh-app-boot`（`workspace:*`）、`yaml`；`@dsh-mini/cordis/loader` 属于 `@dsh-mini/cordis` 包的子路径导出；
+- `dependencies`：`@dsh-mini/cordis`（`workspace:~`，和 DSH 一样把 vendor 包当成独立版本节奏，发布时会改写成 `~0.1.0` 这样的范围）、`@dsh-mini/dsh-app-boot`（`workspace:*`，发布时改写成精确版本）、`yaml`；`@dsh-mini/cordis/loader` 属于 `@dsh-mini/cordis` 包的子路径导出；workspace 协议详见 [doc/37-pnpm-workspace协议新手教程.md](../../doc/37-pnpm-workspace协议新手教程.md)；
 - Node 内置模块：`node:fs`、`node:path`、`node:url`。
 
 ## 已知限制

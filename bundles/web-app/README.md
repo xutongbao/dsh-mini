@@ -13,6 +13,8 @@ Web 应用插件组合包（对应 DSH `packages/bundle/web-app` 的精简版）
 
 这里每一项依赖都写成 `"workspace:*"`，意思是「使用同一个 pnpm workspace 里的本仓库包」。`pnpm install` 不会访问 npm 下载它们，而是在 `bundles/web-app/node_modules/@dsh-mini/...` 建一个指向 `packages/...` 的链接（符号链接）。所以迷你 Loader 按包名解析时，找到的都是本仓库自己的包目录和构建产物；这模拟了 DSH 里「profile 的 node_modules 中安装了 npm 插件包」的结果。
 
+补充：`workspace:*` 在发布时会改写成精确版本（如 `"0.1.0"`）；而引用 vendor 包 `@dsh-mini/cordis` 的包写的是 `"workspace:~"`，发布时会改写成 `"~0.1.0"`。两种写法本地都是链接到本仓库包，区别只在发布后的版本范围，完整说明见 [doc/37-pnpm-workspace协议新手教程.md](../../doc/37-pnpm-workspace协议新手教程.md)。
+
 开发模式（`pnpm run dev`）连这个链接都不经过：tsx 直接读根 `tsconfig.json` 的 `paths`，把包名映射到各包的 `src/index.ts`。
 
 ## 使用

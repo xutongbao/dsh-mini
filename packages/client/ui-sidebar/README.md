@@ -24,6 +24,7 @@ pnpm --filter @dsh-mini/dsh-client-ui-sidebar run build
 ## 依赖
 
 - `devDependencies`：`@dsh-mini/cordis`（`PluginScope` 类型，同时是 `peerDependencies`）、`@dsh-mini/dsh-client-ui-react`、`@dsh-mini/dsh-client-ui-slots`、`@dsh-mini/dsh-client-ui-layout`（`import type` 引入服务类型增强）；
+- 依赖写法：`@dsh-mini/cordis` 用 `workspace:~`，其他 `@dsh-mini/dsh-*` 包用 `workspace:*`，和 DSH 一样按 dsh 系列 / vendor 系列区分（见 [doc/37-pnpm-workspace协议新手教程.md](../../../doc/37-pnpm-workspace协议新手教程.md)）；
 - 运行时依赖 `slots`、`layout`、`react` 服务。
 
 ## 已知限制

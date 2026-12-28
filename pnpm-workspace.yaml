@@ -1,5 +1,11 @@
 # pnpm workspace 成员：告诉 pnpm 这些目录下的每个文件夹都是一个独立 npm 包。
 # 对应 DSH 的 pnpm-workspace.yaml（DSH 还有 vendor/im/*、native 等更多成员）。
+#
+# 只有这里列出的目录里的包，才能在各包 package.json 里用 workspace 协议互相引用：
+#   - "workspace:*"：使用本仓库的包，发布时会改写成精确版本（例如 "0.1.0"）；
+#   - "workspace:~"：使用本仓库的包，发布时会改写成 ~ 范围（例如 "~0.1.0"）。
+# mini 里 dsh 系列包互相引用用 workspace:*，引用 vendor 包 @dsh-mini/cordis 用 workspace:~
+# （对齐 DSH 的发布系列划分）。原理和例子见 doc/37-pnpm-workspace协议新手教程.md。
 packages:
   - packages/*/*
   - apps/*

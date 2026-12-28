@@ -12,15 +12,15 @@
  *   ① 注册 Ctrl+C（SIGINT）/ SIGTERM 处理，保证退出时把子进程一起关掉
  *         ↓
  *   ② 首次完整构建（三条命令串行执行，全部成功才往下走）
- *        a. tsdown                     → 浏览器插件 lib/client.js（含 lib/store.js）
- *        b. tsdown --config Host 配置  → Host 半边 lib/index.js、apps/cli/lib/main.js
- *        c. vite build                 → 网页外壳 apps/web/dist/
+ *        a. tsdown --env.DSH_BUILD_FACE client → 浏览器插件 lib/client.js（含 lib/store.js）
+ *        b. tsdown --env.DSH_BUILD_FACE host   → Host 半边 lib/index.js、apps/cli/lib/main.js
+ *        c. vite build                         → 网页外壳 apps/web/dist/
  *         ↓
  *   ③ 同时启动 4 个常驻"监听子进程"（各自独立运行，互不阻塞）
- *        a. tsc --noEmit --watch               → 类型检查（改任何 .ts 重新检查）
- *        b. tsdown --config Host --watch       → Host 半边 → lib/*.js
- *        c. tsdown --watch                     → 浏览器插件 → lib/client.js
- *        d. vite build --watch                 → 网页外壳 → apps/web/dist/
+ *        a. tsc --noEmit --watch                       → 类型检查（改任何 .ts 重新检查）
+ *        b. tsdown --env.DSH_BUILD_FACE host --watch   → Host 半边 → lib/*.js
+ *        c. tsdown --env.DSH_BUILD_FACE client --watch → 浏览器插件 → lib/client.js
+ *        d. vite build --watch                         → 网页外壳 → apps/web/dist/
  *         ↓
  *   ④ 启动 Host：交给 nodemon（配置在根目录 nodemon.json）
  *        nodemon 监听 Host 源码目录，执行：
@@ -83,8 +83,14 @@ const nodemonBin = join(rootDir, 'node_modules/nodemon/bin/nodemon.js')
 
 // Vite 的配置文件在 apps/web 下，所以必须显式用 --config 指定。
 const viteArgs = ['build', '--config', 'apps/web/vite.config.ts']
-// Host 构建的 tsdown 配置：把 Host 半边的 src/*.ts 编译成 lib/*.js。
-const hostBuildArgs = ['--config', 'tsdown.host.config.ts']
+// 一次 tsdown 根构建会先读根目录 tsdown.config.ts 的 workspace 包列表，
+// 再进入每个包目录读取该包的 tsdown.config.ts（里面导出的是 packageBuild 函数）。
+// --env.DSH_BUILD_FACE 会作为 env 传给这个函数，让它只返回本次要构建的那一半：
+//   - host   → Host 半边任务（lib/index.js、lib/loader.js、apps/cli/lib/main.js 等）
+//   - client → 浏览器半边任务（lib/client.js、lib/store.js 等）
+// 可以类比 webpack：同一份配置导出成 (env) => config，命令行通过 --env 传不同值。
+const hostBuildArgs = ['--env.DSH_BUILD_FACE', 'host']
+const pluginBuildArgs = ['--env.DSH_BUILD_FACE', 'client']
 // nodemon 的配置文件：要监听哪些 Host 源码目录、忽略哪些文件、怎么启动 Host 都写在这里。
 const nodemonArgs = ['--config', 'nodemon.json']
 
@@ -215,7 +221,7 @@ process.on('SIGTERM', () => stop(0))
 //    三条命令依次 await，前面失败会抛出错误，被 catch 捕获后打印并退出。
 try {
   // a. 浏览器插件：packages/client 下的 src/client/index.ts(x) → lib/client.js
-  await runOnce('构建插件', [tsdownBin])
+  await runOnce('构建插件', [tsdownBin, ...pluginBuildArgs])
   // b. Host 半边：packages/boot、packages/host、apps/cli 等 → lib/*.js
   await runOnce('构建 Host', [tsdownBin, ...hostBuildArgs])
   // c. 网页外壳：apps/web/index.html + packages/client/web/src → apps/web/dist/
@@ -237,7 +243,7 @@ start('类型检查监听', [tscBin, '--noEmit', '--watch', '--preserveWatchOutp
 // 2. Host 构建监听：Host 半边 src/index.ts → lib/index.js
 start('Host 构建监听', [tsdownBin, ...hostBuildArgs, '--watch'])
 // 3. 浏览器插件监听：src/client/index.ts(x) → lib/client.js，保存后浏览器插件级热替换
-start('插件监听', [tsdownBin, '--watch'])
+start('插件监听', [tsdownBin, ...pluginBuildArgs, '--watch'])
 // 4. 网页外壳监听：apps/web/index.html + packages/client/web/src/* → apps/web/dist/
 start('网页外壳监听', [viteBin, ...viteArgs, '--watch'])
 

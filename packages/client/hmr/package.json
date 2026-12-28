@@ -35,10 +35,10 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@dsh-mini/cordis": "workspace:*"
+    "@dsh-mini/cordis": "workspace:~"
   },
   "devDependencies": {
-    "@dsh-mini/cordis": "workspace:*",
+    "@dsh-mini/cordis": "workspace:~",
     "@dsh-mini/dsh-client-web": "workspace:*"
   }
 }
