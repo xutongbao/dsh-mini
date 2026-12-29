@@ -23,7 +23,23 @@ import { createContext } from '@dsh-mini/cordis'
 import { createLoader } from '@dsh-mini/cordis/loader'
 import { applyPatches, type Patch, type PluginRow } from '@dsh-mini/dsh-app-boot'
 
-// 当前文件是 apps/cli/src/main.ts，向上两级就是项目根目录 dsh-mini/
+// 读上面三行 import 时可能疑惑：@dsh-mini/cordis 是仓库里的包，Node 怎么找到它？
+// 两条路（取决于怎么启动这个文件）：
+//   - 开发模式 pnpm run dev：nodemon 执行 node --import tsx/esm apps/cli/src/main.ts。
+//     tsx 先加载，它会读取 tsconfig.base.json 里的 paths 表：
+//       '@dsh-mini/cordis'      → ./vendor/cordis/src/index.ts
+//       '@dsh-mini/dsh-app-boot' → ./packages/boot/app-boot/src/index.ts
+//     所以开发模式下跑的是 src 源码，不是 lib/ 里编译好的 JS（改源码重启即生效）。
+//   - 生产模式 pnpm start：没有 tsx，由 Node 直接执行 apps/cli/lib/main.js。
+//     Node 不读 tsconfig 的 paths，只按 node_modules 规则找包：
+//       node_modules/@dsh-mini/cordis（pnpm workspace 链接）
+//       → package.json 的 exports["."] → lib/index.js
+// 下面 Loader 按 YAML 里的插件包名解析时，走的也是这两条路（见 vendor/cordis/src/loader.ts）。
+
+// 当前文件是 apps/cli/src/main.ts（构建后是 apps/cli/lib/main.js）：
+// dirname 得到所在目录（src 或 lib），再向上三级
+//   src/lib → cli → apps → 项目根目录 dsh-mini
+// 所以 '../../..' 得到的就是项目根目录。
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
 // 当前入口是 .ts（pnpm run dev 用 tsx 运行源码）还是 .js（pnpm start 运行 apps/cli/lib/main.js）：
@@ -70,7 +86,8 @@ const ctx = createContext()
 //   - pnpm install 时，pnpm 根据 bundles/web-app/package.json 里的 "workspace:*"
 //     把本仓库 packages/... 的包目录链接到 bundles/web-app/node_modules（符号链接）；
 //   - 所以 Node 按包名查找时，找到的始终是本仓库自己的包，不会去 npm 下载；
-//   - 开发模式更进一步：tsx 通过根 tsconfig.json 的 paths 直接把包名映射到各包 src/index.ts。
+//   - 开发模式更进一步：tsx 通过 tsconfig.base.json 的 paths（根 tsconfig.json 继承它）
+//     直接把包名映射到各包 src/index.ts。
 // 这样模拟 DSH 里「profile 的 node_modules 中安装了 npm 插件包」的结果。
 // 补充：package.json 里的 workspace 协议本地效果一样，发布时才有区别——
 //   workspace:* 变成精确版本（如 "0.1.0"），workspace:~ 变成范围（如 "~0.1.0"）；

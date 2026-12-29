@@ -9,8 +9,8 @@ dsh-mini 用尽量少的代码还原 DSH 的核心机制：没有固定的 `App.
 ## 核心特性
 
 - **分层插件清单**：`bundles/base` → `bundles/web-app` → `profiles/web` 三层 `cordis.patch.yml` 叠加，支持 `insert`、按 `id` 覆盖配置、`disabled` 禁用。
-- **双半边插件**：一个 npm 包可以同时拥有 Host 半边（`src/index.ts` → `lib/index.js`）和浏览器半边（`src/client/index.ts(x)` → `lib/client.js`），例如 `client-hmr`。
-- **迷你 Loader 按包名加载**：开发时由 tsx + `tsconfig` 的 `paths` 解析到 `src/index.ts`，生产时从 `bundles/web-app/package.json` 按 `node_modules` 解析到 `lib/index.js`；包目录和 `package.json` 从实际加载的模块位置反推。
+- **双半边插件**：一个插件包可以同时拥有 Host 半边（包内源码入口 `src/index.ts`，构建后输出到包内 `lib/index.js`，在 Node 里运行）和浏览器半边（包内源码入口 `src/client/index.ts(x)`，构建后输出到包内 `lib/client.js`，由浏览器加载），例如 `packages/client/hmr/`（包名 `@dsh-mini/dsh-client-hmr`）。
+- **迷你 Loader 按包名加载**：以插件包 `packages/client/ui-sidebar`（包名 `@dsh-mini/dsh-client-ui-sidebar`）为例——开发模式由 tsx 读取 `tsconfig.base.json` 的 `paths`，把包名映射到该包的源码目录 `packages/client/ui-sidebar/src`，再加载目录里的入口文件 `packages/client/ui-sidebar/src/index.ts`；生产模式从 `bundles/web-app/package.json` 出发按 `node_modules` 链接找到该包的构建产物 `packages/client/ui-sidebar/lib/index.js`。包目录和 `package.json` 从实际加载的模块位置反推。
 - **迷你 Cordis**：Host 与浏览器共用的 `provide` / `inject` / `plugin` / `effect`，插件之间不直接 import，而是通过服务协作。
 - **槽位化界面**：`ui-renderer` 只渲染 `root` 槽位，后续界面通过 React 组件注册到 `sidebar`、`main` 等槽位。
 - **插件级热替换**：开发时保存浏览器插件源码，Host 通过 SSE 通知浏览器销毁并重新加载对应插件，无需刷新整页。
@@ -135,12 +135,23 @@ dsh-mini 目前只在 workspace 内部按包名解析，并没有真正发布到
 - **dsh-mini（和 DSH）**
   1. 有哪些插件不是写死在 `main.tsx` 的 `import` 里，而是写在 YAML 插件清单中，每行只写**包名**，例如 `@dsh-mini/dsh-client-ui-layout`；
   2. Host 启动后，迷你 Loader 在**运行时**按包名找模块：
-     - 开发模式（`pnpm run dev`）：tsx 读取根 `tsconfig.json` 的 `paths`，把包名直接映射到本仓库的 `packages/.../src/index.ts`；
+     - 开发模式（`pnpm run dev`）：tsx 读取 `tsconfig.base.json` 的 `paths`（根 `tsconfig.json` 通过 `extends` 继承它），按「包名 → 源码目录」对照表找到本仓库的源码。例如 YAML 里的 `@dsh-mini/dsh-client-ui-layout` 对应目录 `./packages/client/ui-layout/src`，tsx 会加载该目录下的入口文件 `packages/client/ui-layout/src/index.ts` 并执行它（`index.ts` 导出 `apply` 给迷你 Loader 调用）；因为 tsx 能边运行边转换 TypeScript，所以不用先 build 成 `lib/index.js`；如果写的是 `包名/client`，则由通配符映射到对应包的 `src/client/index.ts(x)`；
      - 生产模式（`pnpm start`）：Node 从 `bundles/web-app/package.json` 出发，按 `node_modules` 查找规则找到对应包的 `lib/index.js`；
   3. 「**只在 workspace 内部**」是说：mini 没有把 `@dsh-mini/*` 这些包发布到 npm，而是利用 pnpm workspace —— `pnpm install` 时 pnpm 会根据各 `package.json` 里的 `"workspace:*"` 把本仓库的包目录链接进 `node_modules`（例如 `bundles/web-app/node_modules/@dsh-mini/dsh-client-ui-layout` 指向 `packages/client/ui-layout`）。所以 Node 按包名解析到的始终是本仓库里的包，不会去 npm 下载；
   4. 浏览器端同样不按 npm 包名找代码：Host 的 `client-modules` 根据 Loader 记下的包目录，把每个插件的 `lib/client.js` 映射成 `/plugins/<id>/client.js`；浏览器里的 `boot.ts` 只请求这些 URL，共享 React 也是通过 `/assets/react.js` 这样的地址提供。
 
-这样做是为了对齐 DSH 的插件方式：DSH 正式发布后插件包在 npm 上，profile 的 `node_modules` 里是真正从 npm 安装的包；mini 用一个仓库 + pnpm workspace 链接来模拟这个结果，方便本地学习。
+这样做是为了对齐 DSH 的插件方式。DSH 里的 **profile** 可以理解成「一套用户启动配置的文件夹」：
+
+- 目录名就是 profile 的名字（默认 Web 的叫 `web`），位于 `$DSH_HOME/profiles/<名字>/`（通常是 `~/.dsh/profiles/web/`）；
+- 里面的 `package.json` 声明这套配置装了哪些组合包/插件（以及顺序）；
+- 里面的 `cordis.patch.yml` 是用户自己的插件配置覆盖层；
+- 里面的 `node_modules` 是安装依赖后、从 npm 真正下载下来的插件包；执行 `dsh --profile web` 启动时，Loader 就从这里按包名找插件。
+
+DSH 发布后，组合包和插件包都通过 npm 正式分发；mini 不发布 npm 包，只用一个仓库里的目录模拟同样的分层：
+
+- `bundles/base`、`bundles/web-app` 模拟组合包提供的 patch 层；
+- `profiles/web/cordis.patch.yml` 模拟 profile 自己的 patch 层；
+- `bundles/web-app/package.json` + `bundles/web-app/node_modules` 模拟 profile 的依赖声明和安装结果：pnpm workspace 在 `node_modules` 里建指向本仓库 `packages/...` 的链接，效果就像“插件已经安装进 profile 的 node_modules”。
 
 关于 `package.json` 里 `workspace:*` 和 `workspace:~` 的区别、本地链接和发布时的版本改写，见专门的新手教程：[doc/37-pnpm-workspace协议新手教程.md](doc/37-pnpm-workspace协议新手教程.md)。
 
@@ -151,13 +162,15 @@ dsh-mini 目前只在 workspace 内部按包名解析，并没有真正发布到
 | `pnpm run dev` | 完整构建 + 4 个监听进程 + nodemon/tsx 源码启动 Host |
 | `pnpm start` | 完整构建后以生产模式启动 Host |
 | `pnpm run build` | 依次执行 `build:plugins`、`build:host`、`build:types`、`build:web` |
-| `pnpm run typecheck` | 整仓 TypeScript 类型检查（`tsc --noEmit`） |
+| `pnpm run typecheck` | 整仓 TypeScript 类型检查（`tsc -b tsconfig.json`，沿 Host/Client 两个聚合工程检查所有包和脚本） |
 | `pnpm run check:versions` | 检查所有工作区包版本是否一致 |
 | `pnpm run build:plugins` | 只构建浏览器插件与 `ui-slots` 共享模块 |
 | `pnpm run build:host` | 只构建 Host 半边、迷你 Loader 与 CLI |
-| `pnpm run build:types` | 只生成各包类型声明 |
+| `pnpm run build:types` | 通过 `tsconfig.host.json` / `tsconfig.client.json` 两个聚合工程为所有包生成 `lib/types` 类型声明 |
 | `pnpm run build:web` | 只用 Vite 构建网页外壳 |
 | `pnpm run watch:plugins` | 只监听并重建浏览器插件 |
+| `pnpm run gen:tsconfig-paths` | 扫描 `packages/*/*`，生成包名等于 `@dsh-mini/dsh-<目录名>` 的包根别名（指向 `src` 目录） |
+| `pnpm run verify:tsconfig-paths` | 只检查 `tsconfig.base.json` 的包根别名是否过期、是否有包漏写（不写入） |
 
 单独构建某个包（每个包的 `build` 脚本都会先生成类型声明再打包）：
 
@@ -176,11 +189,20 @@ pnpm --filter @dsh-mini/dsh-web-frontend run build       # apps/web/dist
 
 | 进程 | 作用 |
 | --- | --- |
-| `tsc --noEmit --watch` | 类型检查监听 |
+| `tsc -b tsconfig.host.json tsconfig.client.json --watch` | 类型检查监听（沿 Host / Client 聚合工程检查并增量构建） |
 | `tsdown --env.DSH_BUILD_FACE host --watch` | Host 构建监听 |
 | `tsdown --env.DSH_BUILD_FACE client --watch` | 浏览器插件构建监听 |
 | `vite build --watch` | 网页外壳构建监听 |
 | `nodemon` → `node --import tsx/esm apps/cli/src/main.ts` | Host 进程：源码变化自动重启 |
+
+读上表最容易卡住的地方是 `node --import tsx/esm apps/cli/src/main.ts`：
+
+- Node 原生不能直接执行 `.ts` 文件；`--import tsx/esm` 会先加载 tsx，让 Node 能边运行边转换 TypeScript。
+- tsx 还会读取 `tsconfig.base.json` 的 `paths` 表（根 `tsconfig.json` 通过 `extends` 继承它），把源码里的包名直接解析到各包源码：
+  - `import { createContext } from '@dsh-mini/cordis'` → `vendor/cordis/src/index.ts`
+  - Loader 运行时 `import.meta.resolve('@dsh-mini/dsh-client-ui-sidebar')` → `packages/client/ui-sidebar/src/index.ts`
+- 所以开发模式运行的是 `src` 源码。`pnpm start` 改为 `node apps/cli/lib/main.js`，不经过 tsx，也不读 `paths`，Node 按 `node_modules` 找各包编译后的 `lib/index.js`。
+- 完整流程图和例子见 [doc/41-开发模式tsx与paths新手教程.md](doc/41-开发模式tsx与paths新手教程.md)。
 
 保存代码后的效果：
 
@@ -210,12 +232,16 @@ pnpm --filter @dsh-mini/dsh-web-frontend run build       # apps/web/dist
 │   │   └── ui-*/             # @dsh-mini/dsh-client-ui-*：React 界面与槽位插件
 │   └── host/webserver/       # @dsh-mini/dsh-host-webserver：本地 HTTP 服务
 ├── vendor/cordis/            # @dsh-mini/cordis：迷你 Cordis 与迷你 Loader
-├── scripts/                  # dev.ts、tsdown-presets.ts、workspace-package-globs.ts、check-versions.ts
+├── scripts/                  # dev.ts、tsdown-presets.ts、workspace-package-globs.ts、gen-tsconfig-paths.ts、check-versions.ts
 ├── doc/                      # 分阶段学习笔记
 ├── ARCHITECTURE.md           # 架构详解
 ├── nodemon.json              # Host 监听与重启配置
 ├── tsdown.config.ts          # 唯一一份 tsdown 根配置：workspace 模式驱动所有包，DSH_BUILD_FACE 区分 Host/浏览器
-└── tsconfig.json             # TypeScript 配置（含源码路径映射）
+├── tsconfig.base.json        # 公共 TypeScript 选项 + paths（手写区 + 生成的标准包根别名 + /client 通配符）
+├── tsconfig.base.client.json # 浏览器侧公共配置（DOM、JSX，不加载 Node 全局类型）
+├── tsconfig.host.json        # Host 侧聚合工程：构建脚本 + Host 包工程的 references
+├── tsconfig.client.json      # 浏览器侧聚合工程：所有浏览器包工程的 references
+└── tsconfig.json             # Solution 文件：files: []，只 references 上面两个聚合；extends base 供 tsx 读取 paths
 ```
 
 完整的包清单和每个包的入口、产物、构建方式见 [packages/README.md](packages/README.md) 以及各包目录下的 `README.md`。
@@ -234,7 +260,11 @@ pnpm --filter @dsh-mini/dsh-web-frontend run build       # apps/web/dist
    ```
 
 4. 在 `bundles/web-app/package.json` 的 `dependencies` 里加入 `"@dsh-mini/dsh-client-ui-my-panel": "workspace:*"`，然后执行 `pnpm install`；
-5. 开发模式还需要在根 `tsconfig.json` 的 `paths` 里加入 `"@dsh-mini/dsh-client-ui-my-panel": ["./packages/client/ui-my-panel/src/index.ts"]`；如果其他插件要 `import type` 它的 `/client`，再加一行 `"@dsh-mini/dsh-client-ui-my-panel/client": ["./packages/client/ui-my-panel/src/client/index.tsx"]`，并像其他面板包一样在 `devDependencies` 里声明 `@dsh-mini/cordis`、`@dsh-mini/dsh-client-ui-react`、`@dsh-mini/dsh-client-ui-slots`；
+5. TypeScript 工程配置：
+   - 新包目录里已有模板的 `tsconfig.json`（继承 `tsconfig.base.client.json`，`include: ["src"]`，`references` 指向它用到的包工程）和 `tsdown.config.ts`；
+   - 在根 `tsconfig.client.json` 的 `references` 里加上 `{ "path": "./packages/client/ui-my-panel" }`，这样 `pnpm run typecheck` / `pnpm run build:types` 会检查并生成这个包的类型声明；
+   - 在 `tsconfig.base.json` 的 `paths` 手写区加一条根别名 `"@dsh-mini/dsh-client-ui-my-panel": ["./packages/client/ui-my-panel/src"]`：包名带着 `client-` 前缀，不能由目录名推导，所以和 DSH 一样手写根别名；`/client` 子路径已经由通配符 `@dsh-mini/dsh-client-*/client` 统一映射，不需要再写一条。如果包名是标准形式 `@dsh-mini/dsh-<目录名>`，运行 `pnpm run gen:tsconfig-paths` 会自动生成；`pnpm run verify:tsconfig-paths` 会检查是否有包漏写根别名；
+   - 像其他面板包一样在 `devDependencies` 里声明 `@dsh-mini/cordis`、`@dsh-mini/dsh-client-ui-react`、`@dsh-mini/dsh-client-ui-slots`（如果用到别的包，同时把它的 `tsconfig.json` 路径加进新包的 `references`）；
 6. 重新运行 `pnpm run dev` 或 `pnpm start`。
 
 ## 和 DSH 的对应关系
@@ -254,6 +284,7 @@ pnpm --filter @dsh-mini/dsh-web-frontend run build       # apps/web/dist
 | 各服务包里的 `declare module '@dsh-mini/cordis'` 与 `ServiceMap` | 各插件包对 Cordis `Context` 的类型增强（`declare module '@deepseek-ai/cordis'`） |
 | `apps/web/index.html`、`apps/web/vite.config.ts` | `apps/web/index.html`、`apps/web/vite.config.ts` |
 | 根 `tsdown.config.ts` 的 `workspace: [...]` 模式、各包 `tsdown.config.ts` 里的 `packageBuild({ host, client })`、`--env.DSH_BUILD_FACE` | 根 `tsdown.config.ts` 的 `workspace: [...]` 模式、各包 `tsdown.config.ts` 的 `clientBundle(...)`、`--env.DSH_BUILD_FACE` |
+| 根 `tsconfig.json` Solution + `tsconfig.base.json` / `tsconfig.base.client.json` / `tsconfig.host.json` / `tsconfig.client.json` + 每包 `tsconfig.json` + `gen:tsconfig-paths` | 根 `tsconfig.json` Solution + `tsconfig.base.json` / `tsconfig.base.client.json` / `tsconfig.host.json` / `tsconfig.client.json` + 每包 `tsconfig.json`（双半边包如 hmr 拆分）+ `gen-tsconfig-paths` |
 
 ### 已知简化
 
@@ -268,7 +299,7 @@ pnpm --filter @dsh-mini/dsh-web-frontend run build       # apps/web/dist
 
 - [ARCHITECTURE.md](ARCHITECTURE.md)：从「没有 App.tsx 的 SPA」讲起，完整梳理一次页面渲染流程；
 - [packages/README.md](packages/README.md)：包地图，以及每个包的单独构建命令；
-- [doc/](doc/)：按开发批次整理的原理笔记（例如 [DSH 的 monorepo 介绍与优势](doc/28-DSH的monorepo介绍与优势.md)、[dev.ts 开发脚本导读](doc/34-dev.ts开发脚本新手导读.md)、[迷你 Loader 按包名加载插件](doc/35-第23批-迷你Loader按包名加载插件.md)、[pnpm workspace 协议新手教程](doc/37-pnpm-workspace协议新手教程.md)、[根 tsdown 配置改用 workspace 模式](doc/38-第25批-根tsdown配置改用workspace模式.md)、[tsdown 新手教程（webpack 视角）](doc/39-tsdown新手教程（webpack视角）.md)）。
+- [doc/](doc/)：按开发批次整理的原理笔记（例如 [DSH 的 monorepo 介绍与优势](doc/28-DSH的monorepo介绍与优势.md)、[dev.ts 开发脚本导读](doc/34-dev.ts开发脚本新手导读.md)、[迷你 Loader 按包名加载插件](doc/35-第23批-迷你Loader按包名加载插件.md)、[pnpm workspace 协议新手教程](doc/37-pnpm-workspace协议新手教程.md)、[根 tsdown 配置改用 workspace 模式](doc/38-第25批-根tsdown配置改用workspace模式.md)、[tsdown 新手教程（webpack 视角）](doc/39-tsdown新手教程（webpack视角）.md)、[对齐 DSH 的 tsconfig 结构](doc/40-第26批-对齐DSH的tsconfig结构.md)、[开发模式下 tsx 与 paths](doc/41-开发模式tsx与paths新手教程.md)）。
 
 建议阅读顺序：
 

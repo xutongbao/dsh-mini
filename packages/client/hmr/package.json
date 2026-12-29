@@ -4,7 +4,7 @@
   "type": "module",
   "description": "开发期浏览器插件热替换：Host 通过 SSE 通知浏览器重新加载插件（Host + 浏览器双半边）",
   "scripts": {
-    "build": "tsc -b tsconfig.types.json && tsdown"
+    "build": "tsc -b tsconfig.json && tsdown"
   },
   "main": "lib/index.js",
   "types": "./lib/types/index.d.ts",

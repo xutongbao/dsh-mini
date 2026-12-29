@@ -263,7 +263,7 @@ pnpm --filter @deepseek-ai/dsh-web-frontend run build
 ### 5. 工具链与质量门禁统一
 
 - 根 `package.json` 有 227 个脚本，统一提供 `build`、`typecheck`、`lint`、`test`、`test:web`、`constraints`、`hygiene`、`publint`、`duplication`（jscpd 查重复代码）等；
-- 根 `tsconfig.base.json` + 自动生成的 `paths`，新增包只需跑一次生成脚本；
+- 根 `tsconfig.base.json` 的 `paths` 分成手写区（带 `client-`/`host-` 前缀的包根别名、`/client` 通配符、特殊子路径）和自动生成区（标准包名 `@deepseek-ai/dsh-<目录名>` 的包根别名，跑生成脚本即可）；
 - oxlint、vitest（unit / web / e2e / snapshot / bench 多套配置）、CI gate 调度（`scripts/run-gates.ts`）都是全仓一份；
 - 依赖版本、安全补丁、供应链白名单在一处统一管理。
 

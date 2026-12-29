@@ -4,7 +4,7 @@
   "type": "module",
   "description": "页面布局插件：注册根布局以及侧边栏、主区域槽位",
   "scripts": {
-    "build": "tsc -b tsconfig.types.json && tsdown"
+    "build": "tsc -b tsconfig.json && tsdown"
   },
   "main": "lib/index.js",
   "types": "./lib/types/index.d.ts",

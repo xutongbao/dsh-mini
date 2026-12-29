@@ -174,7 +174,7 @@ tsdown 找到根目录 tsdown.config.ts，调用 defineConfig 里的函数
 pnpm --filter @dsh-mini/dsh-client-ui-slots run build
 ```
 
-pnpm 会进入这个包目录，执行它的 `tsc -b tsconfig.types.json && tsdown`。此时没有传 `--env.DSH_BUILD_FACE`，`packageBuild` 返回 `host + client` 全部任务，所以一次构建 `ui-slots` 的三份产物。
+pnpm 会进入这个包目录，执行它的 `tsc -b tsconfig.json && tsdown`。此时没有传 `--env.DSH_BUILD_FACE`，`packageBuild` 返回 `host + client` 全部任务，所以一次构建 `ui-slots` 的三份产物。
 
 ## 六、`packageBuild` 是怎么按环境变量选任务的
 
@@ -250,7 +250,7 @@ export function packageBuild(options: PackageBuildOptions) {
 - **`unbundle: true`**：浏览器半边打开它，意思是「不要像 webpack 那样把 import 的模块打进一个文件，只把 TS/JSX 转成 JS，保留 import 语句」。因为浏览器插件要按运行时 URL 请求其他文件（`/shared/store.js`、`/assets/react.js`、其他插件），这些路径在磁盘上并没有对应的相对模块。
 - **`neverBundle`**：就是 webpack 的 `externals`，告诉打包器「看到这个 import 时不要解析、不要打进去，原样留在输出文件里」。
 - **`clean: false`**：不先清空 `lib/`。因为同一个包的 `lib/` 里可能同时有 `index.js`、`client.js`、`store.js`，如果每次构建先清空，会把另一半产物删掉。
-- **`dts: false`**：tsdown 不负责生成 `.d.ts`，类型声明由 `tsc -b tsconfig.types.json` 单独生成到 `lib/types/`。
+- **`dts: false`**：tsdown 不负责生成 `.d.ts`，类型声明由每个包自己的 `tsconfig.json` 生成到 `lib/types/`（根目录 `pnpm run build:types` 会通过 Host / Client 两个聚合工程统一触发）。
 
 ## 八、和 DSH 的对照
 
@@ -273,7 +273,7 @@ mini 保留的简化：
 pnpm run build          # 完整构建：plugins + host + types + web
 pnpm run build:plugins  # tsdown --env.DSH_BUILD_FACE client
 pnpm run build:host     # tsdown --env.DSH_BUILD_FACE host
-pnpm run build:types    # tsc -b tsconfig.types.json
+pnpm run build:types    # tsc -b tsconfig.host.json tsconfig.client.json
 pnpm run build:web      # Vite 构建网页外壳
 
 # 单包构建（不带 face，构建该包全部产物）

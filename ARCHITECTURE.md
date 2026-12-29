@@ -21,17 +21,23 @@ dsh-mini 更像**一个美食城**：
 ## 全景图
 
 ```text
-pnpm start
+两种启动方式（最终都进入同一个 Host 启动流程）：
+
+pnpm start（生产模式）
   ├─ build:plugins → tsdown 把各包浏览器半边转成 lib/client.js（ui-slots 还有 lib/store.js）
   ├─ build:host    → tsdown 把各包 Host 半边打成 lib/index.js，
   │                  迷你 Loader 打成 vendor/cordis/lib/loader.js，CLI 打成 apps/cli/lib/main.js
   ├─ build:types   → tsc -b 生成各包 lib/types/**/*.d.ts
-  └─ build:web     → Vite 把 apps/web/index.html + packages/client/web/src/* 打成 apps/web/dist/
-                     （共享 React 单独打成 /assets/react.js）
-pnpm run dev：首次完整构建后同时运行 tsc / tsdown / Vite 监听，
-              并用 nodemon + tsx 直接运行 apps/cli/src/main.ts（Host 源码变化自动重启）
-                         │
-              ① 启动：node apps/cli/lib/main.js
+  ├─ build:web     → Vite 把 apps/web/index.html + packages/client/web/src/* 打成 apps/web/dist/
+  │                   （共享 React 单独打成 /assets/react.js）
+  └─ ① 启动：node apps/cli/lib/main.js
+                （没有 tsx，Loader 从 bundles/web-app/package.json 按 node_modules 链接加载各包 lib/index.js）
+
+pnpm run dev（开发模式）
+  首次完整构建（build:plugins → build:host → build:web）后同时运行 tsc / tsdown / Vite 监听，
+  nodemon 执行 node --import tsx/esm apps/cli/src/main.ts（Host 源码变化自动重启）
+  └─ ① 启动：用 tsx 直接运行源码 apps/cli/src/main.ts
+                （tsx 查 tsconfig.base.json 的 paths，把包名映射到各包 src 目录并直接加载 src/index.ts）
                          │
         bundles/base → bundles/web-app → profiles/web 的 cordis.patch.yml
                          │  按层叠加成最终插件行
@@ -155,7 +161,7 @@ await loader.load(rows)
 `loader.load(rows)` 分两个阶段：
 
 1. **解析并 import 所有启用的插件行**
-   - 源码模式（`pnpm run dev` 用 tsx 运行）：`import.meta.resolve(包名)`，通过根 `tsconfig.json` 的 `paths` 解析到各包 `src/index.ts`；
+   - 源码模式（`pnpm run dev` 用 tsx 运行）：`import.meta.resolve(包名)`，通过 `tsconfig.base.json` 的 `paths`（根 `tsconfig.json` 通过 `extends` 继承）解析到各包 `src/index.ts`；
    - 产物模式（`pnpm start` 用 Node 运行）：`createRequire(bundles/web-app/package.json).resolve(包名)`，从 `node_modules` 解析到各包 `lib/index.js`（依赖声明在 `bundles/web-app/package.json` 的 `dependencies` 里）；
    - 从实际加载的模块文件向上找最近的 `package.json`，并校验 `name` 等于包名（对应 DSH 的 `nearestPackage`），把 `packageDir` 和 `packageJson` 记进 `loader.entries()`。
 2. **按 YAML 顺序调用 `ctx.plugin()` 启动插件**
@@ -172,7 +178,7 @@ await loader.load(rows)
 | 包从哪里来 | `pnpm add` 从 npm registry 下载到 `node_modules` | mini 没有发布到 npm：pnpm workspace 用 `"workspace:*"` 在 `node_modules` 建链接，指向本仓库的 `packages/...`（模拟 DSH 从 npm 安装插件后的结果） |
 | 浏览器加载什么 | `dist/assets/index-xxx.js` 一个打包文件 | `boot.ts` 按 `window.__DSH_BOOT__` 的 URL 逐个请求 `/plugins/<id>/client.js`，Host 从 workspace 插件包的 `lib/client.js` 读取返回 |
 
-所以「只在 workspace 内部按包名解析」说的是 Host 端：从 `bundles/web-app/package.json`（或开发模式的 `tsconfig.json` `paths`）找到的 `@dsh-mini/*` 都是本仓库内的包，没有经过 npm registry；浏览器端则只认 `/plugins/<id>/client.js` 这样的 URL，根本不认识 npm 包名。
+所以「只在 workspace 内部按包名解析」说的是 Host 端：从 `bundles/web-app/package.json`（或开发模式的 `tsconfig.base.json` `paths`）找到的 `@dsh-mini/*` 都是本仓库内的包，没有经过 npm registry；浏览器端则只认 `/plugins/<id>/client.js` 这样的 URL，根本不认识 npm 包名。
 
 这里的 `"workspace:*"` 和 `"workspace:~"` 是 pnpm 的 workspace 协议，本地开发时都链接到本仓库的包，只有打包发布时才会改写成不同的版本范围；mini 里 dsh 系列内部包用 `workspace:*`，vendor 包 `@dsh-mini/cordis` 用 `workspace:~`，完整教程见 [doc/37-pnpm-workspace协议新手教程.md](doc/37-pnpm-workspace协议新手教程.md)。
 
@@ -257,13 +263,13 @@ A：没有 URL 路由。主区域切换就是 `layout` 的当前面板 id 变化
 A：插件是「按名单开业」的：加一行 YAML 就多一个插件，删一行就少一个，宿主代码不用改。Loader 按包名加载插件，浏览器端再按名单动态 import `client.js`。
 
 **Q：「只在 workspace 内部按包名解析」是什么意思？**
-A：普通 SPA 用相对路径或 npm 包名写 `import`，由 Vite 在构建时处理；dsh-mini 是 Host 运行时由 Loader 按 YAML 里的包名找模块。mini 没有把 `@dsh-mini/*` 发给 npm，而是靠 pnpm workspace 的 `"workspace:*"` 在 `bundles/web-app/node_modules` 建链接（开发模式则用 `tsconfig.json` 的 `paths` 直接指向 `src/index.ts`），所以解析到的都是本仓库内的包。详见 [README.md](README.md) 的「新手对照」。
+A：普通 SPA 用相对路径或 npm 包名写 `import`，由 Vite 在构建时处理；dsh-mini 是 Host 运行时由 Loader 按 YAML 里的包名找模块。mini 没有把 `@dsh-mini/*` 发给 npm，而是靠 pnpm workspace 的 `"workspace:*"` 在 `bundles/web-app/node_modules` 建链接（开发模式则用 `tsconfig.base.json` 的 `paths` 直接指向 `src/index.ts`），所以解析到的都是本仓库内的包。详见 [README.md](README.md) 的「新手对照」。
 
 **Q：为什么改完代码刷新就能看到？**
 A：`host-webserver` 每次都从磁盘读 `exports["./client"]` 指向的文件和静态资源，而且响应带 `cache-control: no-store`。用 `pnpm run dev` 时 tsdown / Vite 会自动重建，`client-hmr` 再通过 SSE 通知浏览器；Host 源码改动由 nodemon 自动重启。
 
 **Q：开发模式和生产模式加载插件的区别？**
-A：开发模式用 tsx 运行源码，Loader 通过 `tsconfig` 的 `paths` 把包名解析到 `src/index.ts`；生产模式运行构建产物，Loader 从 `bundles/web-app/package.json` 按 `node_modules` 解析到各包 `lib/index.js`。两者都通过模块文件位置向上找 `package.json`。
+A：开发模式用 tsx 运行源码，Loader 通过 `tsconfig.base.json` 的 `paths` 把包名解析到 `src/index.ts`；生产模式运行构建产物，Loader 从 `bundles/web-app/package.json` 按 `node_modules` 解析到各包 `lib/index.js`。两者都通过模块文件位置向上找 `package.json`。
 
 ## 动手验证
 

@@ -1,0 +1,11 @@
+{
+  // client-hmr 这个包的“总入口”配置。
+  // 它自己不检查代码（files: []），只把 Host 和浏览器两份配置列出来。
+  // 在包目录执行 tsc -b tsconfig.json 时（pnpm --filter @dsh-mini/dsh-client-hmr run build），
+  // tsc 会顺着下面的 references 把两份配置都检查一遍。
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.host.json" },
+    { "path": "./tsconfig.client.json" }
+  ]
+}

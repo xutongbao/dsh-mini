@@ -4,7 +4,7 @@
   "type": "module",
   "description": "向浏览器插件提供共享 React（打包为 /assets/react.js）",
   "scripts": {
-    "build": "tsc -b tsconfig.types.json && tsdown"
+    "build": "tsc -b tsconfig.json && tsdown"
   },
   "main": "lib/index.js",
   "types": "./lib/types/index.d.ts",

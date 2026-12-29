@@ -1,0 +1,26 @@
+{
+  // 这是 vendor/cordis 这个包自己的 TypeScript 配置。
+  // 一个 tsconfig.json 就是一个“检查工程”：只负责检查本包 src/ 下的代码。
+  //
+  // 哪些命令会用到这个文件？
+  //   1. pnpm run typecheck / pnpm run build:types
+  //        从根目录的总入口（tsconfig.host.json 或 tsconfig.client.json）
+  //        顺着 references 找到这里，再检查本包。
+  //   2. pnpm --filter <包名> run build
+  //        会进入本包目录执行 tsc -b tsconfig.json，只检查本包和它依赖的包。
+  //   3. 编辑器打开本包源码时也会读取这里。
+  "extends": "../../tsconfig.base.json",
+  // ↑ Node 包：继承 Node 公共设置（有 Node 类型，没有 DOM）。
+  "compilerOptions": {
+    // 本包源码所在目录
+    "rootDir": "src",
+    // 生成的 .d.ts 类型文件放到本包的 lib/types/
+    "outDir": "lib/types",
+    // 只生成 .d.ts 类型文件，不生成 JS（JS 由 tsdown 打包）
+    "emitDeclarationOnly": true,
+    // 记录增量检查进度，下次只检查改过的文件，速度更快
+    "tsBuildInfoFile": "lib/tsconfig.tsbuildinfo"
+  },
+  // 要检查哪些文件：本包 src/ 下的全部代码
+  "include": ["src"]
+}

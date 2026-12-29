@@ -23,7 +23,10 @@ export default defineConfig({
   // 页面壳在 apps/web 下，Vite 从这里开始查找 index.html
   root: fileURLToPath(new URL('.', import.meta.url)),
   resolve: {
-    // 按包名引用工作区包时指向源码，和 tsconfig.json 的 paths 保持一致：
+    // 按包名引用工作区包时指向源码，和 tsconfig.base.json 的 paths 保持一致：
+    // 为什么有了 tsconfig paths 还要在这里写一遍？
+    // 因为这套 paths 是给 tsc（类型检查）和 tsx（开发模式运行 Node 源码）看的，
+    // Vite 默认不读 tsconfig 的 paths，所以 Vite 构建网页外壳时需要单独配 resolve.alias。
     // 这样 Vite 不用先构建 vendor/cordis/lib，也能把工作区包打进网页外壳
     alias: {
       '@dsh-mini/cordis': fileURLToPath(new URL('../../vendor/cordis/src/index.ts', import.meta.url)),

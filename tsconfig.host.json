@@ -1,0 +1,55 @@
+{
+  // ============================================================================
+  // Host（Node.js 里运行的代码）这一组的总检查入口。
+  // ============================================================================
+  //
+  // Host 代码包括：命令行 apps/cli、本地 HTTP 服务 webserver、构建脚本 scripts/、
+  // 迷你 Loader 和 Cordis 等运行在 Node.js 里的代码。
+  //
+  // 这个文件自己不放业务代码，只做两件事：
+  //   1. include：把散落在包外面的脚本文件也检查一下；
+  //   2. references：告诉 tsc 依次去检查下面这些包自己的 tsconfig.json。
+  //      每个包自己的配置负责检查它的 src/，并生成 lib/types 类型声明。
+  //
+  // 哪些命令会用到这个文件？
+  //   1. pnpm run typecheck
+  //        → tsc -b tsconfig.json → 根配置 references 到这里 → 再顺着下面的 references 检查所有 Host 包
+  //   2. pnpm run build:types
+  //        → tsc -b tsconfig.host.json tsconfig.client.json（直接点名 Host 和 Client 两个入口）
+  //   3. pnpm run dev 的类型监听
+  //        → tsc -b tsconfig.host.json tsconfig.client.json --watch --preserveWatchOutput
+  //   4. 也可以单独执行：pnpm exec tsc -b tsconfig.host.json
+  //
+  // 小知识：
+  //   tsc -p 文件  = 只按这一份配置检查
+  //   tsc -b 文件  = build 模式：按这份配置以及它 references 的所有配置一起检查
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // 这个“总入口”只负责检查，不输出文件。
+    // 每个包的 lib/types/*.d.ts 是由各包自己的 tsconfig.json 生成的。
+    "noEmit": true
+  },
+  "include": [
+    // 下面这些文件不属于任何包的 src/，但也是 TypeScript 源码，需要检查：
+    // 根目录和各个包里的构建配置文件（它们在 Node 里执行）
+    "tsdown.config.ts",
+    "apps/*/tsdown.config.ts",
+    "apps/web/vite.config.ts",
+    "packages/*/*/tsdown.config.ts",
+    "vendor/cordis/tsdown.config.ts",
+    // scripts 目录下的工具脚本，例如 dev.ts、check-versions.ts、gen-tsconfig-paths.ts
+    "scripts/**/*.ts"
+  ],
+  "references": [
+    // references 里的一项就是“去检查这个配置”。path 写到一个包目录时，
+    // tsc 会自动读取这个目录里的 tsconfig.json。
+    { "path": "./vendor/cordis" },
+    { "path": "./packages/boot/app-boot" },
+    { "path": "./packages/host/webserver" },
+    { "path": "./packages/client/modules" },
+    // client-hmr 有两套代码（Node 一半、浏览器一半），所以拆成两份配置；
+    // 这里直接写具体文件名 ./packages/client/hmr/tsconfig.host.json，只检查 Node 那一半。
+    { "path": "./packages/client/hmr/tsconfig.host.json" },
+    { "path": "./apps/cli" }
+  ]
+}

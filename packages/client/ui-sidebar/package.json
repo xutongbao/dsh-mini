@@ -4,7 +4,7 @@
   "type": "module",
   "description": "侧边栏插件：渲染导航入口与面板列表",
   "scripts": {
-    "build": "tsc -b tsconfig.types.json && tsdown"
+    "build": "tsc -b tsconfig.json && tsdown"
   },
   "main": "lib/index.js",
   "types": "./lib/types/index.d.ts",

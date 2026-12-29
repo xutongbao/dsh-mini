@@ -15,7 +15,7 @@ Web 应用插件组合包（对应 DSH `packages/bundle/web-app` 的精简版）
 
 补充：`workspace:*` 在发布时会改写成精确版本（如 `"0.1.0"`）；而引用 vendor 包 `@dsh-mini/cordis` 的包写的是 `"workspace:~"`，发布时会改写成 `"~0.1.0"`。两种写法本地都是链接到本仓库包，区别只在发布后的版本范围，完整说明见 [doc/37-pnpm-workspace协议新手教程.md](../../doc/37-pnpm-workspace协议新手教程.md)。
 
-开发模式（`pnpm run dev`）连这个链接都不经过：tsx 直接读根 `tsconfig.json` 的 `paths`，把包名映射到各包的 `src/index.ts`。
+开发模式（`pnpm run dev`）连这个链接都不经过：tsx 直接读 `tsconfig.base.json` 的 `paths`（根 `tsconfig.json` 通过 `extends` 继承它），把包名映射到各包的 `src/index.ts`。
 
 ## 使用
 
@@ -24,7 +24,7 @@ Web 应用插件组合包（对应 DSH `packages/bundle/web-app` 的精简版）
 1. 在 `cordis.patch.yml` 里加插件行；
 2. 在 `package.json` 的 `dependencies` 里加上对应包名（`workspace:*`）；
 3. 重新运行 `pnpm install`；
-4. 开发模式（`pnpm run dev`）下，迷你 Loader 按根 `tsconfig.json` 的 `paths` 把包名解析到 `src/index.ts`，所以还要在 `paths` 里加一行 `"<包名>": ["./packages/.../src/index.ts"]`。
+4. 开发模式（`pnpm run dev`）下，迷你 Loader 按 `tsconfig.base.json` 的 `paths` 把包名解析到 `src` 目录；在 `paths` 手写区给新包加一条根别名（例如 `"@dsh-mini/dsh-client-ui-my-panel": ["./packages/client/ui-my-panel/src"]`）。`/client` 子路径由通配符 `@dsh-mini/dsh-client-*/client` 统一覆盖；标准包名 `@dsh-mini/dsh-<目录名>` 的根别名由 `pnpm run gen:tsconfig-paths` 自动生成，`pnpm run verify:tsconfig-paths` 会检查是否有包漏写。同时记得把新包加进 `tsconfig.client.json`（或 `tsconfig.host.json`）的 `references`。
 
 ## 已知限制
 

@@ -1,0 +1,27 @@
+{
+  // ============================================================================
+  // 浏览器（Client）代码专用的公共设置。
+  // ============================================================================
+  //
+  // 第一行 extends 的意思是：先复制 tsconfig.base.json 里的所有设置，
+  // 然后在下面把浏览器需要不同的地方改掉。
+  //
+  // 哪些文件会用到它？
+  //   - 每个浏览器包（packages/client/ui-*、packages/client/web、
+  //     packages/client/hmr 的浏览器配置）都会 extends 它
+  //   - tsconfig.client.json（浏览器总入口）也会 extends 它
+  //
+  // 为什么要和 Host（Node）代码分开？
+  // 浏览器里有 window、document，但没有 Node 的 fs、process。
+  // 分开配置后，如果浏览器代码不小心写了 Node API，TypeScript 会直接报错。
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // 让 TypeScript 认识 .tsx 文件里的 <div /> 这种 JSX 写法
+    "jsx": "react-jsx",
+    // 浏览器里自带的全局类型：window、document、DOM 元素等
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    // 不要自动加载 Node 的类型（@types/node），防止误用 Node API。
+    // React 的类型仍然会通过 import ... from 'react' 自己加载。
+    "types": []
+  }
+}

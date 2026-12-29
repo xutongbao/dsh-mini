@@ -34,6 +34,8 @@ export interface PluginRow {
   config?: Record<string, unknown>
   /** 被用户层禁用时为 true */
   disabled?: boolean
+  // key 只是一个占位符名字，写成 [k: string]、[prop: string] 效果完全一样，这个名字在类型层面不会被使用
+  // 这个对象可以有任何字符串类型的键，对应的值类型是 unknown。
   [key: string]: unknown
 }
 
