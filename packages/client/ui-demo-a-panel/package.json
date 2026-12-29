@@ -4,7 +4,7 @@
   "type": "module",
   "description": "演示插件：往主区域注册一个可开关的演示面板",
   "scripts": {
-    "build": "tsc -b tsconfig.types.json && tsdown"
+    "build": "tsc -b tsconfig.json && tsdown"
   },
   "main": "lib/index.js",
   "types": "./lib/types/index.d.ts",

@@ -1,0 +1,130 @@
+{
+  // ============================================================================
+  // 所有 TypeScript 配置的“公共基础部分”。
+  // ============================================================================
+  //
+  // 它自己不是某个具体的包，也不直接检查代码，只存放大家都用得到的设置。
+  // 其他配置文件开头都会写：
+  //   "extends": "./tsconfig.base.json"
+  // 意思是“先复制这里的所有设置，再在下面写我自己不同的地方”。
+  //
+  // 哪些命令会用到这个文件？
+  //   没有命令会直接执行 `tsc -p tsconfig.base.json`，它是被别的配置继承的：
+  //   - tsconfig.base.client.json 继承了它（浏览器公共设置）
+  //   - tsconfig.host.json、tsconfig.client.json 继承了它（两个总入口）
+  //   - 每个包自己的 tsconfig.json 也继承了它（Host 包）或 base.client（浏览器包）
+  //   - 根 tsconfig.json 继承了它，这样 tsx 和编辑器能从根目录读到 paths
+  //   - pnpm run gen:tsconfig-paths / verify:tsconfig-paths 会读写这个文件的 paths
+  //
+  // 先认识两个词：
+  //   tsconfig.json = “检查工程的说明书”：告诉 tsc 检查哪些文件、按什么规则检查。
+  //   extends       = “继承/复制另一份配置里的设置”，不是去检查另一个工程。
+  //                   （去检查另一个工程用的是 references，写在 host/client 文件里）
+  //
+  // compilerOptions 就是 TypeScript 的“检查规则和输出设置”：
+  // 用什么 JS 版本、检查严不严格、要不要生成类型文件、包名对应哪个源码文件等。
+  "compilerOptions": {
+    // 生成的 JS 使用 ES2022 语法（现代浏览器和 Node 都支持）
+    "target": "ES2022",
+    // 代码里的 import / export 保持 ES Module 写法
+    "module": "ESNext",
+    // 找 import 的文件时使用现代打包工具的规则：
+    // 可以省略 .js 后缀、能看懂 package.json 的 exports 字段
+    "moduleResolution": "bundler",
+    // 源码里可以直接写 import './store.ts'（带 .ts 后缀）
+    "allowImportingTsExtensions": true,
+    // 打开严格类型检查：类型写错时 pnpm run typecheck 会报错
+    "strict": true,
+    // 第三方库里（node_modules）的类型文件不检查，省时间
+    "skipLibCheck": true,
+
+    // 下面三个选项和“多个 tsconfig 通过 references 互相引用”有关：
+    //   composite   允许别的 tsconfig 用 references 引用这个工程
+    //   declaration 生成 .d.ts 文件（类型说明书，给别的代码看类型用）
+    //   incremental 记住上次检查结果，下次只重新检查改过的文件
+    "composite": true,
+    "declaration": true,
+    "incremental": true,
+
+    // 默认使用 Node 的类型（fs、path、process 这些只有 Node 才有的东西）。
+    // 浏览器侧的配置 tsconfig.base.client.json 会把它改成不带 Node 类型。
+    "types": ["node"],
+
+    // paths 是一张“包名/子路径 → 源码目录或文件”的对照表。
+    //
+    // 例如源码里写：
+    //   import ... from '@dsh-mini/cordis'
+    // TypeScript 查下面这张表，就知道要去 ./vendor/cordis/src 目录找，
+    // 再自动读到该目录里的 index.ts。
+    //
+    // 读到这里可能疑惑：到底是谁会来查这张表？
+    //   1. tsc（类型检查）会查：pnpm run typecheck 时，TypeScript 靠它找到源码做类型检查；
+    //   2. 编辑器会查：按住 Ctrl 点击 import 的包名，能跳到对应 src 文件；
+    //   3. 开发模式的 tsx 会查（最常见、也最容易忽略的一个）：
+    //        pnpm run dev → nodemon 执行 node --import tsx/esm apps/cli/src/main.ts
+    //        --import tsx/esm 先加载 tsx，tsx 让 Node 能直接运行 .ts 文件，并读取本文件的 paths。
+    //        于是 main.ts 里的 import '@dsh-mini/cordis' 会被 tsx 解析成
+    //        ./vendor/cordis/src/index.ts，直接把源码交给 Node 运行。
+    //
+    // 为什么开发模式需要它？
+    // - 不用先把每个包编译成 lib/，直接运行 src 源码，改代码后重启就能看到效果；
+    // - 不用把包发到 npm；
+    // - 像 @dsh-mini/dsh-client-ui-sidebar 这种插件包，Loader 在运行时按包名
+    //   import.meta.resolve(...) 找它，普通 Node 在 vendor/cordis 的 node_modules 里
+    //   是找不到它的；tsx 查 paths 后就能解析到 packages/.../src。
+    //
+    // 注意：不带 tsx 的普通 node（生产模式 node apps/cli/lib/main.js）不会读 tsconfig 的 paths，
+    // Node 只会去 node_modules 找包（找到 pnpm workspace 链接 → 包的 package.json → lib/index.js）。
+    // 完整流程见 doc/41-开发模式tsx与paths新手教程.md。
+    //
+    // DSH 的 paths 也是“手写区 + 生成区”两部分：
+    //   - 标记区域外是手写区：vendor 包、包名不能由目录名直接推导的包（client-*/host-*）、
+    //     通配符子路径和特殊子路径都在这里；
+    //   - BEGIN / END 之间由 pnpm run gen:tsconfig-paths 自动生成，不要手动修改。
+    //     生成器只负责包名恰好等于 @dsh-mini/dsh-<目录名> 的包（目前只有 dsh-app-boot），
+    //     规则和 DSH 的 scripts/gen-tsconfig-paths.ts 一样。
+    //
+    // 为什么 @dsh-mini/dsh-client-ui-sidebar 只有一条，却也能 import
+    // '@dsh-mini/dsh-client-ui-sidebar/client'？
+    //   因为下面有一条通配符 "@dsh-mini/dsh-client-*/client"，
+    //   它把任意 @dsh-mini/dsh-client-<目录>/client 都映射到 ./packages/client/<目录>/src/client。
+    //   这和 DSH 的 "@deepseek-ai/dsh-client-*/client" 通配符一致，
+    //   所以每个包只需要写一条根别名，不用再给每个包写一行 /client。
+    "paths": {
+      // ── 手写区（生成器不会改动标记之前的内容）─────────────────────────────
+
+      // 1) vendor 包：DSH 的生成器只扫描 packages/，vendor 包写在这里
+      "@dsh-mini/cordis": ["./vendor/cordis/src"],
+      "@dsh-mini/cordis/loader": ["./vendor/cordis/src/loader.ts"],
+
+      // 2) 包名不能由“@dsh-mini/dsh-<目录名>”推导出来的包：
+      //    例如 packages/client/ui-sidebar 的包名是 @dsh-mini/dsh-client-ui-sidebar，
+      //    中间多了 client- 前缀，所以像 DSH 一样手写根别名；
+      //    指向 src 目录，TypeScript/tsx 会自动找目录里的 index.ts / index.tsx。
+      "@dsh-mini/dsh-client-hmr": ["./packages/client/hmr/src"],
+      "@dsh-mini/dsh-client-modules": ["./packages/client/modules/src"],
+      "@dsh-mini/dsh-client-ui-demo-a-panel": ["./packages/client/ui-demo-a-panel/src"],
+      "@dsh-mini/dsh-client-ui-demo-panel": ["./packages/client/ui-demo-panel/src"],
+      "@dsh-mini/dsh-client-ui-layout": ["./packages/client/ui-layout/src"],
+      "@dsh-mini/dsh-client-ui-plugin-manager": ["./packages/client/ui-plugin-manager/src"],
+      "@dsh-mini/dsh-client-ui-react": ["./packages/client/ui-react/src"],
+      "@dsh-mini/dsh-client-ui-renderer": ["./packages/client/ui-renderer/src"],
+      "@dsh-mini/dsh-client-ui-sidebar": ["./packages/client/ui-sidebar/src"],
+      "@dsh-mini/dsh-client-ui-slots": ["./packages/client/ui-slots/src"],
+      "@dsh-mini/dsh-client-web": ["./packages/client/web/src"],
+      "@dsh-mini/dsh-host-webserver": ["./packages/host/webserver/src"],
+
+      // 3) 所有浏览器插件的 /client 子路径统一用通配符映射到源码：
+      //    * 对应 packages/client 下的目录名，例如 ui-sidebar → packages/client/ui-sidebar/src/client。
+      "@dsh-mini/dsh-client-*/client": ["./packages/client/*/src/client"],
+
+      // 4) 其他特殊子路径
+      "@dsh-mini/dsh-client-web/services": ["./packages/client/web/src/services.ts"],
+
+      // ── 生成区：只生成“包名 = @dsh-mini/dsh-<目录名>”的包根别名 ────────────
+      // BEGIN generated package aliases — pnpm run gen:tsconfig-paths
+      "@dsh-mini/dsh-app-boot": ["./packages/boot/app-boot/src"]
+      // END generated package aliases
+    }
+  }
+}

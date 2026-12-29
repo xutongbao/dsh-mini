@@ -26,6 +26,6 @@
     "@dsh-mini/dsh-client-ui-renderer": "workspace:*"
   },
   "scripts": {
-    "build": "tsc -b tsconfig.types.json"
+    "build": "tsc -b tsconfig.json"
   }
 }

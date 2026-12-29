@@ -17,7 +17,7 @@
  *        c. vite build                         → 网页外壳 apps/web/dist/
  *         ↓
  *   ③ 同时启动 4 个常驻"监听子进程"（各自独立运行，互不阻塞）
- *        a. tsc --noEmit --watch                       → 类型检查（改任何 .ts 重新检查）
+ *        a. tsc -b tsconfig.host.json tsconfig.client.json --watch → 类型检查（改任何 .ts 重新检查）
  *        b. tsdown --env.DSH_BUILD_FACE host --watch   → Host 半边 → lib/*.js
  *        c. tsdown --env.DSH_BUILD_FACE client --watch → 浏览器插件 → lib/client.js
  *        d. vite build --watch                         → 网页外壳 → apps/web/dist/
@@ -26,6 +26,8 @@
  *        nodemon 监听 Host 源码目录，执行：
  *          node --import tsx/esm apps/cli/src/main.ts
  *        Host 源码一改，nodemon 自动结束旧 Host、启动新 Host。
+ *        （--import tsx/esm 让 Node 能直接运行 .ts，并让 tsx 读取 tsconfig.base.json 的 paths
+ *          把 @dsh-mini/* 包名解析到各包 src 源码；详见下方 nodemonArgs 处的注释）
  *         ↓
  *   ⑤ 脚本进入"常驻等待"状态，直到按 Ctrl+C 或某个常驻子进程意外退出
  *
@@ -92,6 +94,14 @@ const viteArgs = ['build', '--config', 'apps/web/vite.config.ts']
 const hostBuildArgs = ['--env.DSH_BUILD_FACE', 'host']
 const pluginBuildArgs = ['--env.DSH_BUILD_FACE', 'client']
 // nodemon 的配置文件：要监听哪些 Host 源码目录、忽略哪些文件、怎么启动 Host 都写在这里。
+// nodemon.json 里的 exec 是：
+//   node --import tsx/esm apps/cli/src/main.ts
+// 读到这里可能疑惑：为什么开发模式要用 tsx 启动？
+//   - Node 原生不能直接运行 .ts 文件，tsx 会边运行边把 .ts 转成 JS；
+//   - tsx 还会读取 tsconfig.base.json 里的 paths 表，把源码里的包名
+//     '@dsh-mini/cordis'、'@dsh-mini/dsh-client-ui-sidebar' 等直接解析到各包的 src 文件。
+//   所以 pnpm run dev 跑的是源码；而 pnpm start 直接 node apps/cli/lib/main.js 时不经过 tsx，
+//   也不读 paths，只按 node_modules 找各包编译好的 lib/*.js。
 const nodemonArgs = ['--config', 'nodemon.json']
 
 /** 已启动的常驻子进程列表（用于退出时统一关闭） */
@@ -236,10 +246,12 @@ console.log('\n[dev] 启动监听和 Host')
 // ③ 同时启动 4 个常驻监听子进程（不会阻塞，下面代码会立刻继续执行）
 //    start() 把每个子进程记录进 children，并在它们意外退出时关闭整个 dev。
 
-// 1. 类型检查监听：覆盖所有 TypeScript 源码（Host + 浏览器）。
-//    只检查不输出（--noEmit）；--preserveWatchOutput 让重新检查时不清屏。
+// 1. 类型检查监听：和 DSH 类似，用 tsc -b 监听 Host / Client 两个聚合工程。
+//    -b（build）会顺着 references 逐个检查 tsconfig.host.json 和
+//    tsconfig.client.json 引用的包工程，并按需生成 lib/types 声明；
+//    --preserveWatchOutput 让重新检查时不清屏。
 //    mini 使用 TypeScript 7 原生编译器。
-start('类型检查监听', [tscBin, '--noEmit', '--watch', '--preserveWatchOutput'])
+start('类型检查监听', [tscBin, '-b', 'tsconfig.host.json', 'tsconfig.client.json', '--watch', '--preserveWatchOutput'])
 // 2. Host 构建监听：Host 半边 src/index.ts → lib/index.js
 start('Host 构建监听', [tsdownBin, ...hostBuildArgs, '--watch'])
 // 3. 浏览器插件监听：src/client/index.ts(x) → lib/client.js，保存后浏览器插件级热替换

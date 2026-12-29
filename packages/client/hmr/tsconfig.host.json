@@ -1,0 +1,32 @@
+{
+  // client-hmr 的 Node（Host）那一半配置。
+  //
+  // client-hmr 同时有两部分代码：
+  //   src/index.ts → 在 Node.js 里运行（监听文件、通过 SSE 通知浏览器）
+  //   src/client/  → 在浏览器里运行（收到消息后触发热替换）
+  // 所以拆成两份配置。这一份只配置 Node 那一半，只检查 src/index.ts。
+  //
+  // 哪些命令会用到这个文件？
+  //   - 根目录 pnpm run typecheck / build:types / dev 监听
+  //     通过 tsconfig.host.json 的 references 找到这里
+  //   - 在包目录执行 pnpm --filter @dsh-mini/dsh-client-hmr run build 时，
+  //     包里的 tsconfig.json（总入口）也会 references 到这里
+  "extends": "../../../tsconfig.base.json",
+  // ↑ Node 公共设置（可以用 fs、http 等 Node 类型）
+  "compilerOptions": {
+    // 源码目录
+    "rootDir": "src",
+    // .d.ts 输出到 lib/types/
+    "outDir": "lib/types",
+    // 只生成 .d.ts，不生成 JS（JS 由 tsdown 打包）
+    "emitDeclarationOnly": true,
+    // 增量检查记录
+    "tsBuildInfoFile": "lib/tsconfig.host.tsbuildinfo"
+  },
+  // 只检查 Host 这一半的入口文件
+  "include": ["src/index.ts"],
+  // 本包用到了 cordis 的类型，所以先检查 cordis
+  "references": [
+    { "path": "../../../vendor/cordis" }
+  ]
+}

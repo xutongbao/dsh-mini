@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Host 启动入口：读取插件清单、加载 Host 插件并启动服务",
   "scripts": {
-    "build": "tsc -b tsconfig.types.json && tsdown"
+    "build": "tsc -b tsconfig.json && tsdown"
   },
   "main": "lib/main.js",
   "types": "./lib/types/main.d.ts",

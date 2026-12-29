@@ -15,7 +15,7 @@ Host 启动辅助包（对应 DSH `packages/boot/app-boot` 的精简版）。把
 ## 入口与产物
 
 - `main` / `exports["."]` → `lib/index.js`，由 `src/index.ts` 构建；
-- `types` / `exports["."].types` → `lib/types/index.d.ts`（`tsc -b tsconfig.types.json` 生成）。
+- `types` / `exports["."].types` → `lib/types/index.d.ts`（`tsc -b tsconfig.json` 生成）。
 
 ## 单独构建
 
@@ -23,7 +23,7 @@ Host 启动辅助包（对应 DSH `packages/boot/app-boot` 的精简版）。把
 pnpm --filter @dsh-mini/dsh-app-boot run build
 ```
 
-依次执行 `tsc -b tsconfig.types.json`（生成类型声明）和 `tsdown`（生成 `lib/index.js`）。
+依次执行 `tsc -b tsconfig.json`（生成类型声明）和 `tsdown`（生成 `lib/index.js`）。
 
 ## 依赖
 

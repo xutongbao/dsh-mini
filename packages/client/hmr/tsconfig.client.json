@@ -1,0 +1,24 @@
+{
+  // client-hmr 的浏览器（Client）那一半配置。
+  //
+  // 哪些命令会用到这个文件？
+  //   - 根目录 pnpm run typecheck / build:types / dev 监听
+  //     通过 tsconfig.client.json 的 references 找到这里
+  //   - 在包目录执行 pnpm --filter @dsh-mini/dsh-client-hmr run build 时，
+  //     包里的 tsconfig.json（总入口）也会 references 到这里
+  "extends": "../../../tsconfig.base.client.json",
+  // ↑ 浏览器公共设置（DOM、JSX，没有 Node 类型）
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types",
+    "emitDeclarationOnly": true,
+    "tsBuildInfoFile": "lib/tsconfig.client.tsbuildinfo"
+  },
+  // 只检查浏览器这一半的代码
+  "include": ["src/client"],
+  // 本包用到了 cordis 和 dsh-client-web/services 的类型，所以先检查这两个包
+  "references": [
+    { "path": "../../../vendor/cordis" },
+    { "path": "../web" }
+  ]
+}

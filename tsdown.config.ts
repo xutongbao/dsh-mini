@@ -12,6 +12,11 @@
  *
  * tsdown 也是「读配置 → 从入口转换代码 → 写出 JS 文件」的构建工具，
  * 底层用 Rolldown（可以理解成和 webpack 同类的打包器，但配置更简单）。
+ *
+ * 注意：tsdown 只负责把 TypeScript / TSX 转换成 JS 并写出文件，
+ * 它不做完整的类型检查。类型检查由 tsc 单独完成（pnpm run typecheck），
+ * 类型声明 .d.ts 也由各包的 tsconfig.json 生成，不是 tsdown 生成的。
+ * 可以类比 webpack 项目里：webpack/loader 负责打包，另外再跑 tsc --noEmit 做类型检查。
  * 在这个项目里，tsdown 不负责把整个前端打成一个 bundle，而是按包分别做两类任务：
  *
  *   1. Host 半边（运行在 Node 里）：
@@ -132,7 +137,7 @@
  *     outDir: 'lib'         输出到 lib 目录（类似 webpack output.path）
  *     format: ['esm']       输出 ES Module 语法（类似 webpack output.module）
  *     fixedExtension: false 输出保持 .js，不强制改成 .mjs
- *     dts: false            这里不生成 .d.ts；类型声明由 tsc -b tsconfig.types.json 生成
+ *     dts: false            这里不生成 .d.ts；类型声明由各包 tsconfig.json 生成（pnpm run build:types）
  *     clean: false           不先清空 lib/；同一个包 lib/ 里可能有 client.js 和 index.js 两份产物，
  *                            清空会把另一半的产物删掉
  */

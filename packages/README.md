@@ -2,7 +2,7 @@
 
 这里是 dsh-mini 的核心包目录，布局对齐 DSH 的 `packages/<组>/<包>`：
 
-- 每个子目录都是一个独立的 npm 包，有自己的 `package.json`、`README.md`、`tsdown.config.ts` 和 `src/`；
+- 每个子目录都是一个独立的 npm 包，有自己的 `package.json`、`README.md`、`tsconfig.json`、`tsdown.config.ts` 和 `src/`；
 - 包名统一用 `@dsh-mini/dsh-*`（`vendor/cordis` 用 `@dsh-mini/cordis`）；
 - 浏览器半边源码在 `src/client/index.ts(x)`，Host 半边源码在 `src/index.ts`；
 - 只有浏览器半边的 `ui-*` 插件也有一个空的 Host 入口 `src/index.ts`（`apply` 什么也不做），生产时构建成 `lib/index.js`，让迷你 Loader 能按包名加载每个插件包（和 DSH 一致）；
@@ -61,4 +61,8 @@ pnpm run build:host      # 所有 Host 半边 + CLI
 pnpm run build:web       # 网页外壳（apps/web/dist）
 ```
 
-每个包的 `build` 脚本先执行 `tsc -b tsconfig.types.json` 生成 `lib/types/**/*.d.ts`，再执行 `tsdown`（`@dsh-mini/dsh-client-web` 只生成 `services` 的类型声明，网页外壳仍由 `apps/web` 的 Vite 打包）。根 `tsdown.config.ts` 用 tsdown 的 workspace 模式驱动所有包，进入每个包读取它的 `tsdown.config.ts`；包级配置用 `scripts/tsdown-presets.ts` 里的 `browserBuild` / `hostBuild` 生成任务，再用 `packageBuild({ host, client })` 包一层，根据 `--env.DSH_BUILD_FACE host|client` 只返回对应的半边（单包构建不传 face，返回全部），所以单包构建和根构建产物一致；根目录的 `pnpm run build:types` 会通过 `tsc -b tsconfig.types.json` 一次生成所有包的类型声明。
+每个包的 `build` 脚本先执行 `tsc -b tsconfig.json` 生成本包的 `lib/types/**/*.d.ts`，再执行 `tsdown`（`@dsh-mini/dsh-client-web` 只生成类型声明，网页外壳仍由 `apps/web` 的 Vite 打包）。每个包的 `tsconfig.json` 是一个独立的 TypeScript 工程：浏览器侧包继承 `tsconfig.base.client.json`，Host 侧包继承 `tsconfig.base.json`，`include` 只包含自己的 `src`，并通过 `references` 指向依赖的包工程；`packages/client/hmr` 这种双半边包拆成 `tsconfig.host.json` + `tsconfig.client.json` 两个工程，再由它的 `tsconfig.json` 组合。
+
+根目录的 `tsconfig.json` 是 Solution 文件，只 `references` Host / Client 两个聚合工程：`tsconfig.host.json` 负责 Host 包和构建脚本，`tsconfig.client.json` 负责浏览器包。`pnpm run typecheck`（`tsc -b tsconfig.json`）和 `pnpm run build:types`（`tsc -b tsconfig.host.json tsconfig.client.json`）都会沿项目引用按依赖顺序检查并生成声明；`tsconfig.base.json` 里的 `paths` 分成手写区和 `pnpm run gen:tsconfig-paths` 生成的包根别名（只覆盖包名等于 `@dsh-mini/dsh-<目录名>` 的包，目前只有 `dsh-app-boot`），浏览器插件的 `/client` 子路径由通配符 `@dsh-mini/dsh-client-*/client` 统一映射到 `src/client`；`pnpm run verify:tsconfig-paths` 可检查生成区是否过期以及是否有包漏写根别名。
+
+根 `tsdown.config.ts` 用 tsdown 的 workspace 模式驱动所有包，进入每个包读取它的 `tsdown.config.ts`；包级配置用 `scripts/tsdown-presets.ts` 里的 `browserBuild` / `hostBuild` 生成任务，再用 `packageBuild({ host, client })` 包一层，根据 `--env.DSH_BUILD_FACE host|client` 只返回对应的半边（单包构建不传 face，返回全部），所以单包构建和根构建产物一致。

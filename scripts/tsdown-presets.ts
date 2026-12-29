@@ -92,7 +92,8 @@ export function browserBuild(options: BrowserBuildOptions): UserConfig {
     // 不要每次构建前清空 lib/：同一个包的 lib/ 里还有 Host 产物 index.js 等。
     // 类比 webpack 的 output.clean: false。
     clean: false,
-    // 类型声明不在这里生成；改为由 tsc -b tsconfig.types.json 统一输出到 lib/types/。
+    // 类型声明不在这里生成；改为由每个包的 tsconfig.json 输出到 lib/types/
+    // （pnpm run build:types 会通过 tsconfig.host.json / tsconfig.client.json 两个聚合工程触发）。
     dts: false,
     // 不因为输出 ESM 就强制把扩展名改成 .mjs，保持 entry key 决定的 .js
     fixedExtension: false,
@@ -229,7 +230,7 @@ export function hostBuild(options: HostBuildOptions): UserConfig {
     // 让输出 JS 以 Node 22 等现代 Node 支持的 ES2022 语法为目标
     target: 'es2022',
     clean: false, // 不清空 lib/，避免删掉同包的 client.js 等文件
-    dts: false, // 类型声明由 tsc -b tsconfig.types.json 生成
+    dts: false, // 类型声明由各包 tsconfig.json 生成（pnpm run build:types）
     fixedExtension: false, // 保持 .js 扩展名
     // 类似 webpack externals：这些模块不打包进产物，运行时再 require/import
     deps: {

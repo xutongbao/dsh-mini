@@ -15,7 +15,7 @@ Host 进程的启动入口：读取 YAML 补丁得到最终插件行，再用迷
 ## 入口与产物
 
 - `main` / `exports["."]` → `lib/main.js`，由 `src/main.ts` 构建（生产模式 `node apps/cli/lib/main.js`）；
-- 开发模式不运行这个产物，而是用 tsx 直接运行源码：`node --import tsx/esm apps/cli/src/main.ts`；迷你 Loader 通过 tsx + 根 `tsconfig.json` 的 `paths` 把插件包名解析到各包的 `src/index.ts`。
+- 开发模式不运行这个产物，而是用 tsx 直接运行源码：`node --import tsx/esm apps/cli/src/main.ts`；迷你 Loader 通过 tsx + `tsconfig.base.json` 的 `paths`（根 `tsconfig.json` 通过 `extends` 继承）把插件包名解析到各包的 `src/index.ts`。
 
 ## 单独构建
 
