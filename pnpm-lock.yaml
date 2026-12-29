@@ -47,6 +47,8 @@ importers:
 
   apps/web: {}
 
+  bundles/base: {}
+
   bundles/web-app:
     dependencies:
       '@dsh-mini/dsh-client-hmr':
@@ -83,7 +85,11 @@ importers:
         specifier: workspace:*
         version: link:../../packages/host/webserver
 
-  packages/boot/app-boot: {}
+  packages/boot/app-boot:
+    dependencies:
+      yaml:
+        specifier: ^2.8.1
+        version: 2.9.1
 
   packages/client/hmr:
     devDependencies:

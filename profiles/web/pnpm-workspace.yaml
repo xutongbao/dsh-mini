@@ -1,0 +1,10 @@
+# profile 是一个独立的小 pnpm 项目：
+#   - 执行 pnpm dsh plugin --profile web add <包> 时，pnpm 会把包装进本目录的 node_modules；
+#   - 有了自己的 pnpm-workspace.yaml，pnpm 不会把这里当成仓库根 workspace 的一部分。
+# nodeLinker: hoisted 让依赖平铺安装到 node_modules（和 DSH 的 profile 一致），
+# autoInstallPeers: false 表示不自动安装 peerDependencies。
+packages:
+  - .
+
+nodeLinker: hoisted
+autoInstallPeers: false

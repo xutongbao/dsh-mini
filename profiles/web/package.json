@@ -1,0 +1,13 @@
+{
+  "name": "dsh-profile-web",
+  "private": true,
+  "dependencies": {},
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@dsh-mini/dsh-base",
+        "@dsh-mini/dsh-web-app"
+      ]
+    }
+  }
+}

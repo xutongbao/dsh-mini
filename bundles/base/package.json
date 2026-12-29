@@ -1,0 +1,21 @@
+{
+  "name": "@dsh-mini/dsh-base",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "基础组合包：提供最底层的 cordis.patch.yml 插件清单（对应 DSH packages/bundle/base）",
+  "exports": {
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,6 @@
+# 第三方组合包自带的补丁层。
+# 安装后重启 Host，profile 会按 package.json 的 dsh.bundle.patch 读取本文件，
+# 把下面的插件行插入最终插件清单。
+- insert:
+    - id: third-party-panel
+      name: dsh-mini-example-panel

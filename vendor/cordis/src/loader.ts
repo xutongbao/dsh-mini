@@ -11,10 +11,16 @@
  *   第 1 步：找到这个包对应的入口文件。
  *            开发模式（pnpm run dev，tsx 启动）：
  *              @dsh-mini/dsh-client-ui-sidebar
+ *                → tsconfig.base.json 的 paths 表
  *                → packages/client/ui-sidebar/src/index.ts（直接跑 TS 源码）
  *            生产模式（pnpm start，Node 启动）：
  *              @dsh-mini/dsh-client-ui-sidebar
+ *                → bundles/web-app/package.json 的 node_modules
  *                → packages/client/ui-sidebar/lib/index.js（提前构建好的 JS）
+ *            第三方插件（装到 profiles/web/node_modules 的包）：
+ *              开发模式和生产模式都会按 node_modules 规则，从解析基准
+ *              （profiles/web/package.json 或 bundles/web-app/package.json）找到它构建好的 lib/index.js；
+ *              因为第三方包不在 tsconfig.base.json 的 paths 表里，开发模式找不到源码时会自动回退。
  *
  *   第 2 步：import 这个文件，拿到它导出的两样东西：
  *              inject：这个插件依赖哪些服务，例如 ['slots']
@@ -31,7 +37,7 @@
  *
  * 建议的阅读顺序：
  *   1. 先看下面的 createLoader，重点看里面的 load()，那就是主流程；
- *   2. 看到 findPluginFileUrl / findPackageJson 时再翻到文件末尾看它们的实现。
+ *   2. 看到 resolvePluginFile / findPackageJson 时再翻到文件末尾看它们的实现。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -88,7 +94,7 @@ export interface PackageJson {
  *     "name": "@dsh-mini/dsh-client-ui-sidebar",
  *     "config": {}
  *   },
- *   "baseUrl": "D:\\source\\dsh-mini\\bundles\\web-app\\package.json",
+ *   "baseUrl": "D:\\source\\dsh-mini\\tsconfig.base.json",
  *   "moduleUrl": "file:///D:/source/dsh-mini/packages/client/ui-sidebar/src/index.ts",
  *   "packageDir": "D:\\source\\dsh-mini\\packages\\client\\ui-sidebar",
  *   "packageJson": {
@@ -113,7 +119,11 @@ export interface LoaderEntry {
     name: string
     config: Record<string, unknown>
   }
-  /** 找包时使用的起点文件，例如 bundles/web-app/package.json */
+  /**
+   * 实际命中的解析基准：
+   *   - 开发模式走 tsconfig paths 时是 tsconfig.base.json；
+   *   - 从 node_modules 解析时是那个 package.json（例如 profiles/web/package.json）。
+   */
   baseUrl: string
   /** 实际加载的文件地址（开发是 src/index.ts，生产是 lib/index.js） */
   moduleUrl: string
@@ -129,17 +139,22 @@ export interface LoaderEntry {
  *
  * 真实数据示例（main.ts 调用 createLoader 时传入）：
  * {
- *   "baseUrl": "D:\\source\\dsh-mini\\bundles\\web-app\\package.json",
+ *   "baseUrls": [
+ *     "D:\\source\\dsh-mini\\profiles\\web\\package.json",
+ *     "D:\\source\\dsh-mini\\bundles\\web-app\\package.json"
+ *   ],
  *   "rootDir": "D:\\source\\dsh-mini",
  *   "source": true
  * }
  */
 export interface LoaderOptions {
   /**
-   * 找包的起点文件（写完整路径，例如 bundles/web-app/package.json）。
-   * 生产模式下，Node 会从它所在目录开始往外找 node_modules。
+   * 找包的起点文件列表（写完整路径，按顺序尝试，先命中的优先）。
+   * 例如第一项是 profiles/web/package.json（第三方安装的包在这里），
+   * 第二项是 bundles/web-app/package.json（仓库内置插件在这里）。
+   * Node 会从每个 package.json 所在目录开始往外找 node_modules。
    */
-  baseUrl: string
+  baseUrls: string[]
   /** 项目根目录，启动插件时会作为 meta.rootDir 传给插件 */
   rootDir: string
   /** true 表示开发模式（tsx 运行 TS 源码）；false/不传表示生产模式（Node 运行 lib 产物） */
@@ -183,7 +198,7 @@ export function createLoader(ctx: RootContext, options: LoaderOptions): Loader {
   //   {
   //     "id": "ui-sidebar",
   //     "options": { "name": "@dsh-mini/dsh-client-ui-sidebar", "config": {} },
-  //     "baseUrl": "D:\\source\\dsh-mini\\bundles\\web-app\\package.json",
+  //     "baseUrl": "D:\\source\\dsh-mini\\tsconfig.base.json",
   //     "moduleUrl": "file:///D:/source/dsh-mini/packages/client/ui-sidebar/src/index.ts",
   //     "packageDir": "D:\\source\\dsh-mini\\packages\\client\\ui-sidebar",
   //     "packageJson": { "name": "@dsh-mini/dsh-client-ui-sidebar", "dsh": { "client": { "platform": "web" } }, ... }
@@ -274,8 +289,8 @@ export function createLoader(ctx: RootContext, options: LoaderOptions): Loader {
     const packageName = row.name
 
     try {
-      // 第 1 步：根据运行模式，把包名变成文件地址
-      const moduleUrl = findPluginFileUrl(packageName, options.baseUrl, options.source === true)
+      // 第 1 步：根据运行模式，把包名变成文件地址，同时记下实际命中的解析基准
+      const { moduleUrl, baseUrl } = resolvePluginFile(packageName, options)
 
       // 第 2 步：import 文件，执行它并拿到 inject / apply。
       // mod 真实示例（插件文件导出 inject 和 apply）：
@@ -298,7 +313,7 @@ export function createLoader(ctx: RootContext, options: LoaderOptions): Loader {
           name: packageName,
           config: row.config ?? {},
         },
-        baseUrl: options.baseUrl,
+        baseUrl,
         moduleUrl,
         packageDir: dir,
         packageJson: pkg,
@@ -325,27 +340,44 @@ export function createLoader(ctx: RootContext, options: LoaderOptions): Loader {
 }
 
 /**
- * 把包名变成文件地址（file:///... 或 tsx 返回的地址），交给 import() 使用。
+ * 把包名变成文件地址，并记录这个地址是通过哪个解析基准找到的。
  */
-function findPluginFileUrl(packageName: string, baseUrl: string, source: boolean): string {
-  if (source) {
-    // 开发模式（tsx 启动）：
+function resolvePluginFile(packageName: string, options: LoaderOptions): { moduleUrl: string; baseUrl: string } {
+  if (options.source) {
+    // 开发模式（tsx 启动）优先走源码：
     // tsx 会读取 tsconfig.base.json 的 paths 表，表里写着：
     //   '@dsh-mini/dsh-client-ui-sidebar' → './packages/client/ui-sidebar/src'
     // 于是这里直接得到那个包里的 src/index.ts 地址。
-    return import.meta.resolve(packageName)
+    try {
+      return {
+        moduleUrl: import.meta.resolve(packageName),
+        baseUrl: join(options.rootDir, 'tsconfig.base.json'),
+      }
+    } catch {
+      // 第三方插件不在 tsconfig 的 paths 表里，这里解析不到；
+      // 不报错，继续往下按 node_modules 规则找它构建好的 lib/index.js。
+    }
   }
 
-  // 生产模式（普通 Node 启动）：
-  // 普通 Node 不知道 tsconfig 的 paths 表，只会在 node_modules 里找包。
-  // createRequire(baseUrl) 的意思是“假设站在 baseUrl 这个文件里找包”，
-  // 所以 Node 会从 baseUrl 所在目录开始找 node_modules。
+  // 生产模式（普通 Node 启动），或开发模式里的第三方插件回退：
+  // 按顺序尝试每个解析基准。createRequire(baseUrl) 的意思是
+  // “假设站在 baseUrl 这个文件里找包”，于是 Node 会从它所在目录开始找 node_modules。
   // .resolve(packageName) 只查文件路径，不执行文件。
-  const diskPath = createRequire(baseUrl).resolve(packageName)
+  const failures: string[] = []
+  for (const baseUrl of options.baseUrls) {
+    try {
+      const diskPath = createRequire(baseUrl).resolve(packageName)
+      // import() 需要的是 file:///... 这种 URL，这里把 Windows 路径（D:\...）转一下。
+      // 返回示例（生产）：'file:///D:/source/dsh-mini/packages/client/ui-sidebar/lib/index.js'
+      return { moduleUrl: pathToFileURL(diskPath).href, baseUrl }
+    } catch (error) {
+      failures.push(`${baseUrl}：${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
 
-  // 返回示例（生产）：'file:///D:/source/dsh-mini/packages/client/ui-sidebar/lib/index.js'
-  // import() 需要的是 file:///... 这种 URL，这里把 Windows 路径（D:\...）转一下
-  return pathToFileURL(diskPath).href
+  throw new Error(
+    `找不到插件包 ${packageName}（${options.source ? 'tsconfig paths 和 ' : ''}以下解析基准都试过了：${failures.join('；')}）`,
+  )
 }
 
 /**

@@ -1,6 +1,6 @@
 /**
  * Host 入口（Node 进程）：
- *   读取多层补丁 → 得到最终插件行 → 创建 Host 端 ctx 和迷你 Loader →
+ *   从 profile 加载组合包补丁和用户补丁 → 得到最终插件行 → 创建 Host 端 ctx 和迷你 Loader →
  *   由 Loader 按包名加载每个插件包并启动插件。
  *
  * 所有插件包都有 Host 半边入口（src/index.ts）：
@@ -11,17 +11,16 @@
  *
  * 这个文件有两种运行方式（和 DSH 一致）：
  *   - 开发（pnpm run dev）：由 nodemon 监听源码变化，用 tsx 直接运行源码 apps/cli/src/main.ts，
- *     迷你 Loader 通过 tsx + tsconfig paths 把插件包名解析到各包的 src/index.ts，改 Host 代码会自动重启；
+ *     迷你 Loader 通过 tsx + tsconfig paths 把内置插件包名解析到各包的 src/index.ts，改 Host 代码会自动重启；
+ *     第三方插件不在 tsconfig paths 里，会回退到从 node_modules 加载它构建好的 lib/index.js；
  *   - 生产（pnpm start）：先由 tsdown 构建成 apps/cli/lib/main.js，
- *     再由 Node 运行构建后的 JS，迷你 Loader 从 bundles/web-app/package.json 按 node_modules 解析到各包的 lib/index.js。
+ *     再由 Node 运行构建后的 JS，迷你 Loader 从 profile 和 bundles/web-app 的 node_modules 解析到各包的 lib/index.js。
  */
-import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import YAML from 'yaml'
 import { createContext } from '@dsh-mini/cordis'
 import { createLoader } from '@dsh-mini/cordis/loader'
-import { applyPatches, type Patch, type PluginRow } from '@dsh-mini/dsh-app-boot'
+import { applyPatches, loadProfile, type PluginRow } from '@dsh-mini/dsh-app-boot'
 
 // 读上面三行 import 时可能疑惑：@dsh-mini/cordis 是仓库里的包，Node 怎么找到它？
 // 两条路（取决于怎么启动这个文件）：
@@ -47,23 +46,38 @@ const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const fromSource = import.meta.url.endsWith('.ts')
 console.log(`[host] 运行模式：${fromSource ? '源码（tsx 运行 src/*.ts）' : '构建产物（Node 运行 lib/*.js）'}`)
 
-// ── 1. 按层叠加补丁：基础层 → Web 层 → 用户层（越靠后优先级越高）──────
-// 每层都是一份 YAML 数组，里面的规则交给 patch.ts 的 applyPatches 执行。
-// 执行完后得到 rows：一条条插件配置，例如 { id, name, config?, disabled? }。
+// ── 1. 从 profile 加载组合包补丁，再叠加用户层（越靠后优先级越高）──────
+// profile 是 profiles/<名字>/ 目录：
+//   - package.json 的 dsh.profile.bundles 按顺序列出启用了哪些组合包；
+//   - 每个组合包的 cordis.patch.yml 贡献一层补丁；
+//   - profiles/<名字>/cordis.patch.yml 是用户层，最后应用，可以覆盖或禁用前面的插件。
+// 例如 profiles/web/package.json 里写着：
+//   "bundles": ["@dsh-mini/dsh-base", "@dsh-mini/dsh-web-app"]
+// 于是会依次应用：
+//   1. bundles/base/cordis.patch.yml     （@dsh-mini/dsh-base 这个组合包）
+//   2. bundles/web-app/cordis.patch.yml  （@dsh-mini/dsh-web-app 这个组合包）
+//   3. profiles/web/cordis.patch.yml     （用户层）
+// 执行完后 rows 就是一条条插件配置，例如 { id, name, config?, disabled? }；
 // 其中 name 是包名，例如 @dsh-mini/dsh-client-ui-layout。
-const rows: PluginRow[] = []
-const layers = [
-  'bundles/base/cordis.patch.yml',     // 基础层：host-webserver 的默认配置
-  'bundles/web-app/cordis.patch.yml',  // Web 层：覆盖配置 + 插入所有 Web 插件
-  'profiles/web/cordis.patch.yml',     // 用户层：可以覆盖或禁用前面任意插件
-]
-for (const relative of layers) {
-  const file = join(rootDir, relative)
-  if (!existsSync(file)) continue // 这一层文件不存在就跳过，不报错
-  const patches = (YAML.parse(readFileSync(file, 'utf8')) ?? []) as Patch[]
-  // applyPatches 会直接修改 rows；第三个参数是输出警告的函数
-  applyPatches(rows, patches, (message) => console.warn(`[${relative}] ${message}`))
+const profileName = 'web'
+const profile = loadProfile(profileName, rootDir)
+
+// 组合包找不到或补丁有问题时不会让 Host 崩溃，只打印警告并跳过
+for (const skipped of profile.skippedBundles) {
+  console.warn(`[host] 跳过组合包 ${skipped.packageName}：${skipped.reason}`)
 }
+
+const rows: PluginRow[] = []
+for (const layer of profile.layers) {
+  console.log(`[host] 应用组合包补丁：${layer.packageName}`)
+  // applyPatches 会直接修改 rows；第三个参数是输出警告的函数
+  applyPatches(rows, layer.patches, (message) => console.warn(`[${layer.packageName}] ${message}`))
+}
+
+// 最后应用 profile 自己的用户补丁层
+const userLayerLabel = `profiles/${profileName}/cordis.patch.yml`
+applyPatches(rows, profile.patches, (message) => console.warn(`[${userLayerLabel}] ${message}`))
+
 console.log(`[host] 最终插件行：${rows.map((row) => row.id + (row.disabled ? '(禁用)' : '')).join(', ') }`)
 
 // ── 2. 创建 Host 端的 ctx 和迷你 Loader，按包名加载所有插件 ─────────────
@@ -81,25 +95,30 @@ const ctx = createContext()
 //     例如 '@dsh-mini/dsh-client-ui-layout'；
 //   - Host 启动后，下面的 Loader 在「运行时」按包名找到插件包，再动态 import 它的 Host 入口。
 //
-// 这里的「只在 workspace 内部按包名解析」是指：
-//   - mini 没有把 @dsh-mini/* 这些包发布到 npm；
-//   - pnpm install 时，pnpm 根据 bundles/web-app/package.json 里的 "workspace:*"
-//     把本仓库 packages/... 的包目录链接到 bundles/web-app/node_modules（符号链接）；
-//   - 所以 Node 按包名查找时，找到的始终是本仓库自己的包，不会去 npm 下载；
-//   - 开发模式更进一步：tsx 通过 tsconfig.base.json 的 paths（根 tsconfig.json 继承它）
-//     直接把包名映射到各包 src/index.ts。
-// 这样模拟 DSH 里「profile 的 node_modules 中安装了 npm 插件包」的结果。
+// 插件包分两类，解析方式对应两条规则：
+//   1. 仓库内置插件（@dsh-mini/*）：
+//      mini 没有把它们发布到 npm，而是用 pnpm workspace 的 "workspace:*" 把本仓库
+//      packages/... 链接到 bundles/web-app/node_modules（符号链接）。
+//      开发模式更进一步：tsx 通过 tsconfig.base.json 的 paths 把包名直接映射到各包 src/index.ts。
+//   2. 第三方插件（通过 pnpm dsh plugin --profile web add <包> 安装）：
+//      pnpm 把包装进 profiles/web/node_modules，并记在 profiles/web/package.json 的 dependencies。
+//      Loader 会先从这个解析基准（profile 的 package.json）按 node_modules 规则找它，
+//      找不到再试 bundles/web-app/package.json。
 // 补充：package.json 里的 workspace 协议本地效果一样，发布时才有区别——
 //   workspace:* 变成精确版本（如 "0.1.0"），workspace:~ 变成范围（如 "~0.1.0"）；
 //   mini 里引用 @dsh-mini/cordis 用 workspace:~，其他 @dsh-mini/dsh-* 包用 workspace:*，
 //   对应 DSH 的 vendor 系列与 dsh 系列。详见 doc/37-pnpm-workspace协议新手教程.md。
 
 // 迷你 Loader：负责按插件行里的包名解析、import 插件模块，并记录每个插件的 package.json。
-// baseUrl 是解析基准：bundles/web-app/package.json 声明了所有 Web 插件依赖
-// （对应 DSH 从 profile 目录的 node_modules 解析插件包）。
+// baseUrls 是解析基准列表（按顺序尝试，先命中的优先）：
+//   1. profiles/web/package.json：第三方插件安装在这里的 node_modules；
+//   2. bundles/web-app/package.json：仓库内置插件声明在这里的 dependencies。
 // 注意这里传的是 package.json 文件的完整路径，不是目录：Node 会从该文件所在目录开始找 node_modules。
 const loader = createLoader(ctx, {
-  baseUrl: join(rootDir, 'bundles/web-app/package.json'),
+  baseUrls: [
+    join(profile.dir, 'package.json'),
+    join(rootDir, 'bundles/web-app/package.json'),
+  ],
   rootDir,
   source: fromSource,
 })
