@@ -44,7 +44,7 @@
  *     packages/host、client-modules / client-hmr 的 Host 半边）：
  *       b 号 tsdown 监听重建 lib/*.js（给生产运行用）；
  *       nodemon 发现变化后自动重启 Host（监听目录和忽略规则都在 nodemon.json）。
- *   - 改 package.json、nodemon.json、profiles/*.yml 或新增插件目录：
+ *   - 改 package.json、nodemon.json、profiles/ 下的文件或新增插件目录：
  *       这些不在监听范围内，需要重新运行 pnpm run dev。
  *
  * ════════════════════════════════════════════════════════════════════════
@@ -53,7 +53,7 @@
  *
  *   - Host 的启动和重启由 nodemon 负责，见根目录 nodemon.json；
  *   - 其他编译监听使用工具自带的 watch（tsc / tsdown / Vite）；
- *   - 修改 package.json、nodemon.json、profiles/*.yml 或新增插件目录后，需要重新运行 pnpm run dev。
+ *   - 修改 package.json、nodemon.json、profiles/ 下的文件或新增插件目录后，需要重新运行 pnpm run dev。
  */
 
 // ── 导入 Node.js 内置模块 ──────────────────────────────────────────────

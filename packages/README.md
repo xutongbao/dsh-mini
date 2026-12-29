@@ -29,7 +29,7 @@
 
 | 包目录 | 包名 | 职责 |
 | --- | --- | --- |
-| [`boot/app-boot`](boot/app-boot/README.md) | `@dsh-mini/dsh-app-boot` | YAML 补丁叠加 `applyPatches`（对应 DSH `packages/boot/app-boot`） |
+| [`boot/app-boot`](boot/app-boot/README.md) | `@dsh-mini/dsh-app-boot` | YAML 补丁叠加 `applyPatches` + profile 加载 `loadProfile`（对应 DSH `packages/boot/app-boot`） |
 
 ## host/ —— Host 侧
 
@@ -42,7 +42,7 @@
 | 目录 | 包名 | 职责 |
 | --- | --- | --- |
 | `vendor/cordis` | `@dsh-mini/cordis` | 迷你 Cordis 插件框架（Host 与浏览器共用）+ `@dsh-mini/cordis/loader` 迷你 Loader（按包名加载 Host 插件） |
-| `apps/cli` | `@dsh-mini/dsh` | Host 启动入口：应用 YAML 补丁、加载 Host 插件 |
+| `apps/cli` | `@dsh-mini/dsh` | Host 启动入口：按 profile 加载组合包补丁、加载 Host 插件，并提供 `pnpm dsh plugin` 命令 |
 | `apps/web` | `@dsh-mini/dsh-web-frontend` | 网页外壳：`index.html` + Vite 构建 |
 
 ## 单独构建一个包

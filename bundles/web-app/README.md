@@ -4,14 +4,14 @@ Web 应用插件组合包（对应 DSH `packages/bundle/web-app` 的精简版）
 
 ## 职责
 
-- `cordis.patch.yml`：Web 层插件清单，覆盖基础层配置并插入 Host / 浏览器插件；
-- `package.json` 的 `dependencies`：声明这个 Web 应用用到的所有插件包（`workspace:*`）。pnpm install 后这些包会链接到 `bundles/web-app/node_modules`，迷你 Loader（`@dsh-mini/cordis/loader`）在产物模式下从 `bundles/web-app/package.json` 出发按包名解析插件包，和 DSH 从 profile 的 `node_modules` 解析插件一致。
+- `cordis.patch.yml`：Web 层插件清单，覆盖基础层配置并插入 Host / 浏览器插件；`package.json` 的 `dsh.bundle.patch` 声明这个补丁文件，`profiles/web/package.json` 的 `dsh.profile.bundles` 通过包名 `@dsh-mini/dsh-web-app` 引用它；
+- `package.json` 的 `dependencies`：声明这个 Web 应用用到的所有插件包（`workspace:*`）。pnpm install 后这些包会链接到 `bundles/web-app/node_modules`，迷你 Loader（`@dsh-mini/cordis/loader`）在产物模式下从 `bundles/web-app/package.json` 出发按包名解析插件包，和 DSH 从 profile 的 `node_modules` 解析插件一致（第三方插件则由 `profiles/web/package.json` 这个更靠前的解析基准提供）。
 
 ### 新手对照：这里的依赖为什么不是从 npm 下载的？
 
 普通 SPA 的 `package.json` 里写 `"react": "^19.x"`，`pnpm install` 会去 npm 下载 react 到 `node_modules`；代码里的 `import React from 'react'` 在构建时由 Vite 解析。
 
-这里每一项依赖都写成 `"workspace:*"`，意思是「使用同一个 pnpm workspace 里的本仓库包」。`pnpm install` 不会访问 npm 下载它们，而是在 `bundles/web-app/node_modules/@dsh-mini/...` 建一个指向 `packages/...` 的链接（符号链接）。所以迷你 Loader 按包名解析时，找到的都是本仓库自己的包目录和构建产物；这模拟了 DSH 里「profile 的 node_modules 中安装了 npm 插件包」的结果。
+这里每一项依赖都写成 `"workspace:*"`，意思是「使用同一个 pnpm workspace 里的本仓库包」。`pnpm install` 不会访问 npm 下载它们，而是在 `bundles/web-app/node_modules/@dsh-mini/...` 建一个指向 `packages/...` 的链接（符号链接）。所以迷你 Loader 按包名解析时，找到的都是本仓库自己的包目录和构建产物；DSH 里由 profile 的 `node_modules` 安装的第三方插件，在 mini 里通过 `pnpm dsh plugin --profile web add <包>` 安装到 `profiles/web/node_modules`，由更靠前的解析基准提供。
 
 补充：`workspace:*` 在发布时会改写成精确版本（如 `"0.1.0"`）；而引用 vendor 包 `@dsh-mini/cordis` 的包写的是 `"workspace:~"`，发布时会改写成 `"~0.1.0"`。两种写法本地都是链接到本仓库包，区别只在发布后的版本范围，完整说明见 [doc/37-pnpm-workspace协议新手教程.md](../../doc/37-pnpm-workspace协议新手教程.md)。
 
@@ -28,4 +28,4 @@ Web 应用插件组合包（对应 DSH `packages/bundle/web-app` 的精简版）
 
 ## 已知限制
 
-- 还没有 DSH 的 `dsh.bundle.patch` 声明和 profile 组合机制，YAML 路径仍由 `apps/cli/src/main.ts` 直接列出。
+- 启动时固定从 `profiles/web/package.json` 读取组合包列表，还没有 `dsh --profile <名字>` 的多 profile 启动参数和 profile 初始化模板。
