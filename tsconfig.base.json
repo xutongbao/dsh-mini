@@ -33,6 +33,14 @@
     "moduleResolution": "bundler",
     // 源码里可以直接写 import './store.ts'（带 .ts 后缀）
     "allowImportingTsExtensions": true,
+    // TypeScript 规定：上面的 allowImportingTsExtensions 必须配合三种设置之一才能开启：
+    //   noEmit、emitDeclarationOnly、rewriteRelativeImportExtensions。
+    // 各包自己的 tsconfig 用了 emitDeclarationOnly，Host/Client 总入口用了 noEmit，
+    // 但根目录的 tsconfig.json（Solution 文件，只 extends 本文件、files: []）两者都没有，
+    // 所以这里和 DSH 一样设置 rewriteRelativeImportExtensions: true，
+    // 让编辑器检查根 tsconfig.json 时不再报 “allowImportingTsExtensions can only be used ...” 错误。
+    // 实际输出 .js 由 tsdown 完成，tsc 只生成 .d.ts，不会用它改写 import 路径。
+    "rewriteRelativeImportExtensions": true,
     // 打开严格类型检查：类型写错时 pnpm run typecheck 会报错
     "strict": true,
     // 第三方库里（node_modules）的类型文件不检查，省时间

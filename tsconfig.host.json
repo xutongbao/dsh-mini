@@ -27,7 +27,10 @@
   "compilerOptions": {
     // 这个“总入口”只负责检查，不输出文件。
     // 每个包的 lib/types/*.d.ts 是由各包自己的 tsconfig.json 生成的。
-    "noEmit": true
+    "noEmit": true,
+    // 和 DSH 一致：总入口不输出文件，不需要改写 import 里的 .ts 后缀；
+    // allowImportingTsExtensions 由上面的 noEmit 满足条件。
+    "rewriteRelativeImportExtensions": false
   },
   "include": [
     // 下面这些文件不属于任何包的 src/，但也是 TypeScript 源码，需要检查：

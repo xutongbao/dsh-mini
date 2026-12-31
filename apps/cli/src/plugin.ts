@@ -16,6 +16,12 @@
  *
  * 为什么不能只执行 pnpm：pnpm 只认识 dependencies，不知道 profile 还靠 dsh.profile.bundles
  * 决定启动时要加载哪些组合包的 cordis.patch.yml，所以需要这里补上同步逻辑。
+ *
+ * 读这个文件时可以按下面的顺序看：
+ *   cli.ts 解析好参数
+ *     → runPluginCommand() 检查 profile 目录并执行 pnpm
+ *     → reconcileProfileBundles() 同步 dsh.profile.bundles
+ *     → 几个小工具函数：resolveLocalArg / quoteWindowsArg / checkBundle
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -34,19 +40,69 @@ import {
  *
  * 因为下一步 pnpm 是在 profiles/web 目录里执行的，如果原样把 ./examples/... 传给它，
  * pnpm 会去 profiles/web/examples/... 找包，找不到。绝对路径就没有这个问题。
+ *
+ * 参数示例：
+ *   arg = "./examples/third-party-panel"
+ *   cwd = "D:\\source\\dsh-mini"（用户敲命令时所在的仓库根目录）
+ *   返回  "D:\\source\\dsh-mini\\examples\\third-party-panel"
+ *
+ * 带前缀时前缀会保留，只把后面的路径改成绝对路径：
+ *   arg = "link:./examples/third-party-panel"
+ *   返回  "link:D:\\source\\dsh-mini\\examples\\third-party-panel"
+ *
+ * 不是本地相对路径的参数原样返回（npm 包名、版本号等）：
+ *   arg = "dsh-mini-example-panel" → 原样返回 "dsh-mini-example-panel"
+ *   arg = "@scope/pkg@1.0.0"       → 原样返回 "@scope/pkg@1.0.0"
+ *   arg = "D:\\some\\absolute\\dir" → 原样返回，不处理
+ *
+ * 正则的含义（逐段拆开看）：
+ *   ^
+ *   (?<prefix>(?:file|link):)?   // 开头可选 file: 或 link:，记到 groups.prefix
+ *   (?<path>\.{1,2}(?:[/\\].*)?) // 必须是一个点或两个点（. 或 ..），后面可跟 / 或 \ 和任意内容，记到 groups.path
+ *   $
+ * 所以 "./xxx"、"../xxx"、"link:./xxx"、"file:../xxx" 会匹配；
+ * "xxx"、"@scope/xxx"、"/abs/path" 不会匹配。
  */
 function resolveLocalArg(arg: string, cwd: string): string {
   const match = /^(?<prefix>(?:file|link):)?(?<path>\.{1,2}(?:[/\\].*)?)$/.exec(arg)
   if (!match?.groups?.path) return arg
+  // match.groups.prefix 可能是 undefined（没有 file:/link: 前缀），用 ?? '' 变成空字符串
+  // match.groups.path 例："./examples/third-party-panel"
+  // resolve(cwd, path) 例：resolve("D:\\source\\dsh-mini", "./examples/third-party-panel")
+  //                        → "D:\\source\\dsh-mini\\examples\\third-party-panel"
   return `${match.groups.prefix ?? ''}${resolve(cwd, match.groups.path)}`
 }
 
-/** Windows 命令行参数里有空格或特殊字符时加双引号（例如带空格的本地路径） */
+/**
+ * Windows 命令行参数里有空格或特殊字符时加双引号（例如带空格的本地路径）。
+ *
+ * 为什么需要：Windows 上 pnpm 是 pnpm.cmd，要通过 cmd 执行；
+ * 如果路径里有空格但不加引号，cmd 会把一个路径拆成多个参数。
+ *
+ * 例：
+ *   quoteWindowsArg("add")                              → "add"（安全字符，原样返回）
+ *   quoteWindowsArg("dsh-mini-example-panel")           → "dsh-mini-example-panel"
+ *   quoteWindowsArg("D:\\work\\my project\\plugin")      → "\"D:\\work\\my project\\plugin\""（加双引号）
+ *   quoteWindowsArg("C:\\a\"b")                         → 把里面的双引号转义后再包起来
+ */
 function quoteWindowsArg(arg: string): string {
   return /^[A-Za-z0-9@._:/\\~+=-]+$/.test(arg) ? arg : `"${arg.replaceAll('"', '\\"')}"`
 }
 
-/** 检查组合包的 dsh.bundle.patch 是否能正常读取和解析 */
+/**
+ * 检查组合包的 dsh.bundle.patch 是否能正常读取和解析。
+ *
+ * 输入示例（packageDir 和 bundle 来自组合包自己的 package.json）：
+ *   packageDir = "D:\\source\\dsh-mini\\examples\\third-party-panel"
+ *   bundle     = { "patch": "./cordis.patch.yml" }
+ *
+ * 正常时返回：
+ *   { "ok": true }
+ *
+ * 文件不存在或 YAML 格式不对时返回（reason 是具体错误信息）：
+ *   { "ok": false, "reason": "ENOENT: no such file or directory, open '...'" }
+ *   { "ok": false, "reason": "补丁文件 ... 必须是一个 YAML 数组" }
+ */
 function checkBundle(packageDir: string, bundle: { patch?: unknown }): { ok: true } | { ok: false; reason: string } {
   try {
     loadBundlePatches(packageDir, bundle)
@@ -64,31 +120,86 @@ function checkBundle(packageDir: string, bundle: { patch?: unknown }): { ok: tru
  *   - 旧 bundle 对应的依赖被 remove 了，就从 bundles 里删掉；
  *   - 新加的依赖声明了 dsh.bundle 并且补丁有效，就追加到 bundles；
  *   - 新加的依赖没有 dsh.bundle，只作为普通依赖保留，并打印提示。
+ *
+ * 参数示例：
+ *   profileDir = "D:\\source\\dsh-mini\\profiles\\web"
+ *   rootDir    = "D:\\source\\dsh-mini"
+ *   before     = 执行 pnpm 之前读到的 package.json 内容：
+ *     {
+ *       "name": "dsh-profile-web",
+ *       "private": true,
+ *       "dependencies": {
+ *         "dsh-mini-example-panel": "link:D:/source/dsh-mini/examples/third-party-panel"
+ *       },
+ *       "dsh": {
+ *         "profile": {
+ *           "bundles": ["@dsh-mini/dsh-base", "@dsh-mini/dsh-web-app", "dsh-mini-example-panel"]
+ *         }
+ *       }
+ *     }
+ *
+ * 假设用户执行的是 remove：
+ *   pnpm dsh plugin --profile web remove dsh-mini-example-panel
+ *
+ * pnpm 执行完后，after（重新读到的 package.json）变成：
+ *   {
+ *     "name": "dsh-profile-web",
+ *     "private": true,
+ *     "dsh": {
+ *       "profile": {
+ *         "bundles": ["@dsh-mini/dsh-base", "@dsh-mini/dsh-web-app", "dsh-mini-example-panel"]
+ *       }
+ *     }
+ *   }
+ *   （dependencies 被 pnpm 删空了，但 bundles 里还留着旧名字）
+ *
+ * 这时函数会：
+ *   beforeDeps = Set { "dsh-mini-example-panel" }
+ *   afterDeps  = []
+ *   previous   = ["@dsh-mini/dsh-base", "@dsh-mini/dsh-web-app", "dsh-mini-example-panel"]
+ *   最后 bundles = ["@dsh-mini/dsh-base", "@dsh-mini/dsh-web-app"]
+ *   并写回 package.json。
  */
 function reconcileProfileBundles(profileDir: string, rootDir: string, before: ProfileManifest): void {
+  // 重新读一次 package.json，拿到 pnpm 修改后的 dependencies 和原来的 bundles
   const after = readProfileManifest(profileDir)
+  // Set 是「不重复的集合」，用来快速判断某个包名在不在 dependencies 里
+  // 例：beforeDeps = Set { "dsh-mini-example-panel" }
   const beforeDeps = new Set(Object.keys(before.dependencies ?? {}))
+  // 例：afterDeps = [] 或 ["dsh-mini-example-panel"]
   const afterDeps = Object.keys(after.dependencies ?? {})
+  // 例：previous = ["@dsh-mini/dsh-base", "@dsh-mini/dsh-web-app", "dsh-mini-example-panel"]
   const previous = after.dsh?.profile?.bundles ?? []
+  // 最终要写回的新 bundles 列表，边遍历边往里放
   const bundles: string[] = []
 
   // 1. 先处理 bundles 里原来就有的项
+  // 例：previous 里依次是 "@dsh-mini/dsh-base"、"@dsh-mini/dsh-web-app"、"dsh-mini-example-panel"
   for (const name of previous) {
     if (!beforeDeps.has(name) && !afterDeps.includes(name)) {
       // 不是 profile 自己 dependencies 里的包（内置组合包），始终保留
+      // 例：name = "@dsh-mini/dsh-web-app"
+      //     beforeDeps 和 afterDeps 里都没有它 → 它是仓库内置包，保留
       if (!bundles.includes(name)) bundles.push(name)
       continue
     }
     if (!afterDeps.includes(name)) {
       // 依赖刚刚被 pnpm remove 掉了，bundles 里也删掉
+      // 例：name = "dsh-mini-example-panel"
+      //     beforeDeps 里有它，afterDeps 里没有 → 跳过不加入新 bundles
       continue
     }
     // 依赖还在：确认它仍然声明了有效的 dsh.bundle
+    // 例：name = "dsh-mini-example-panel" 还在 afterDeps 里
+    //     packageDir = "D:\\source\\dsh-mini\\profiles\\web\\node_modules\\dsh-mini-example-panel"
     const packageDir = resolveBundleDir(name, rootDir, profileDir)
     if (!packageDir) continue
+    // 读这个包自己的 package.json，看有没有 dsh.bundle 字段
+    // 例：manifest.dsh.bundle = { "patch": "./cordis.patch.yml" }
     const manifest = readProfileManifest(packageDir)
     const bundle = manifest.dsh?.bundle
     if (!bundle) continue
+    // 确认补丁文件真的存在并且能解析成 YAML 数组
     const check = checkBundle(packageDir, bundle)
     if (!check.ok) {
       console.warn(`[plugin] 警告：${name} 的 dsh.bundle.patch 无效，已从 bundles 移除：${check.reason}`)
@@ -98,35 +209,47 @@ function reconcileProfileBundles(profileDir: string, rootDir: string, before: Pr
   }
 
   // 2. 再检查这次新加的 dependencies
+  // 例：用户执行 add dsh-mini-example-panel
+  //     beforeDeps = Set {}，afterDeps = ["dsh-mini-example-panel"]
   for (const name of afterDeps) {
+    // 安装前就已经存在的依赖，第 1 步已经处理过了，跳过
     if (beforeDeps.has(name)) continue
 
+    // 在 profile 的 node_modules（或仓库 bundles/*）里找到这个包目录
+    // 例：packageDir = "D:\\source\\dsh-mini\\profiles\\web\\node_modules\\dsh-mini-example-panel"
     const packageDir = resolveBundleDir(name, rootDir, profileDir)
     if (!packageDir) {
       console.warn(`[plugin] 警告：在 node_modules 里找不到 ${name}，无法检查它是否声明了 dsh.bundle`)
       continue
     }
 
+    // 读包自己的 package.json，看它是不是组合包
     const manifest = readProfileManifest(packageDir)
     const bundle = manifest.dsh?.bundle
     if (!bundle) {
+      // 例：用户安装的是普通依赖（没有 dsh.bundle），只进 dependencies，不进 bundles
       console.warn(`[plugin] 提示：${name} 没有声明 dsh.bundle，作为普通依赖安装，不会加入 profile 的 bundles`)
       continue
     }
 
+    // 是组合包，再检查它的 cordis.patch.yml 能不能读出来
     const check = checkBundle(packageDir, bundle)
     if (!check.ok) {
       console.warn(`[plugin] 警告：${name} 的 dsh.bundle.patch 无效，未加入 bundles：${check.reason}`)
       continue
     }
 
+    // 检查都通过，加入新的 bundles
     if (!bundles.includes(name)) bundles.push(name)
     console.log(`[plugin] 组合包 ${name} 已加入 dsh.profile.bundles`)
   }
 
   // 3. 和原来一样就不必改写文件
+  // 例：安装的只是普通依赖，bundles 没变化 → 直接 return，不碰 package.json
   if (JSON.stringify(previous) === JSON.stringify(bundles)) return
 
+  // 用展开语法 ... 保留 after 里除 bundles 以外的所有字段，只替换 dsh.profile.bundles
+  // 例：updated 就是写回 profiles/web/package.json 的最终内容
   const updated: ProfileManifest = {
     ...after,
     dsh: {
@@ -137,6 +260,7 @@ function reconcileProfileBundles(profileDir: string, rootDir: string, before: Pr
       },
     },
   }
+  // 写回 package.json（两空格缩进 JSON + 结尾换行）
   writeProfileManifest(profileDir, updated)
   console.log(`[plugin] 已写回 ${join(profileDir, 'package.json')}：dsh.profile.bundles = [${bundles.join(', ')}]`)
 }
@@ -144,31 +268,76 @@ function reconcileProfileBundles(profileDir: string, rootDir: string, before: Pr
 /**
  * 执行 `pnpm dsh plugin --profile <profile> <pnpm 参数...>`。
  * 返回进程退出码：0 表示成功，非 0 表示失败。
+ *
+ * 参数示例（用户执行 pnpm dsh plugin --profile web add ./examples/third-party-panel）：
+ *   profile = "web"
+ *   args    = ["add", "./examples/third-party-panel"]
+ *   rootDir = "D:\\source\\dsh-mini"
+ *
+ * 内部实际做的事情：
+ *   1. 确认 D:\source\dsh-mini\profiles\web\package.json 和 pnpm-workspace.yaml 存在；
+ *   2. 读安装前的 package.json；
+ *   3. 在 D:\source\dsh-mini\profiles\web 目录里执行：
+ *        pnpm add D:\source\dsh-mini\examples\third-party-panel
+ *      （相对路径已经由 resolveLocalArg 转成绝对路径）
+ *   4. 执行成功后再同步 dsh.profile.bundles；
+ *   5. 打印重启提示并返回 0。
  */
 export function runPluginCommand(profile: string, args: string[], rootDir: string): number {
+  // join 会按当前系统拼接路径
+  // 例：join("D:\\source\\dsh-mini", "profiles", "web")
+  //     → "D:\\source\\dsh-mini\\profiles\\web"
   const profileDir = join(rootDir, 'profiles', profile)
+
+  // 检查 1：profile 目录里必须有 package.json
+  // 例：D:\source\dsh-mini\profiles\web\package.json 不存在时，
+  //     说明这个 profile 根本没初始化过，直接报错返回 1
   if (!existsSync(join(profileDir, 'package.json'))) {
     console.error(`[plugin] 找不到 profile "${profile}"：${join(profileDir, 'package.json')} 不存在`)
     return 1
   }
+
+  // 检查 2：profile 必须有 pnpm-workspace.yaml
+  // 有它，pnpm 才会把 profiles/web 当成一个独立的 pnpm 项目来安装依赖，
+  // 而不是去找仓库根目录的 pnpm-workspace.yaml
   if (!existsSync(join(profileDir, 'pnpm-workspace.yaml'))) {
     console.error(`[plugin] profile "${profile}" 缺少 pnpm-workspace.yaml，无法把它当作独立 pnpm 项目安装依赖`)
     return 1
   }
 
+  // 读取执行 pnpm 之前的 package.json，后面同步 bundles 时要用它对比「安装前」和「安装后」
+  // 例：before = {
+  //         "name": "dsh-profile-web",
+  //         "private": true,
+  //         "dependencies": {},
+  //         "dsh": { "profile": { "bundles": ["@dsh-mini/dsh-base", "@dsh-mini/dsh-web-app"] } }
+  //       }
   let before: ProfileManifest
   try {
     before = readProfileManifest(profileDir)
   } catch (error) {
+    // 例：package.json 不是合法 JSON，或 dsh.profile.bundles 不是数组
     console.error(`[plugin] ${error instanceof Error ? error.message : String(error)}`)
     return 1
   }
 
   // 把用户从仓库根目录写的相对路径参数转成绝对路径，再从 profileDir 启动 pnpm
+  // 例：args = ["add", "./examples/third-party-panel"]
+  //     process.cwd() = "D:\\source\\dsh-mini"
+  //     pnpmArgs = ["add", "D:\\source\\dsh-mini\\examples\\third-party-panel"]
   const pnpmArgs = args.map((arg) => resolveLocalArg(arg, process.cwd()))
   // Windows 上 pnpm 是 pnpm.cmd，需要用 cmd（shell: true）启动；
   // 直接把参数数组交给 shell: true 会触发 Node 的 DEP0190 警告，所以先拼成一行命令字符串。
   // macOS / Linux 直接执行 pnpm，参数数组原样传入即可。
+  //
+  // Windows 示例：拼出来的命令字符串是
+  //   'pnpm add D:\source\dsh-mini\examples\third-party-panel'
+  // 然后 spawnSync 在 cwd = D:\source\dsh-mini\profiles\web 里执行它。
+  //
+  // spawnSync 的返回值 result 包含：
+  //   result.error  启动进程本身失败时的错误（例如找不到 pnpm 命令）
+  //   result.status 子进程的退出码，0 表示成功
+  // stdio: 'inherit' 表示 pnpm 的输出直接显示在当前终端里。
   const result = process.platform === 'win32'
     ? spawnSync(`pnpm ${pnpmArgs.map(quoteWindowsArg).join(' ')}`, {
         cwd: profileDir,
@@ -180,16 +349,23 @@ export function runPluginCommand(profile: string, args: string[], rootDir: strin
         stdio: 'inherit',
       })
 
+  // 情况 1：根本没启动起来（例如电脑上没装 pnpm）
+  // 例：result.error = Error: spawnSync pnpm ENOENT
   if (result.error) {
     console.error(`[plugin] 启动 pnpm 失败：${result.error.message}`)
     console.error('[plugin] 请确认已经安装 pnpm，并且 pnpm 在 PATH 上')
     return 1
   }
+  // 情况 2：pnpm 运行了，但执行失败
+  // 例：要装的包不存在，pnpm 退出码是 1，result.status = 1
+  //     result.status 为 null（被信号终止）时用 ?? 1 兜底
   if (result.status !== 0) {
     console.error(`[plugin] pnpm 执行失败（退出码 ${result.status ?? 1}）`)
     return result.status ?? 1
   }
 
+  // 情况 3：pnpm 成功，接着同步 profile 的 dsh.profile.bundles
+  // 例：add 成功后把 dsh-mini-example-panel 追加到 bundles 并写回 package.json
   try {
     reconcileProfileBundles(profileDir, rootDir, before)
   } catch (error) {
@@ -197,6 +373,7 @@ export function runPluginCommand(profile: string, args: string[], rootDir: strin
     return 1
   }
 
+  // 提示用户要重启 Host：profile 只在 Host 启动时读取一次，运行中的 Host 不会自动发现新插件
   console.log('[plugin] 提示：当前正在运行的 Host 不会自动重新读取 profile，请重启 pnpm run dev 或 pnpm start')
   return 0
 }
