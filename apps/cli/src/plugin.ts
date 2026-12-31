@@ -2,7 +2,7 @@
  * plugin 子命令：在 profile 目录里执行 pnpm，并同步 profile 的 dsh.profile.bundles。
  * 对应 DSH 的 packages/boot/plugin-manager/src/operations.ts 精简版。
  *
- * 一次安装的完整过程（以 pnpm dsh plugin --profile web add ./examples/third-party-panel 为例）：
+ * 一次安装的完整过程（以 pnpm dsh-mini plugin --profile web add ./examples/third-party-panel 为例）：
  *
  *   1. 找到 profiles/web/ 目录，读取安装前的 package.json；
  *   2. 在 profiles/web 目录里执行 `pnpm add <包>`：
@@ -139,7 +139,7 @@ function checkBundle(packageDir: string, bundle: { patch?: unknown }): { ok: tru
  *     }
  *
  * 假设用户执行的是 remove：
- *   pnpm dsh plugin --profile web remove dsh-mini-example-panel
+ *   pnpm dsh-mini plugin --profile web remove dsh-mini-example-panel
  *
  * pnpm 执行完后，after（重新读到的 package.json）变成：
  *   {
@@ -266,10 +266,10 @@ function reconcileProfileBundles(profileDir: string, rootDir: string, before: Pr
 }
 
 /**
- * 执行 `pnpm dsh plugin --profile <profile> <pnpm 参数...>`。
+ * 执行 `pnpm dsh-mini plugin --profile <profile> <pnpm 参数...>`。
  * 返回进程退出码：0 表示成功，非 0 表示失败。
  *
- * 参数示例（用户执行 pnpm dsh plugin --profile web add ./examples/third-party-panel）：
+ * 参数示例（用户执行 pnpm dsh-mini plugin --profile web add ./examples/third-party-panel）：
  *   profile = "web"
  *   args    = ["add", "./examples/third-party-panel"]
  *   rootDir = "D:\\source\\dsh-mini"

@@ -8,7 +8,7 @@
  *   profiles/web/
  *   ├── package.json          # dsh.profile.bundles 列出启用了哪些组合包，dependencies 放额外安装的第三方包
  *   ├── cordis.patch.yml      # 用户自己的补丁层，最后应用，优先级最高
- *   └── node_modules/         # 执行 pnpm dsh plugin ... add 后，第三方包安装到这里
+ *   └── node_modules/         # 执行 pnpm dsh-mini plugin ... add 后，第三方包安装到这里
  *
  * package.json 里的 dsh.profile.bundles 是一个包名数组，按顺序排列，例如：
  *

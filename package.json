@@ -24,7 +24,7 @@
     "verify:tsconfig-paths": "tsx scripts/gen-tsconfig-paths.ts --check",
     "dev": "tsx scripts/dev.ts",
     "start": "pnpm run build && node apps/cli/lib/main.js",
-    "dsh": "tsx apps/cli/src/cli.ts"
+    "dsh-mini": "tsx apps/cli/src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

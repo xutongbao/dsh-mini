@@ -1,10 +1,10 @@
 /**
- * 命令行入口：`pnpm dsh <子命令>`。
+ * 命令行入口：`pnpm dsh-mini <子命令>`。
  *
  * 目前只有一个子命令 `plugin`，用来管理 profile 里的第三方插件：
  *
- *   pnpm dsh plugin --profile web add <包名或本地目录>
- *   pnpm dsh plugin --profile web remove <包名>
+ *   pnpm dsh-mini plugin --profile web add <包名或本地目录>
+ *   pnpm dsh-mini plugin --profile web remove <包名>
  *
  * 参数顺序对齐 DSH：--profile 必须写在 add / remove 前面。
  * 其余参数原样转发给 pnpm，在 profiles/<profile>/ 目录里执行（具体见 plugin.ts）。
@@ -16,7 +16,7 @@
  *
  * 举个完整的真实例子：
  *   用户执行：
- *     pnpm dsh plugin --profile web add ./examples/third-party-panel
+ *     pnpm dsh-mini plugin --profile web add ./examples/third-party-panel
  *
  *   Node 运行这个文件时，process.argv 大概是：
  *     [
@@ -47,13 +47,13 @@ import { runPluginCommand } from './plugin.ts'
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
 // 出错时打印给用户看的用法说明。
-// 例：用户乱输成 `pnpm dsh foo` 时，终端会打印下面这段文字。
+// 例：用户乱输成 `pnpm dsh-mini foo` 时，终端会打印下面这段文字。
 const usage = `用法：
-  pnpm dsh plugin --profile <名字> <pnpm 参数...>
+  pnpm dsh-mini plugin --profile <名字> <pnpm 参数...>
 
 例子：
-  pnpm dsh plugin --profile web add ./examples/third-party-panel
-  pnpm dsh plugin --profile web remove dsh-mini-example-panel`
+  pnpm dsh-mini plugin --profile web add ./examples/third-party-panel
+  pnpm dsh-mini plugin --profile web remove dsh-mini-example-panel`
 
 /**
  * 解析 --profile 之后得到的结果。
@@ -157,7 +157,7 @@ function isValidProfileName(name: string): boolean {
  * 程序主流程，返回退出码（0 表示成功，非 0 表示失败）。
  *
  * 举例：完整命令
- *   pnpm dsh plugin --profile web add ./examples/third-party-panel
+ *   pnpm dsh-mini plugin --profile web add ./examples/third-party-panel
  * 会依次走到下面这些分支：
  *   args             = ["plugin", "--profile", "web", "add", "./examples/third-party-panel"]
  *   command          = "plugin"
@@ -175,7 +175,7 @@ function main(): number {
   const [command, ...rest] = args
 
   // 目前只支持 plugin 子命令；
-  // 例：用户敲了 `pnpm dsh help` 或 `pnpm dsh`，command 不是 "plugin"，打印用法并返回失败退出码 1
+  // 例：用户敲了 `pnpm dsh-mini help` 或 `pnpm dsh-mini`，command 不是 "plugin"，打印用法并返回失败退出码 1
   if (command !== 'plugin') {
     console.error(usage)
     return 1
@@ -195,19 +195,19 @@ function main(): number {
     return 1
   }
 
-  // 例：用户敲 `pnpm dsh plugin add dsh-mini-example-panel`，没写 --profile
+  // 例：用户敲 `pnpm dsh-mini plugin add dsh-mini-example-panel`，没写 --profile
   // parsed.profile 是 undefined，这里报错并返回 1
   if (!parsed.profile) {
     console.error('[cli] 缺少 --profile 参数，例如 --profile web')
     console.error(usage)
     return 1
   }
-  // 例：用户敲 `pnpm dsh plugin --profile ../etc add xxx`，profile 名字不合法，返回 1
+  // 例：用户敲 `pnpm dsh-mini plugin --profile ../etc add xxx`，profile 名字不合法，返回 1
   if (!isValidProfileName(parsed.profile)) {
     console.error(`[cli] profile 名字不合法：${JSON.stringify(parsed.profile)}`)
     return 1
   }
-  // 例：只写了 `pnpm dsh plugin --profile web`，后面没有 add / remove，返回 1
+  // 例：只写了 `pnpm dsh-mini plugin --profile web`，后面没有 add / remove，返回 1
   if (parsed.pnpmArgs.length === 0) {
     console.error('[cli] 缺少 pnpm 参数，例如 add <包名> 或 remove <包名>')
     console.error(usage)
@@ -226,6 +226,6 @@ function main(): number {
 // 这样外部（例如 pnpm run 或 CI）能知道命令成功还是失败：
 //   退出码 0 → 成功
 //   退出码 1 → 参数错误或 pnpm 命令失败
-// 例：pnpm dsh plugin --profile web add ./examples/third-party-panel 成功时 main() 返回 0，
+// 例：pnpm dsh-mini plugin --profile web add ./examples/third-party-panel 成功时 main() 返回 0，
 //     process.exitCode = 0，终端命令正常结束。
 process.exitCode = main()
