@@ -72,7 +72,7 @@ mini 是学习用的仓库，根 `package.json` 里写着 `"private": true`，**
 }
 ```
 
-也就是说，mini 里的 `pnpm dsh ...` 本质是：
+也就是说，mini 里的 `pnpm dsh-mini ...` 本质是：
 
 ```
 tsx apps/cli/src/cli.ts ...
@@ -96,7 +96,7 @@ mini 目前拆成两个入口文件：
 | 文件 | 负责什么 | 对应 DSH 的哪部分 |
 | --- | --- | --- |
 | `apps/cli/src/main.ts` | 加载 profile、创建 Host 和 Loader、启动服务 | `bin.ts` 里的 `profile` 模式 + `profile-boot.ts` |
-| `apps/cli/src/cli.ts` | `pnpm dsh plugin ...` 插件管理命令 | `bin.ts` 里的 `plugin` 模式 + `args.ts` |
+| `apps/cli/src/cli.ts` | `pnpm dsh-mini plugin ...` 插件管理命令 | `bin.ts` 里的 `plugin` 模式 + `args.ts` |
 | `apps/cli/src/plugin.ts` | 转发 pnpm、同步 `dsh.profile.bundles` | 同名 `plugin.ts`（精简版） |
 
 ## 三、DSH 和 mini 对照表
@@ -104,7 +104,7 @@ mini 目前拆成两个入口文件：
 | 对比项 | DSH `bin.ts` | mini `cli.ts` |
 | --- | --- | --- |
 | 包是否发布 npm | 是，有 `"bin": { "dsh": "lib/bin.js" }` | 否，`private: true` |
-| 启动方式 | 安装后直接敲 `dsh` | 根目录 `pnpm dsh` → `tsx apps/cli/src/cli.ts` |
+| 启动方式 | 安装后直接敲 `dsh` | 根目录 `pnpm dsh-mini` → `tsx apps/cli/src/cli.ts` |
 | 是否需要 Shebang | 需要 | 不需要 |
 | 是否导出函数给外部复用 | 导出 `runCli()` | 没有 |
 | 是否区分「直接执行 / 被 import」 | 用 `import.meta.main` | 不区分，直接运行 `main()` |
@@ -118,13 +118,13 @@ mini 目前拆成两个入口文件：
 有两种改法，改动量不同：
 
 1. **只改名字（小改动）**
-   把 `apps/cli/src/cli.ts` 改名为 `apps/cli/src/bin.ts`，同时更新根 `package.json` 的 `"dsh"` 脚本和相关文档。
+   把 `apps/cli/src/cli.ts` 改名为 `apps/cli/src/bin.ts`，同时更新根 `package.json` 的 `"dsh-mini"` 脚本和相关文档。
    这样命名和 DSH 一致，但 `main.ts` 依然是独立入口，职责拆分没变。
 
 2. **合并成统一入口（更贴近 DSH，改动大一些）**
    让 `apps/cli/src/bin.ts` 像 DSH 一样做总调度：
-   - 不带参数或 `dsh web` → 进入 `profile` 模式，做现在 `main.ts` 做的事；
-   - `dsh plugin ...` → 进入 `plugin` 模式；
+   - 不带参数或 `dsh-mini web` → 进入 `profile` 模式，做现在 `main.ts` 做的事；
+   - `dsh-mini plugin ...` → 进入 `plugin` 模式；
    - 可能再补 `args.ts` 做参数解析。
    这会改动 `package.json` 的启动脚本、`scripts/dev.ts`、tsdown 构建入口和多个文档，适合作为单独一次对齐任务来做。
 

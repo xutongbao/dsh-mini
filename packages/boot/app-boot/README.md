@@ -10,7 +10,7 @@ Host 启动辅助包（对应 DSH `packages/boot/app-boot` 的精简版）。把
   - 找不到 id 时调用 `warn` 警告并跳过。
 - `src/profile.ts`：精简版 profile 加载器（对应 DSH `packages/boot/app-boot/src/profile.ts`）
   - `loadProfile(profileName, rootDir)`：读取 `profiles/<名字>/package.json` 的 `dsh.profile.bundles`，按顺序找组合包（先仓库的 `bundles/*`，再 profile 的 `node_modules`），读取每个组合包 `dsh.bundle.patch` 指向的 YAML，最后读取 profile 自己的 `cordis.patch.yml`；
-  - `resolveBundleDir` / `bundlePatchFiles` / `loadBundlePatches` / `readProfileManifest` / `writeProfileManifest` 也导出给 `pnpm dsh plugin` 用来在安装后同步 `dsh.profile.bundles`；
+  - `resolveBundleDir` / `bundlePatchFiles` / `loadBundlePatches` / `readProfileManifest` / `writeProfileManifest` 也导出给 `pnpm dsh-mini plugin` 用来在安装后同步 `dsh.profile.bundles`；
   - 组合包缺失或补丁损坏会记到 `skippedBundles` 由启动器打印警告并跳过；profile 自己的 JSON/YAML 写错会直接抛错。
 - `src/index.ts`：重新导出 `patch.ts` 和 `profile.ts`。
 

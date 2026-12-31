@@ -100,7 +100,7 @@ const ctx = createContext()
 //      mini 没有把它们发布到 npm，而是用 pnpm workspace 的 "workspace:*" 把本仓库
 //      packages/... 链接到 bundles/web-app/node_modules（符号链接）。
 //      开发模式更进一步：tsx 通过 tsconfig.base.json 的 paths 把包名直接映射到各包 src/index.ts。
-//   2. 第三方插件（通过 pnpm dsh plugin --profile web add <包> 安装）：
+//   2. 第三方插件（通过 pnpm dsh-mini plugin --profile web add <包> 安装）：
 //      pnpm 把包装进 profiles/web/node_modules，并记在 profiles/web/package.json 的 dependencies。
 //      Loader 会先从这个解析基准（profile 的 package.json）按 node_modules 规则找它，
 //      找不到再试 bundles/web-app/package.json。

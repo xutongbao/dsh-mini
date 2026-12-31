@@ -30,7 +30,7 @@
 
 两阶段的原因：`client-modules` 激活时会遍历 `loader.entries()` 生成浏览器名单，所以先把所有插件行都解析进 entries，再开始启动插件。
 
-新手对照：普通 SPA 由 Vite 在**构建时**解析 `import` 并打包，浏览器运行时不再按包名找模块；Loader 是 Host 在**运行时**按 YAML 插件行里的包名解析模块。内置插件的解析发生在 workspace 内部：`bundles/web-app/package.json` 里的 `"workspace:*"` 依赖由 pnpm install 链接到本仓库的 `packages/...`（开发模式则通过 `tsconfig.base.json` 的 `paths` 直接指到各包 `src/index.ts`），不会从 npm 下载包；第三方插件则由 `pnpm dsh plugin --profile web add` 安装到 `profiles/web/node_modules`，Loader 从 profile 这个解析基准找到它构建好的 `lib/index.js`。
+新手对照：普通 SPA 由 Vite 在**构建时**解析 `import` 并打包，浏览器运行时不再按包名找模块；Loader 是 Host 在**运行时**按 YAML 插件行里的包名解析模块。内置插件的解析发生在 workspace 内部：`bundles/web-app/package.json` 里的 `"workspace:*"` 依赖由 pnpm install 链接到本仓库的 `packages/...`（开发模式则通过 `tsconfig.base.json` 的 `paths` 直接指到各包 `src/index.ts`），不会从 npm 下载包；第三方插件则由 `pnpm dsh-mini plugin --profile web add` 安装到 `profiles/web/node_modules`，Loader 从 profile 这个解析基准找到它构建好的 `lib/index.js`。
 
 `@dsh-mini/cordis` 是 vendor 包，其他包引用它时写成 `"workspace:~"`（发布时改成 `"~0.1.0"`），而 dsh 系列包之间用 `"workspace:*"`（发布时改成精确版本）；两种写法本地都链接到本仓库，详见 [doc/37-pnpm-workspace协议新手教程.md](../../doc/37-pnpm-workspace协议新手教程.md)。
 
