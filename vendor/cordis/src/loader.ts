@@ -340,29 +340,99 @@ export function createLoader(ctx: RootContext, options: LoaderOptions): Loader {
 }
 
 /**
- * 把包名变成文件地址，并记录这个地址是通过哪个解析基准找到的。
+ * 把「插件包名」变成「真正要 import 的文件地址」。
+ *
+ * 为什么要这个函数？
+ *   YAML 插件行里只写包名，例如 '@dsh-mini/dsh-client-ui-sidebar'；
+ *   但 import() 需要知道具体是哪个文件，例如
+ *   'file:///D:/source/dsh-mini/packages/client/ui-sidebar/src/index.ts'。
+ *   这个函数就负责查清楚：文件在哪、是通过哪张「对照表 / node_modules」找到的。
+ *
+ * ── 入参真实示例 ─────────────────────────────────────────────────────────
+ * 参数 1：packageName（要加载的包名）
+ *   "packageName": "@dsh-mini/dsh-client-ui-sidebar"
+ *   或第三方插件：
+ *   "packageName": "dsh-mini-example-panel"
+ *
+ * 参数 2：options（创建 Loader 时传入的 LoaderOptions）
+ *   {
+ *     "baseUrls": [
+ *       "D:\\source\\dsh-mini\\profiles\\web\\package.json",
+ *       "D:\\source\\dsh-mini\\bundles\\web-app\\package.json"
+ *     ],
+ *     "rootDir": "D:\\source\\dsh-mini",
+ *     "source": true
+ *   }
+ *
+ * ── 查找顺序（分两种情况）──────────────────────────────────────────────
+ * 情况 A：options.source === true（开发模式，pnpm run dev 用 tsx 启动）
+ *   第 1 步：先交给 import.meta.resolve(packageName)。
+ *            tsx 会读取 tsconfig.base.json 的 paths 表：
+ *              '@dsh-mini/dsh-client-ui-sidebar' → './packages/client/ui-sidebar/src'
+ *            所以内置插件会直接找到 src/index.ts 源码。
+ *   第 2 步：如果上面找不到（例如第三方插件不在 paths 表里），不要报错，
+ *            继续走下面的情况 B，从 node_modules 找第三方包构建好的 lib/index.js。
+ *
+ * 情况 B：options.source 为 false（生产模式），或者开发模式里第 1 步没找到
+ *   按 options.baseUrls 的顺序逐个尝试，先命中的先用：
+ *   - createRequire(baseUrl).resolve(packageName) 的意思是
+ *     「假设我站在 baseUrl 这个文件里找包」；
+ *   - Node 会从 baseUrl 所在目录开始，一层层往外找 node_modules；
+ *   - .resolve(包名) 只查文件路径，不执行文件。
+ *
+ * ── 返回值真实示例 ───────────────────────────────────────────────────────
+ * 返回 { moduleUrl, baseUrl }：
+ *   moduleUrl：最终交给 import() 的文件地址；
+ *   baseUrl  ：这个包是从哪张「对照表 / 解析基准」找到的，记录到 loader.entries() 方便排查。
+ *
+ * 示例 1：开发模式，内置插件走 tsconfig paths（找到 src 源码）
+ * {
+ *   "moduleUrl": "file:///D:/source/dsh-mini/packages/client/ui-sidebar/src/index.ts",
+ *   "baseUrl": "D:\\source\\dsh-mini\\tsconfig.base.json"
+ * }
+ *
+ * 示例 2：生产模式，内置插件走 bundles/web-app 的 node_modules（找到 lib 产物）
+ * {
+ *   "moduleUrl": "file:///D:/source/dsh-mini/packages/client/ui-sidebar/lib/index.js",
+ *   "baseUrl": "D:\\source\\dsh-mini\\bundles\\web-app\\package.json"
+ * }
+ *
+ * 示例 3：开发或生产模式，第三方插件走 profile 的 node_modules
+ * {
+ *   "moduleUrl": "file:///D:/source/dsh-mini/examples/third-party-panel/lib/index.js",
+ *   "baseUrl": "D:\\source\\dsh-mini\\profiles\\web\\package.json"
+ * }
+ *
+ * 如果所有办法都找不到，会抛出错误，例如：
+ *   "找不到插件包 not-exist-plugin（tsconfig paths 和 以下解析基准都试过了：...）"
+ * 上层 preparePlugin 会 catch 住这个错误，打印警告并跳过这一行插件。
  */
 function resolvePluginFile(packageName: string, options: LoaderOptions): { moduleUrl: string; baseUrl: string } {
   if (options.source) {
-    // 开发模式（tsx 启动）优先走源码：
-    // tsx 会读取 tsconfig.base.json 的 paths 表，表里写着：
-    //   '@dsh-mini/dsh-client-ui-sidebar' → './packages/client/ui-sidebar/src'
-    // 于是这里直接得到那个包里的 src/index.ts 地址。
+    // 情况 A 第 1 步：开发模式优先通过 tsconfig paths 找源码。
+    // 以 packageName = '@dsh-mini/dsh-client-ui-sidebar' 为例，
+    // tsconfig.base.json 里写着：
+    //   "@dsh-mini/dsh-client-ui-sidebar": ["./packages/client/ui-sidebar/src"]
+    // 所以下面的 import.meta.resolve 会返回：
+    //   "file:///D:/source/dsh-mini/packages/client/ui-sidebar/src/index.ts"
     try {
       return {
         moduleUrl: import.meta.resolve(packageName),
         baseUrl: join(options.rootDir, 'tsconfig.base.json'),
       }
     } catch {
-      // 第三方插件不在 tsconfig 的 paths 表里，这里解析不到；
-      // 不报错，继续往下按 node_modules 规则找它构建好的 lib/index.js。
+      // 找不到（常见原因是第三方插件不在 tsconfig 的 paths 表里）。
+      // 这里故意不报错，继续往下从 node_modules 找它已经构建好的 lib/index.js。
     }
   }
 
-  // 生产模式（普通 Node 启动），或开发模式里的第三方插件回退：
-  // 按顺序尝试每个解析基准。createRequire(baseUrl) 的意思是
-  // “假设站在 baseUrl 这个文件里找包”，于是 Node 会从它所在目录开始找 node_modules。
-  // .resolve(packageName) 只查文件路径，不执行文件。
+  // 情况 B：生产模式，或开发模式里第三方插件的回退。
+  // 以 options.baseUrls 的第一项 profiles/web/package.json 为例：
+  //   createRequire("D:\\source\\dsh-mini\\profiles\\web\\package.json")
+  //   .resolve("dsh-mini-example-panel")
+  // 会得到：
+  //   "D:\\source\\dsh-mini\\examples\\third-party-panel\\lib\\index.js"
+  // 然后 pathToFileURL 把它转成 import() 能用的 file:///... 地址。
   const failures: string[] = []
   for (const baseUrl of options.baseUrls) {
     try {
@@ -371,10 +441,12 @@ function resolvePluginFile(packageName: string, options: LoaderOptions): { modul
       // 返回示例（生产）：'file:///D:/source/dsh-mini/packages/client/ui-sidebar/lib/index.js'
       return { moduleUrl: pathToFileURL(diskPath).href, baseUrl }
     } catch (error) {
+      // 这个基准下没找到，记下原因，继续试下一个 baseUrl
       failures.push(`${baseUrl}：${error instanceof Error ? error.message : String(error)}`)
     }
   }
 
+  // 所有解析基准都试过了还是没找到，把每个基准的失败原因一起抛出去
   throw new Error(
     `找不到插件包 ${packageName}（${options.source ? 'tsconfig paths 和 ' : ''}以下解析基准都试过了：${failures.join('；')}）`,
   )

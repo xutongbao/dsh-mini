@@ -22,7 +22,10 @@
   "extends": "./tsconfig.base.client.json",
   "compilerOptions": {
     // 这个总入口只检查，不生成文件；声明文件由各包自己的 tsconfig.json 生成。
-    "noEmit": true
+    "noEmit": true,
+    // 和 DSH 一致：总入口不输出文件，不需要改写 import 里的 .ts 后缀；
+    // allowImportingTsExtensions 由上面的 noEmit 满足条件。
+    "rewriteRelativeImportExtensions": false
   },
   "references": [
     // 每一项都指向一个浏览器包。path 写目录时，tsc 会自动读取该目录下的 tsconfig.json。
