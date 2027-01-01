@@ -61,6 +61,16 @@ pnpm run build:host      # 所有 Host 半边 + CLI
 pnpm run build:web       # 网页外壳（apps/web/dist）
 ```
 
+清理和打包校验：
+
+```bash
+pnpm run clean          # 删除所有包的 lib/、apps/web/dist/、dist/ 和 *.tsbuildinfo
+pnpm run pack:all       # 把全部包打成 tarball 到 dist/npm/（不上传）
+pnpm run verify:packs   # 检查 tarball 内的入口文件、license、README、workspace 协议改写等
+```
+
+每个包的 `package.json` 都声明了 `license: "MIT"`、`repository`（带 `directory`）和 `publishConfig`；`files` 显式列出 `lib/index.js`、`lib/client.js`、`lib/types/**/*.d.ts` 和 `src`，避免依赖 npm 自动把 `main` 指向的文件加进 tarball。说明见 [doc/50-第29批-npm包元数据与tarball校验.md](../doc/50-第29批-npm包元数据与tarball校验.md)。
+
 每个包的 `build` 脚本先执行 `tsc -b tsconfig.json` 生成本包的 `lib/types/**/*.d.ts`，再执行 `tsdown`（`@dsh-mini/dsh-client-web` 只生成类型声明，网页外壳仍由 `apps/web` 的 Vite 打包）。每个包的 `tsconfig.json` 是一个独立的 TypeScript 工程：浏览器侧包继承 `tsconfig.base.client.json`，Host 侧包继承 `tsconfig.base.json`，`include` 只包含自己的 `src`，并通过 `references` 指向依赖的包工程；`packages/client/hmr` 这种双半边包拆成 `tsconfig.host.json` + `tsconfig.client.json` 两个工程，再由它的 `tsconfig.json` 组合。
 
 根目录的 `tsconfig.json` 是 Solution 文件，只 `references` Host / Client 两个聚合工程：`tsconfig.host.json` 负责 Host 包和构建脚本，`tsconfig.client.json` 负责浏览器包。`pnpm run typecheck`（`tsc -b tsconfig.json`）和 `pnpm run build:types`（`tsc -b tsconfig.host.json tsconfig.client.json`）都会沿项目引用按依赖顺序检查并生成声明；`tsconfig.base.json` 里的 `paths` 分成手写区和 `pnpm run gen:tsconfig-paths` 生成的包根别名（只覆盖包名等于 `@dsh-mini/dsh-<目录名>` 的包，目前只有 `dsh-app-boot`），浏览器插件的 `/client` 子路径由通配符 `@dsh-mini/dsh-client-*/client` 统一映射到 `src/client`；`pnpm run verify:tsconfig-paths` 可检查生成区是否过期以及是否有包漏写根别名。

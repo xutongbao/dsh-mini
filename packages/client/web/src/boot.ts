@@ -28,6 +28,8 @@
 import { createContext } from '@dsh-mini/cordis'
 // 类型导入：引入 ui-renderer 的模块增强，让 scope.get('uiRenderer') 有正确类型
 import type {} from '@dsh-mini/dsh-client-ui-renderer/client'
+// 类型导入：只拿 services.ts 里的两个接口类型，用来标注下面真正创建的 pluginControl / appRuntime 对象；
+// 编译成 JS 时这行会被删掉，浏览器运行时不会请求 services.ts。
 import type { AppRuntimeService, PluginControlService } from './services.ts'
 
 // ── 类型声明：只描述本文件用到的数据结构 ──────────────────────────────

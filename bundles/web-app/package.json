@@ -1,6 +1,12 @@
 {
   "name": "@dsh-mini/dsh-web-app",
   "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xutongbao/dsh-mini.git",
+    "directory": "bundles/web-app"
+  },
   "type": "module",
   "description": "Web 应用插件组合包：cordis.patch.yml 插件清单 + 依赖声明（对应 DSH packages/bundle/web-app）",
   "exports": {

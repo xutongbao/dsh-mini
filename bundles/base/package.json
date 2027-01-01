@@ -1,6 +1,12 @@
 {
   "name": "@dsh-mini/dsh-base",
   "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xutongbao/dsh-mini.git",
+    "directory": "bundles/base"
+  },
   "type": "module",
   "description": "基础组合包：提供最底层的 cordis.patch.yml 插件清单（对应 DSH packages/bundle/base）",
   "exports": {

@@ -1,6 +1,12 @@
 {
   "name": "@dsh-mini/dsh-client-ui-demo-a-panel",
   "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xutongbao/dsh-mini.git",
+    "directory": "packages/client/ui-demo-a-panel"
+  },
   "type": "module",
   "description": "演示插件：往主区域注册一个可开关的演示面板",
   "scripts": {
@@ -21,6 +27,7 @@
     "./package.json": "./package.json"
   },
   "files": [
+    "lib/index.js",
     "lib/client.js",
     "lib/types/**/*.d.ts",
     "src"

@@ -1,14 +1,19 @@
 {
   "name": "@dsh-mini/dsh-client-web",
   "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xutongbao/dsh-mini.git",
+    "directory": "packages/client/web"
+  },
   "type": "module",
   "description": "浏览器网页外壳：boot.ts、样式与服务类型声明",
   "exports": {
     "./src/*": "./src/*",
     "./package.json": "./package.json",
     "./services": {
-      "types": "./lib/types/services.d.ts",
-      "default": "./src/services.ts"
+      "types": "./lib/types/services.d.ts"
     }
   },
   "files": [
