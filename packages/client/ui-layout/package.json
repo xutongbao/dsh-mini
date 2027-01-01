@@ -1,6 +1,12 @@
 {
   "name": "@dsh-mini/dsh-client-ui-layout",
   "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xutongbao/dsh-mini.git",
+    "directory": "packages/client/ui-layout"
+  },
   "type": "module",
   "description": "页面布局插件：注册根布局以及侧边栏、主区域槽位",
   "scripts": {
@@ -21,6 +27,7 @@
     "./package.json": "./package.json"
   },
   "files": [
+    "lib/index.js",
     "lib/client.js",
     "lib/types/**/*.d.ts",
     "src"

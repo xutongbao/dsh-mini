@@ -11,11 +11,9 @@
  * 教程见 doc/37-pnpm-workspace协议新手教程.md。
  * 用法：pnpm run check:versions
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join, relative, resolve, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { collectWorkspacePackageDirs, rootDir } from './workspace-packages.ts'
 
 interface PackageManifest {
   name?: string
@@ -26,45 +24,16 @@ function readManifest(file: string): PackageManifest {
   return JSON.parse(readFileSync(file, 'utf8')) as PackageManifest
 }
 
-/** 收集 workspace 包目录：packages/<组>/<包>、apps/<包>、vendor/<包>、bundles/<包>（和 pnpm-workspace.yaml 一致） */
-function collectPackageDirs(): string[] {
-  const dirs: string[] = []
-
-  const packagesRoot = join(rootDir, 'packages')
-  if (existsSync(packagesRoot)) {
-    for (const group of readdirSync(packagesRoot, { withFileTypes: true })) {
-      if (!group.isDirectory()) continue
-      const groupDir = join(packagesRoot, group.name)
-      for (const pkg of readdirSync(groupDir, { withFileTypes: true })) {
-        if (pkg.isDirectory()) dirs.push(join(groupDir, pkg.name))
-      }
-    }
-  }
-
-  for (const parent of ['apps', 'vendor', 'bundles']) {
-    const parentDir = join(rootDir, parent)
-    if (!existsSync(parentDir)) continue
-    for (const pkg of readdirSync(parentDir, { withFileTypes: true })) {
-      if (pkg.isDirectory()) dirs.push(join(parentDir, pkg.name))
-    }
-  }
-
-  return dirs
-}
-
 const rootVersion = readManifest(join(rootDir, 'package.json')).version
 let ok = true
 let count = 0
 
-for (const dir of collectPackageDirs()) {
-  const manifestPath = join(dir, 'package.json')
-  if (!existsSync(manifestPath)) continue
+for (const pkg of collectWorkspacePackageDirs()) {
   count += 1
-  const manifest = readManifest(manifestPath)
-  const dirName = relative(rootDir, dir).replaceAll('\\', '/')
+  const manifest = readManifest(pkg.manifestPath)
   if (manifest.version !== rootVersion) {
     ok = false
-    console.error(`[check:versions] ${dirName}: version=${manifest.version ?? '(缺失)'}，应为 ${rootVersion}`)
+    console.error(`[check:versions] ${pkg.relativeDir}: version=${manifest.version ?? '(缺失)'}，应为 ${rootVersion}`)
   }
 }
 

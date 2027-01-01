@@ -130,7 +130,7 @@ DSH 里像 `ui-sidebar` 这样的浏览器插件包，并不是只给自己仓�
 
 所以发布 `ui-sidebar` 这类包，主要不是让人单独 `npm install` 它来当库用，而是因为**插件系统以 npm 包名寻找插件，npm 安装、profile 安装和类型依赖都要求插件包在 npm 上**。
 
-dsh-mini 的仓库内置插件（`@dsh-mini/*`）仍然只在 workspace 内部按包名解析，并没有真正发布到 npm；但各插件包都保留了和 DSH 对齐的结构（`name`、`exports` 的 `./client` 子路径、`files` 包含 `lib/*.js`、`lib/types/**/*.d.ts` 和 `src`、`publishConfig.access: "public"`），方便对照学习，也方便以后演练打包发布（见 [doc/33-第22批-打包与发布演练.md](doc/33-第22批-打包与发布演练.md)）。另外 mini 已经支持像 DSH 一样把第三方插件包安装到 `profiles/web/node_modules`（见下面「安装第三方插件」）。
+dsh-mini 的仓库内置插件（`@dsh-mini/*`）仍然只在 workspace 内部按包名解析，并没有真正发布到 npm；但各插件包都保留了和 DSH 对齐的结构（`name`、`license`、`repository`、`exports` 的 `./client` 子路径、`files` 显式包含 `lib/index.js`、`lib/client.js`、`lib/types/**/*.d.ts` 和 `src`、`publishConfig.access: "public"`），方便对照学习，也方便以后演练打包发布（见 [doc/33-第22批-打包与发布演练.md](doc/33-第22批-打包与发布演练.md) 和 [doc/50-第29批-npm包元数据与tarball校验.md](doc/50-第29批-npm包元数据与tarball校验.md)）。另外 mini 已经支持像 DSH 一样把第三方插件包安装到 `profiles/web/node_modules`（见下面「安装第三方插件」）。
 
 #### 新手对照：只在 workspace 内部按包名解析是什么意思？
 
@@ -203,6 +203,9 @@ pnpm dsh-mini plugin --profile web remove dsh-mini-example-panel
 | `pnpm run build` | 依次执行 `build:plugins`、`build:host`、`build:types`、`build:web` |
 | `pnpm run typecheck` | 整仓 TypeScript 类型检查（`tsc -b tsconfig.json`，沿 Host/Client 两个聚合工程检查所有包和脚本） |
 | `pnpm run check:versions` | 检查所有工作区包版本是否一致 |
+| `pnpm run clean` | 删除所有包的 `lib/`、`apps/web/dist/`、`dist/` 和 `*.tsbuildinfo` 构建产物 |
+| `pnpm run pack:all` | 构建后把所有工作区包和示例包打成 `.tgz`，输出到 `dist/npm/`（只打包到本地，不上传） |
+| `pnpm run verify:packs` | 校验 `dist/npm/` 里每个 tarball 的入口文件、`license`、README、`workspace:` 协议改写等 |
 | `pnpm run build:plugins` | 只构建浏览器插件与 `ui-slots` 共享模块 |
 | `pnpm run build:host` | 只构建 Host 半边、迷你 Loader 与 CLI |
 | `pnpm run build:types` | 通过 `tsconfig.host.json` / `tsconfig.client.json` 两个聚合工程为所有包生成 `lib/types` 类型声明 |
@@ -221,6 +224,29 @@ pnpm --filter @dsh-mini/cordis run build                 # lib/index.js + lib/lo
 pnpm --filter @dsh-mini/dsh run build                    # lib/main.js
 pnpm --filter @dsh-mini/dsh-web-frontend run build       # apps/web/dist
 ```
+
+## 打包 npm tarball（本地演练，不上传）
+
+所有工作区包的 `package.json` 都补齐了和 DSH 对齐的发布元数据：
+
+- `"license": "MIT"`，仓库根目录有 `LICENSE` 文件（pnpm pack 时会自动放进各工作区包的 tarball）；
+- `"repository"`（GitHub 地址 + 本包在仓库里的 `directory`）；
+- 根 `package.json` 和 `apps/cli/package.json` 的 `"engines.node": ">=22.18.0"`；
+- `files` 显式列出 `lib/index.js`、`lib/client.js`、`lib/types/**/*.d.ts`、`src` 等；
+- `@dsh-mini/dsh-client-web` 的 `./services` 子路径只保留 `types` 条件（它是纯类型文件，没有运行时代码）。
+
+完整构建并打 tarball、检查内容：
+
+```bash
+pnpm run clean
+pnpm run build
+pnpm run check:versions
+pnpm run pack:all       # 输出 19 个 .tgz 到 dist/npm/（18 个工作区包 + examples/third-party-panel）
+pnpm run verify:packs   # 检查每个 tarball 的入口、license、README、workspace 协议改写等
+```
+
+`pack:all` 只在本机生成 `.tgz`，**不会执行 `npm publish`**；真正上传到 npm 必须人工确认。
+详细说明见 [doc/50-第29批-npm包元数据与tarball校验.md](doc/50-第29批-npm包元数据与tarball校验.md)。
 
 ## 开发模式
 

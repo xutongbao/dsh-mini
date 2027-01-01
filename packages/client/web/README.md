@@ -18,6 +18,18 @@
 | `src/base.css` | `apps/web/dist/assets/index-<hash>.css` |
 | `src/services.ts` | `lib/types/services.d.ts`（只含类型） |
 
+## `./services` 子路径导出
+
+`package.json` 的 `exports["./services"]` 只声明了 `types` 条件：
+
+```json
+"./services": {
+  "types": "./lib/types/services.d.ts"
+}
+```
+
+因为 `services.ts` 只有接口和 `declare module` 类型增强，没有任何运行时代码，所以不提供 `default` 运行时入口；使用方只能用 `import type` 引入类型（例如 `import type { PluginInfo } from '@dsh-mini/dsh-client-web/services'`）。如果把 `default` 指向 `src/services.ts`，打包发布后普通 Node 无法直接执行 `.ts` 源文件。
+
 ## 单独构建
 
 ```bash

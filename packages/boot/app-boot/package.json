@@ -1,6 +1,12 @@
 {
   "name": "@dsh-mini/dsh-app-boot",
   "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xutongbao/dsh-mini.git",
+    "directory": "packages/boot/app-boot"
+  },
   "type": "module",
   "description": "Host 启动辅助：YAML 补丁叠加与 profile 加载（对应 DSH packages/boot/app-boot）",
   "scripts": {

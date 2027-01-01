@@ -1,6 +1,12 @@
 {
   "name": "dsh-mini-example-panel",
   "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xutongbao/dsh-mini.git",
+    "directory": "examples/third-party-panel"
+  },
   "type": "module",
   "description": "dsh-mini 第三方插件示例：一个 npm 包格式的组合包（Host 空 apply + 浏览器面板 + cordis.patch.yml）",
   "main": "lib/index.js",
@@ -12,6 +18,14 @@
       "default": "./lib/client.js"
     },
     "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "dsh": {
     "bundle": {

@@ -8,3 +8,6 @@ packages/*/*/lib/
 vendor/*/lib/
 # TypeScript 增量编译缓存（tsc -b 生成在根目录和各包 lib/ 里）
 *.tsbuildinfo
+
+# pnpm run pack:all 的打包输出
+dist/

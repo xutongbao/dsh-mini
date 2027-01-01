@@ -1,6 +1,12 @@
 {
   "name": "@dsh-mini/cordis",
   "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xutongbao/dsh-mini.git",
+    "directory": "vendor/cordis"
+  },
   "type": "module",
   "description": "迷你 Cordis：Host 与浏览器共用的轻量插件与服务框架（含 Host 插件加载器）",
   "scripts": {
