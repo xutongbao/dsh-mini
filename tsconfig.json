@@ -10,8 +10,8 @@
   //                    它不做类型检查（类型错误要靠 pnpm run typecheck 发现）。
   //
   // 先解释“总入口”是什么意思：
-  //   它不是程序启动入口（程序启动入口是 apps/cli/src/main.ts，编译后是
-  //   apps/cli/lib/main.js，pnpm start 运行的是它）。
+  //   它不是程序启动入口（程序启动入口是 apps/cli/src/bin.ts，编译后是
+  //   apps/cli/lib/bin.js，pnpm start 运行的是它）。
   //   这里的“总入口”是给 TypeScript 编译器 tsc 看的：
   //   tsc 做整个仓库检查时，第一个打开哪个配置文件，那个文件就是总入口。
   //
@@ -58,7 +58,7 @@
   //
   // “给 tsx 用 paths”具体是什么意思？
   //   开发模式执行 pnpm run dev 时，nodemon 启动命令是：
-  //     node --import tsx/esm apps/cli/src/main.ts
+  //     node --import tsx/esm apps/cli/src/bin.ts web
   //   --import tsx/esm 会先加载 tsx。tsx 让 Node 能直接运行 .ts 源码文件，
   //   并且会读取 tsconfig 里的 paths 表来解释 import 的包名：
   //     源码里写 import { createContext } from '@dsh-mini/cordis'
@@ -66,7 +66,7 @@
   //     tsx 查 paths 表后，直接去 ./vendor/cordis/src/index.ts 加载源码。
   //   Loader 运行时用 import.meta.resolve('@dsh-mini/dsh-client-ui-sidebar')
   //   解析插件包名时，也是 tsx 查这张表才找到各插件的 src/index.ts。
-  //   生产模式 node apps/cli/lib/main.js 不经过 tsx，所以不读 paths，
+  //   生产模式 node apps/cli/lib/bin.js --profile web 不经过 tsx，所以不读 paths，
   //   而是按 node_modules 里的链接去加载各包的 lib/index.js。
   "extends": "./tsconfig.base.json",
   "files": [],

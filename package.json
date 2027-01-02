@@ -27,8 +27,8 @@
     "gen:tsconfig-paths": "tsx scripts/gen-tsconfig-paths.ts",
     "verify:tsconfig-paths": "tsx scripts/gen-tsconfig-paths.ts --check",
     "dev": "tsx scripts/dev.ts",
-    "start": "pnpm run build && node apps/cli/lib/main.js",
-    "dsh-mini": "tsx apps/cli/src/cli.ts",
+    "start": "pnpm run build && node apps/cli/lib/bin.js --profile web",
+    "dsh-mini": "tsx apps/cli/src/bin.ts",
     "clean": "tsx scripts/clean.ts",
     "pack:all": "tsx scripts/pack-all.ts",
     "verify:packs": "tsx scripts/verify-packs.ts"

@@ -13,7 +13,7 @@
  *         ↓
  *   ② 首次完整构建（三条命令串行执行，全部成功才往下走）
  *        a. tsdown --env.DSH_BUILD_FACE client → 浏览器插件 lib/client.js（含 lib/store.js）
- *        b. tsdown --env.DSH_BUILD_FACE host   → Host 半边 lib/index.js、apps/cli/lib/main.js
+ *        b. tsdown --env.DSH_BUILD_FACE host   → Host 半边 lib/index.js、apps/cli/lib/bin.js
  *        c. vite build                         → 网页外壳 apps/web/dist/
  *         ↓
  *   ③ 同时启动 4 个常驻"监听子进程"（各自独立运行，互不阻塞）
@@ -24,7 +24,7 @@
  *         ↓
  *   ④ 启动 Host：交给 nodemon（配置在根目录 nodemon.json）
  *        nodemon 监听 Host 源码目录，执行：
- *          node --import tsx/esm apps/cli/src/main.ts
+ *          node --import tsx/esm apps/cli/src/bin.ts web
  *        Host 源码一改，nodemon 自动结束旧 Host、启动新 Host。
  *        （--import tsx/esm 让 Node 能直接运行 .ts，并让 tsx 读取 tsconfig.base.json 的 paths
  *          把 @dsh-mini/* 包名解析到各包 src 源码；详见下方 nodemonArgs 处的注释）
@@ -88,19 +88,19 @@ const viteArgs = ['build', '--config', 'apps/web/vite.config.ts']
 // 一次 tsdown 根构建会先读根目录 tsdown.config.ts 的 workspace 包列表，
 // 再进入每个包目录读取该包的 tsdown.config.ts（里面导出的是 packageBuild 函数）。
 // --env.DSH_BUILD_FACE 会作为 env 传给这个函数，让它只返回本次要构建的那一半：
-//   - host   → Host 半边任务（lib/index.js、lib/loader.js、apps/cli/lib/main.js 等）
+//   - host   → Host 半边任务（lib/index.js、lib/loader.js、apps/cli/lib/bin.js 等）
 //   - client → 浏览器半边任务（lib/client.js、lib/store.js 等）
 // 可以类比 webpack：同一份配置导出成 (env) => config，命令行通过 --env 传不同值。
 const hostBuildArgs = ['--env.DSH_BUILD_FACE', 'host']
 const pluginBuildArgs = ['--env.DSH_BUILD_FACE', 'client']
 // nodemon 的配置文件：要监听哪些 Host 源码目录、忽略哪些文件、怎么启动 Host 都写在这里。
 // nodemon.json 里的 exec 是：
-//   node --import tsx/esm apps/cli/src/main.ts
+//   node --import tsx/esm apps/cli/src/bin.ts web
 // 读到这里可能疑惑：为什么开发模式要用 tsx 启动？
 //   - Node 原生不能直接运行 .ts 文件，tsx 会边运行边把 .ts 转成 JS；
 //   - tsx 还会读取 tsconfig.base.json 里的 paths 表，把源码里的包名
 //     '@dsh-mini/cordis'、'@dsh-mini/dsh-client-ui-sidebar' 等直接解析到各包的 src 文件。
-//   所以 pnpm run dev 跑的是源码；而 pnpm start 直接 node apps/cli/lib/main.js 时不经过 tsx，
+//   所以 pnpm run dev 跑的是源码；而 pnpm start 直接 node apps/cli/lib/bin.js --profile web 时不经过 tsx，
 //   也不读 paths，只按 node_modules 找各包编译好的 lib/*.js。
 const nodemonArgs = ['--config', 'nodemon.json']
 
@@ -260,7 +260,7 @@ start('插件监听', [tsdownBin, ...pluginBuildArgs, '--watch'])
 start('网页外壳监听', [viteBin, ...viteArgs, '--watch'])
 
 // ④ 启动 Host：交给 nodemon，它会按 nodemon.json 监听 Host 源码并自动重启 Host
-// 去看nodemon.json的代码，那里有启动入口 node --import tsx/esm apps/cli/src/main.ts
+// 去看nodemon.json的代码，那里有启动入口 node --import tsx/esm apps/cli/src/bin.ts web
 start('Host（nodemon）', [nodemonBin, ...nodemonArgs])
 
 // ⑤ 到这一步，所有监听进程和 Host 都在后台常驻，Node 事件循环会一直等待，

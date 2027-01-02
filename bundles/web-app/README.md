@@ -28,4 +28,4 @@ Web 应用插件组合包（对应 DSH `packages/bundle/web-app` 的精简版）
 
 ## 已知限制
 
-- 启动时固定从 `profiles/web/package.json` 读取组合包列表，还没有 `dsh-mini --profile <名字>` 的多 profile 启动参数和 profile 初始化模板。
+- 启动时从仓库里的 `profiles/<名字>/package.json` 读取组合包列表（支持 `dsh-mini --profile <名字>` / `dsh-mini <名字>`），还没有 `~/.dsh-mini` 家目录、`DSH_MINI_HOME` 和首次运行自动初始化模板。

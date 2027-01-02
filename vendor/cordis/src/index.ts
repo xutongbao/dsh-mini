@@ -130,7 +130,7 @@ export function createContext(): RootContext {
   // 注意：根 ctx 没有 effect 方法；effect 只在每个插件自己的 ctx（下面的 scope）上。
   //
   // 调用链说明（新手可以顺着这条线看）：
-  //   apps/cli/src/main.ts 的 await loader.load(rows)
+  //   apps/cli/src/profile-boot.ts 的 await loader.load(rows)
   //     → vendor/cordis/src/loader.ts 第二阶段调用 ctx.plugin(def)（就是下面这个方法）
   //       → plugin() 内部调用 ctx.inject(def.inject, 启动函数) 把任务放进 waiting
   //         → 该行最后的 flush() 检查服务是否齐全

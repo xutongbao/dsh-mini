@@ -352,7 +352,7 @@ function findWorkspaceProtocol(value: unknown, label: string): string[] {
  * 返回值示例（失败时）：
  *   {
  *     identity: "@dsh-mini/dsh@0.1.0",
- *     errors: ['main 指向的 package/lib/main.js 不在 tarball 里', ...],
+ *     errors: ['main 指向的 package/lib/index.js 不在 tarball 里', ...],
  *   }
  *
  * 这个函数只负责「收集问题」，不打印也不退出；是否打印/失败由 main() 处理。
@@ -382,8 +382,8 @@ function verifyTarball(tarball: string): { identity: string; errors: string[] } 
   if (!files.includes('package/LICENSE')) errors.push('tarball 里没有 package/LICENSE')
 
   // ── 3) main / types / bin / exports 指向的文件必须存在 ─────────────────
-  // main 例：apps/cli/package.json 的 main = "lib/main.js"
-  //         → 检查 files 里有没有 "package/lib/main.js"
+  // main 例：packages/host/webserver/package.json 的 main = "lib/index.js"
+  //         → 检查 files 里有没有 "package/lib/index.js"
   if (manifest.main !== undefined) {
     if (typeof manifest.main !== 'string') errors.push('main 不是字符串')
     else checkTarget('main', manifest.main, files, errors)
@@ -399,7 +399,8 @@ function verifyTarball(tarball: string): { identity: string; errors: string[] } 
   // bin 有两种写法：
   //   字符串："bin": "./lib/bin.js"（只有一个命令）
   //   对象  ："bin": { "dsh-mini": "lib/bin.js" }（命令名 → 文件路径）
-  // 目前 mini 还没有 bin 字段；以后第 30 批加上后这里会自动开始检查。
+  // 例：mini 的 apps/cli/package.json 里写的是 "bin": { "dsh-mini": "lib/bin.js" }，
+  //     这里会检查 tarball 里确实存在 "package/lib/bin.js"。
   if (manifest.bin !== undefined) {
     if (typeof manifest.bin === 'string') {
       checkTarget('bin', manifest.bin, files, errors)
@@ -464,7 +465,7 @@ function verifyTarball(tarball: string): { identity: string; errors: string[] } 
  *
  * 输出示例（有失败）：
  *   [verify:packs] FAIL dsh-mini-dsh-0.1.0.tgz  (@dsh-mini/dsh@0.1.0)
- *       - main 指向的 package/lib/main.js 不在 tarball 里
+ *       - main 指向的 package/lib/index.js 不在 tarball 里
  *   [verify:packs] 失败：1/19 个 tarball 没通过检查
  */
 function main(): void {

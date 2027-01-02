@@ -1,7 +1,9 @@
 # 为什么 DSH 是 `bin.ts`，而 mini 是 `cli.ts`
 
 结论先说：**文件名本身不是架构规定，取决于这个文件在包里扮演什么角色。**
-DSH 的 `bin.ts` 是「发布到 npm 后的可执行命令入口」，mini 的 `cli.ts` 只是「仓库里用 pnpm 脚本临时启动的命令行脚本」，两者职责不同，所以名字不同。
+DSH 的 `bin.ts` 是「发布到 npm 后的可执行命令入口」；mini 早期是 `cli.ts`（只做 `plugin` 子命令）加 `main.ts`（直接启动 Host）两个文件。
+现在 mini 已经对齐成统一的 `apps/cli/src/bin.ts`：既处理 `plugin` 子命令，也负责启动指定 profile 的 Host，
+并且和 DSH 一样移除了 `main.ts` / `lib/main.js` 兼容入口，只保留 `bin.ts` 这一个入口。
 
 ## 一、DSH 为什么叫 `bin.ts`
 
@@ -52,80 +54,98 @@ DSH 的 CLI 包 `@deepseek-ai/dsh` 会发布到 npm，它的 `apps/cli/package.j
 
 另外，DSH 的 `bin.ts` 是一个**总调度入口**，根据参数进入不同模式：
 
-- `profile`：加载 profile，启动 Host（默认行为，mini 里对应 `main.ts` 做的事）；
-- `plugin`：管理 profile 里的插件（mini 里对应 `cli.ts` + `plugin.ts` 做的事）；
+- `profile`：加载 profile，启动 Host（默认行为）；
+- `plugin`：管理 profile 里的插件；
 - `dump-config` / `dump-config-schema`：输出配置和 schema；
 - `exit`：例如 `--help`、`--version` 直接结束。
 
 参数解析拆在 `args.ts`，各模式实现拆在 `profile-boot.ts`、`plugin.ts` 等文件里，`bin.ts` 只负责「看模式 → 调对应函数」。
 
-## 二、mini 为什么叫 `cli.ts`
+## 二、mini 现在的入口结构
 
-mini 是学习用的仓库，根 `package.json` 里写着 `"private": true`，**不会发布到 npm，也没有 `bin` 字段**。
-它通过根目录的 pnpm 脚本运行：
+mini 也已经按 DSH 的方式拆好：
+
+```text
+pnpm dsh-mini ...
+  ↓ 根脚本 "dsh-mini": "tsx apps/cli/src/bin.ts"
+apps/cli/src/bin.ts（统一入口，第一行 Shebang，导出 runCli，import.meta.main 才自执行）
+  ↓ 调用
+apps/cli/src/args.ts（解析 argv → profile / plugin / exit）
+  ├─ mode: "profile" → profile-boot.ts 的 runProfile()
+  ├─ mode: "plugin"  → plugin.ts 的 runPluginCommand()
+  └─ mode: "exit"    → 设置 process.exitCode（帮助、版本、参数错误）
+```
+
+根 `package.json` 里写着：
 
 ```json
 {
   "scripts": {
-    "dsh": "tsx apps/cli/src/cli.ts"
+    "dsh-mini": "tsx apps/cli/src/bin.ts",
+    "start": "pnpm run build && node apps/cli/lib/bin.js --profile web"
   }
 }
 ```
 
-也就是说，mini 里的 `pnpm dsh-mini ...` 本质是：
+`apps/cli/package.json` 里也声明了命令名：
 
+```json
+{
+  "bin": {
+    "dsh-mini": "lib/bin.js"
+  }
+}
 ```
-tsx apps/cli/src/cli.ts ...
+
+注意命令名是 **`dsh-mini`**，不是 `dsh`，避免和真实 DSH 的全局命令冲突。
+
+### 支持的命令
+
+```bash
+pnpm dsh-mini web                         # 启动 web profile（简写）
+pnpm dsh-mini --profile web               # 完整写法
+pnpm dsh-mini --profile=web               # 等号写法
+pnpm dsh-mini --help                      # 打印用法
+pnpm dsh-mini --version                   # 打印版本号
+pnpm dsh-mini plugin --profile web add ./examples/third-party-panel
+pnpm dsh-mini plugin --profile web remove dsh-mini-example-panel
 ```
 
-具体文件叫什么名字完全由我们自己决定。当前 mini 的 `apps/cli/src/cli.ts` 只做一件事：
+规则和 DSH 一致：`--profile` 必须写在 pnpm 参数（`add` / `remove`）前面；
+遇到第一个不是启动器参数的参数后，剩余参数原样留给应用或 pnpm。
 
-- 解析 `plugin` 子命令和 `--profile` 参数；
-- 检查参数是否合法；
-- 调用 `plugin.ts` 里的 `runPluginCommand()`；
-- 用 `process.exitCode = main()` 返回退出码。
-
-因为它不是 npm 可执行文件，所以：
-
-- 不需要 `#!/usr/bin/env node`；
-- 不需要处理「被 import 还是被直接执行」（mini 直接把它当入口运行）；
-- 不需要兼容桌面端复用。
-
-mini 目前拆成两个入口文件：
+当前 mini 的各个文件：
 
 | 文件 | 负责什么 | 对应 DSH 的哪部分 |
 | --- | --- | --- |
-| `apps/cli/src/main.ts` | 加载 profile、创建 Host 和 Loader、启动服务 | `bin.ts` 里的 `profile` 模式 + `profile-boot.ts` |
-| `apps/cli/src/cli.ts` | `pnpm dsh-mini plugin ...` 插件管理命令 | `bin.ts` 里的 `plugin` 模式 + `args.ts` |
-| `apps/cli/src/plugin.ts` | 转发 pnpm、同步 `dsh.profile.bundles` | 同名 `plugin.ts`（精简版） |
+| `apps/cli/src/bin.ts` | 统一入口：Shebang、`runCli()`、`import.meta.main`、按 mode 分派 | `apps/cli/src/bin.ts` |
+| `apps/cli/src/args.ts` | 用 commander 解析 `--profile`、简写 profile 名、`plugin` 子命令、`--help`、`--version` | `apps/cli/src/args.ts`（commander 适配版，只注册 mini 支持的选项） |
+| `apps/cli/src/profile-boot.ts` | `runProfile()`：读取 profile、叠加补丁、创建 ctx/Loader、加载 Host 插件 | `apps/cli/src/profile-boot.ts` 的 `runProfile()` |
+| `apps/cli/src/plugin.ts` | 转发 pnpm、同步 `dsh.profile.bundles` | `plugin.ts`（精简版） |
+
+构建后 `apps/cli/lib/` 下只有一份 JS：
+
+- `lib/bin.js`：唯一的命令行入口，`bin` 字段指向它（和 DSH 一样没有 `main` 兼容入口）。
 
 ## 三、DSH 和 mini 对照表
 
-| 对比项 | DSH `bin.ts` | mini `cli.ts` |
+| 对比项 | DSH `bin.ts` | mini `bin.ts` |
 | --- | --- | --- |
-| 包是否发布 npm | 是，有 `"bin": { "dsh": "lib/bin.js" }` | 否，`private: true` |
-| 启动方式 | 安装后直接敲 `dsh` | 根目录 `pnpm dsh-mini` → `tsx apps/cli/src/cli.ts` |
-| 是否需要 Shebang | 需要 | 不需要 |
-| 是否导出函数给外部复用 | 导出 `runCli()` | 没有 |
-| 是否区分「直接执行 / 被 import」 | 用 `import.meta.main` | 不区分，直接运行 `main()` |
-| 承担的命令 | `profile`、`plugin`、`dump-config` 等全部 | 目前只有 `plugin` |
-| Host 启动在哪 | 也在 `bin.ts` 调度 | 单独在 `main.ts` |
+| 包是否发布 npm | 是，`"bin": { "dsh": "lib/bin.js" }` | 是（`publishConfig.access: public`），`"bin": { "dsh-mini": "lib/bin.js" }` |
+| 启动方式 | 安装后直接敲 `dsh` | 仓库里 `pnpm dsh-mini` → `tsx apps/cli/src/bin.ts`；构建后 `node apps/cli/lib/bin.js` |
+| 是否需要 Shebang | 需要 | 需要，构建后的 `lib/bin.js` 第一行保留 `#!/usr/bin/env node` |
+| 是否导出函数给外部复用 | 导出 `runCli()` | 导出 `runCli()` |
+| 是否区分「直接执行 / 被 import」 | 用 `import.meta.main` | 用 `import.meta.main` |
+| 参数解析 | commander（`args.ts`） | commander（`args.ts`，只注册 mini 支持的选项） |
+| 承担的命令 | `profile`、`plugin`、`dump-config` 等全部 | `profile`、`plugin`、`--help`、`--version` |
+| Host 启动在哪 | `profile-boot.ts` | `profile-boot.ts` |
+| 兼容旧入口 | 无 | 无（mini 也已移除 `main.ts` / `lib/main.js`，只保留 `bin.ts`） |
 
-> 补充：早期文档 `doc/22`、`doc/25` 里出现过 `apps/cli/src/bin.ts` 的写法，那是当时为了对齐目录命名写的记录；后来把「启动 Host」和「插件管理命令」拆成了 `main.ts` 和 `cli.ts`，当前代码以本文件为准。
+> 历史说明：早期 mini 没有发布 npm 的 `bin` 字段，只用 `pnpm dsh` 脚本运行 `apps/cli/src/cli.ts` 处理 `plugin`，Host 则由 `main.ts` 直接启动。
+> 第 30 批完成统一入口改造、并移除 `main.ts` 兼容入口后，当前代码以本文件描述为准；更早的 `doc/22`、`doc/25` 等记录的是当时的状态。
 
-## 四、如果想让 mini 更贴近 DSH
+## 四、还没对齐的部分
 
-有两种改法，改动量不同：
-
-1. **只改名字（小改动）**
-   把 `apps/cli/src/cli.ts` 改名为 `apps/cli/src/bin.ts`，同时更新根 `package.json` 的 `"dsh-mini"` 脚本和相关文档。
-   这样命名和 DSH 一致，但 `main.ts` 依然是独立入口，职责拆分没变。
-
-2. **合并成统一入口（更贴近 DSH，改动大一些）**
-   让 `apps/cli/src/bin.ts` 像 DSH 一样做总调度：
-   - 不带参数或 `dsh-mini web` → 进入 `profile` 模式，做现在 `main.ts` 做的事；
-   - `dsh-mini plugin ...` → 进入 `plugin` 模式；
-   - 可能再补 `args.ts` 做参数解析。
-   这会改动 `package.json` 的启动脚本、`scripts/dev.ts`、tsdown 构建入口和多个文档，适合作为单独一次对齐任务来做。
-
-当前 mini 保持 `main.ts`（启动 Host）+ `cli.ts`（插件管理）的拆分，是为了让每个文件更短、更好读；这是学习项目阶段的有意简化。
+- mini 的 `args.ts` 还没有 `--patch`、`--dump-config`、`--from-default-profile` 等参数（后续批次）；
+- profile 目前仍从仓库里的 `profiles/<名字>/` 读取，还没有 `~/.dsh-mini` / `DSH_MINI_HOME` 和首次运行时自动初始化模板；
+- 运行时路径解析仍假设在仓库目录内执行，发布后的安装锚点解析在后续批次改造。

@@ -18,8 +18,8 @@
  * 决定启动时要加载哪些组合包的 cordis.patch.yml，所以需要这里补上同步逻辑。
  *
  * 读这个文件时可以按下面的顺序看：
- *   cli.ts 解析好参数
- *     → runPluginCommand() 检查 profile 目录并执行 pnpm
+ *   bin.ts 用 args.ts 解析好参数（mode = "plugin"）
+ *     → bin.ts 调用 runPluginCommand() 检查 profile 目录并执行 pnpm
  *     → reconcileProfileBundles() 同步 dsh.profile.bundles
  *     → 几个小工具函数：resolveLocalArg / quoteWindowsArg / checkBundle
  */

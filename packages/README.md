@@ -50,7 +50,7 @@
 ```bash
 pnpm --filter @dsh-mini/dsh-client-ui-slots run build   # 只构建 ui-slots → lib/index.js、lib/client.js、lib/store.js
 pnpm --filter @dsh-mini/dsh-host-webserver run build    # 只构建 webserver → lib/index.js
-pnpm --filter @dsh-mini/dsh run build                   # 只构建 CLI → lib/main.js
+pnpm --filter @dsh-mini/dsh run build                   # 只构建 CLI → lib/bin.js
 ```
 
 也可以一次构建全部：

@@ -16,5 +16,5 @@
   "ext": "ts",
   "delay": 200,
   "signal": "SIGINT",
-  "exec": "node --import tsx/esm apps/cli/src/main.ts"
+  "exec": "node --import tsx/esm apps/cli/src/bin.ts web"
 }

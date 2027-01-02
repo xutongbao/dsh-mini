@@ -69,9 +69,9 @@
     //   1. tsc（类型检查）会查：pnpm run typecheck 时，TypeScript 靠它找到源码做类型检查；
     //   2. 编辑器会查：按住 Ctrl 点击 import 的包名，能跳到对应 src 文件；
     //   3. 开发模式的 tsx 会查（最常见、也最容易忽略的一个）：
-    //        pnpm run dev → nodemon 执行 node --import tsx/esm apps/cli/src/main.ts
+    //        pnpm run dev → nodemon 执行 node --import tsx/esm apps/cli/src/bin.ts web
     //        --import tsx/esm 先加载 tsx，tsx 让 Node 能直接运行 .ts 文件，并读取本文件的 paths。
-    //        于是 main.ts 里的 import '@dsh-mini/cordis' 会被 tsx 解析成
+    //        于是 bin.ts / profile-boot.ts 里的 import '@dsh-mini/cordis' 会被 tsx 解析成
     //        ./vendor/cordis/src/index.ts，直接把源码交给 Node 运行。
     //
     // 为什么开发模式需要它？
@@ -81,7 +81,7 @@
     //   import.meta.resolve(...) 找它，普通 Node 在 vendor/cordis 的 node_modules 里
     //   是找不到它的；tsx 查 paths 后就能解析到 packages/.../src。
     //
-    // 注意：不带 tsx 的普通 node（生产模式 node apps/cli/lib/main.js）不会读 tsconfig 的 paths，
+    // 注意：不带 tsx 的普通 node（生产模式 node apps/cli/lib/bin.js --profile web）不会读 tsconfig 的 paths，
     // Node 只会去 node_modules 找包（找到 pnpm workspace 链接 → 包的 package.json → lib/index.js）。
     // 完整流程见 doc/41-开发模式tsx与paths新手教程.md。
     //

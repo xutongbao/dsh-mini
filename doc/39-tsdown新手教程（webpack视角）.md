@@ -42,7 +42,7 @@ mini **不是**像普通 SPA 那样把整个前端打成一个 `bundle.js`。它
 
 - **Host 半边**：Node.js 运行时加载的代码
   - `packages/host/webserver/src/index.ts` → `packages/host/webserver/lib/index.js`
-  - `apps/cli/src/main.ts` → `apps/cli/lib/main.js`
+  - `apps/cli/src/bin.ts` → `apps/cli/lib/bin.js`（唯一的命令行入口，和 DSH 一样没有 `main` 兼容入口）
   - `vendor/cordis/src/loader.ts` → `vendor/cordis/lib/loader.js`
 - **浏览器半边**：浏览器通过 `/plugins/<id>/client.js` 单独加载的插件脚本
   - `packages/client/ui-sidebar/src/client/index.tsx` → `packages/client/ui-sidebar/lib/client.js`
@@ -166,7 +166,7 @@ tsdown 找到根目录 tsdown.config.ts，调用 defineConfig 里的函数
 构建结束：所有 lib/client.js 和 lib/store.js 更新
 ```
 
-换成 `pnpm run build:host`，命令行变成 `tsdown --env.DSH_BUILD_FACE host`，流程一模一样，只是 `packageBuild` 返回 `host` 那一半任务，输出 `lib/index.js`、`lib/loader.js`、`apps/cli/lib/main.js` 等。
+换成 `pnpm run build:host`，命令行变成 `tsdown --env.DSH_BUILD_FACE host`，流程一模一样，只是 `packageBuild` 返回 `host` 那一半任务，输出 `lib/index.js`、`lib/loader.js`、`apps/cli/lib/bin.js` 等。
 
 单独构建某个包时：
 

@@ -27,7 +27,7 @@ import type { PluginScope } from '@dsh-mini/cordis'
 // 需要浏览器插件名单（拿到每个插件的真实文件路径）和 webserver 的路由注册能力。
 //
 // 调用链位置：
-//   main.ts 的 await loader.load(rows)
+//   profile-boot.ts 的 await loader.load(rows)
 //     → loader.ts 第二阶段 ctx.plugin(client-hmr)
 //       → 它 inject 了两个服务，先进入 waiting 等待：
 //           1. 'browserManifest'：client-modules.apply() 里 ctx.provide('browserManifest', ...) 提供；

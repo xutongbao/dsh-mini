@@ -137,7 +137,7 @@ export interface LoaderEntry {
 
 /** 创建 Loader 时传入的参数。
  *
- * 真实数据示例（main.ts 调用 createLoader 时传入）：
+ * 真实数据示例（profile-boot.ts 调用 createLoader 时传入）：
  * {
  *   "baseUrls": [
  *     "D:\\source\\dsh-mini\\profiles\\web\\package.json",
@@ -211,7 +211,7 @@ export function createLoader(ctx: RootContext, options: LoaderOptions): Loader {
    * 分两轮：第一轮把每行都找到并 import；第二轮再统一交给 Cordis 启动。
    */
   async function load(rows: LoaderRow[]): Promise<void> {
-    // rows 的真实示例（main.ts 读取 YAML 后传来的数组，只截取几条）：
+    // rows 的真实示例（profile-boot.ts 读取 YAML 后传来的数组，只截取几条）：
     // [
     //   { "id": "host-webserver", "name": "@dsh-mini/dsh-host-webserver", "config": { "port": 3100, "title": "迷你版 DeepSeek Harness 666" } },
     //   { "id": "client-modules", "name": "@dsh-mini/dsh-client-modules" },

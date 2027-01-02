@@ -11,7 +11,7 @@ Node.js 原生只能直接运行 `.js` 文件，不认识 `.ts` / `.tsx` 里的�
 `tsx` 是一个“让 Node 能直接运行 TypeScript 的工具”：
 
 ```bash
-node --import tsx/esm apps/cli/src/main.ts
+node --import tsx/esm apps/cli/src/bin.ts web
 ```
 
 - `--import tsx/esm`：在应用代码执行之前，先加载 tsx；
@@ -66,11 +66,11 @@ node_modules/@dsh-mini/cordis
 ```text
 pnpm run dev
   → tsx scripts/dev.ts
-  → nodemon 执行：node --import tsx/esm apps/cli/src/main.ts
+  → nodemon 执行：node --import tsx/esm apps/cli/src/bin.ts web
       → tsx 先加载
       → 读到 tsconfig.json（根目录）
           → 它 extends tsconfig.base.json，所以拿到 paths 表
-      → 执行 main.ts 里的 import：
+      → 执行 bin.ts / profile-boot.ts 里的 import：
           import '@dsh-mini/cordis'
           tsx 查 paths → ./vendor/cordis/src/index.ts
           tsx 现场转成 JS 交给 Node 执行
@@ -89,7 +89,7 @@ pnpm run dev
 
 ```text
 pnpm run build 先产出各包的 lib/*.js
-node apps/cli/lib/main.js
+node apps/cli/lib/bin.js --profile web
   → 不经过 tsx，Node 不读 tsconfig 的 paths
   → 代码里的 import '@dsh-mini/cordis' 由 Node 按 node_modules 规则找到
      node_modules 里的 workspace 链接 → vendor/cordis/lib/index.js
