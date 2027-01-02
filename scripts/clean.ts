@@ -21,7 +21,7 @@
  *        例：根目录的 tsconfig.host.tsbuildinfo、各包 lib/ 里的 tsconfig.tsbuildinfo
  *
  * 不会删除：
- *   - 任何 node_modules/（包括 profiles/web/node_modules 里的第三方插件）；
+ *   - 任何 node_modules/（包括 profile 目录里的第三方插件）；
  *   - examples/third-party-panel/lib/（它是示例包直接提交的源码产物，不是构建输出）；
  *   - src/、doc/、配置文件等源码文件。
  *

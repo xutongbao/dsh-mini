@@ -11,7 +11,7 @@
 
 ## 在启动流程里的位置
 
-`profiles/web/package.json` 的 `dsh.profile.bundles` 通常是：
+profile 的 `package.json`（默认 `~/.dsh-mini/profiles/web/package.json`）里的 `dsh.profile.bundles` 通常是：
 
 ```json
 {

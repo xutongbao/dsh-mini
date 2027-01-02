@@ -17,9 +17,9 @@
  *              @dsh-mini/dsh-client-ui-sidebar
  *                → bundles/web-app/package.json 的 node_modules
  *                → packages/client/ui-sidebar/lib/index.js（提前构建好的 JS）
- *            第三方插件（装到 profiles/web/node_modules 的包）：
+ *            第三方插件（装到 profile 的 node_modules 的包）：
  *              开发模式和生产模式都会按 node_modules 规则，从解析基准
- *              （profiles/web/package.json 或 bundles/web-app/package.json）找到它构建好的 lib/index.js；
+ *              （profile 的 package.json 或 bundles/web-app/package.json）找到它构建好的 lib/index.js；
  *              因为第三方包不在 tsconfig.base.json 的 paths 表里，开发模式找不到源码时会自动回退。
  *
  *   第 2 步：import 这个文件，拿到它导出的两样东西：
@@ -122,7 +122,7 @@ export interface LoaderEntry {
   /**
    * 实际命中的解析基准：
    *   - 开发模式走 tsconfig paths 时是 tsconfig.base.json；
-   *   - 从 node_modules 解析时是那个 package.json（例如 profiles/web/package.json）。
+   *   - 从 node_modules 解析时是那个 package.json（例如 profile 的 package.json）。
    */
   baseUrl: string
   /** 实际加载的文件地址（开发是 src/index.ts，生产是 lib/index.js） */
@@ -150,7 +150,7 @@ export interface LoaderEntry {
 export interface LoaderOptions {
   /**
    * 找包的起点文件列表（写完整路径，按顺序尝试，先命中的优先）。
-   * 例如第一项是 profiles/web/package.json（第三方安装的包在这里），
+   * 例如第一项是 profile 的 package.json（第三方安装的包在这里），
    * 第二项是 bundles/web-app/package.json（仓库内置插件在这里）。
    * Node 会从每个 package.json 所在目录开始往外找 node_modules。
    */
@@ -427,7 +427,7 @@ function resolvePluginFile(packageName: string, options: LoaderOptions): { modul
   }
 
   // 情况 B：生产模式，或开发模式里第三方插件的回退。
-  // 以 options.baseUrls 的第一项 profiles/web/package.json 为例：
+  // 以 options.baseUrls 的第一项（profile 的 package.json）为例：
   //   createRequire("D:\\source\\dsh-mini\\profiles\\web\\package.json")
   //   .resolve("dsh-mini-example-panel")
   // 会得到：

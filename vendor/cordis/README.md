@@ -20,7 +20,7 @@
 迷你 Loader 负责「按插件行里的包名加载 Host 插件」：
 
 - `createLoader(ctx, { baseUrls, rootDir, source })`：创建 Loader；
-  - `baseUrls`：解析基准文件列表，按顺序尝试、先命中的优先。mini 传 `[profiles/web/package.json, bundles/web-app/package.json]`（前者是第三方插件安装的位置，后者是仓库内置插件的依赖声明；对应 DSH 的安装 + profile 两级解析）；
+  - `baseUrls`：解析基准文件列表，按顺序尝试、先命中的优先。mini 传 `[<home>/profiles/web/package.json, bundles/web-app/package.json]`（前者是第三方插件安装的位置，`<home>` 默认为 `~/.dsh-mini`、可用 `DSH_MINI_HOME` 覆盖；后者是仓库内置插件的依赖声明；对应 DSH 的安装 + profile 两级解析）；
   - `rootDir`：放进插件 `meta.rootDir`；
   - `source`：`true` 表示源码模式（tsx 运行），先尝试通过 `tsconfig.base.json` 的 `paths`（根 `tsconfig.json` 通过 `extends` 继承）把内置包解析到各包 `src/index.ts`；如果没命中（第三方插件不在 `paths` 里），回退到用 `createRequire(baseUrl).resolve(包名)` 按 `node_modules` 解析到 `lib/index.js`。`false` 表示产物模式，直接按 `baseUrls` 顺序用 `createRequire(baseUrl).resolve(包名)` 解析到 `lib/index.js`。
 - `loader.load(rows)`：分两阶段加载：
@@ -30,7 +30,7 @@
 
 两阶段的原因：`client-modules` 激活时会遍历 `loader.entries()` 生成浏览器名单，所以先把所有插件行都解析进 entries，再开始启动插件。
 
-新手对照：普通 SPA 由 Vite 在**构建时**解析 `import` 并打包，浏览器运行时不再按包名找模块；Loader 是 Host 在**运行时**按 YAML 插件行里的包名解析模块。内置插件的解析发生在 workspace 内部：`bundles/web-app/package.json` 里的 `"workspace:*"` 依赖由 pnpm install 链接到本仓库的 `packages/...`（开发模式则通过 `tsconfig.base.json` 的 `paths` 直接指到各包 `src/index.ts`），不会从 npm 下载包；第三方插件则由 `pnpm dsh-mini plugin --profile web add` 安装到 `profiles/web/node_modules`，Loader 从 profile 这个解析基准找到它构建好的 `lib/index.js`。
+新手对照：普通 SPA 由 Vite 在**构建时**解析 `import` 并打包，浏览器运行时不再按包名找模块；Loader 是 Host 在**运行时**按 YAML 插件行里的包名解析模块。内置插件的解析发生在 workspace 内部：`bundles/web-app/package.json` 里的 `"workspace:*"` 依赖由 pnpm install 链接到本仓库的 `packages/...`（开发模式则通过 `tsconfig.base.json` 的 `paths` 直接指到各包 `src/index.ts`），不会从 npm 下载包；第三方插件则由 `pnpm dsh-mini plugin --profile web add` 安装到 profile 的 `node_modules`（默认 `~/.dsh-mini/profiles/web/node_modules`），Loader 从 profile 这个解析基准找到它构建好的 `lib/index.js`。
 
 `@dsh-mini/cordis` 是 vendor 包，其他包引用它时写成 `"workspace:~"`（发布时改成 `"~0.1.0"`），而 dsh 系列包之间用 `"workspace:*"`（发布时改成精确版本）；两种写法本地都链接到本仓库，详见 [doc/37-pnpm-workspace协议新手教程.md](../../doc/37-pnpm-workspace协议新手教程.md)。
 

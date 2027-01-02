@@ -9,7 +9,10 @@ Host 启动辅助包（对应 DSH `packages/boot/app-boot` 的精简版）。把
   - `id`：按 id 找到已有行并覆盖字段（`config` 整块替换）；
   - 找不到 id 时调用 `warn` 警告并跳过。
 - `src/profile.ts`：精简版 profile 加载器（对应 DSH `packages/boot/app-boot/src/profile.ts`）
-  - `loadProfile(profileName, rootDir)`：读取 `profiles/<名字>/package.json` 的 `dsh.profile.bundles`，按顺序找组合包（先仓库的 `bundles/*`，再 profile 的 `node_modules`），读取每个组合包 `dsh.bundle.patch` 指向的 YAML，最后读取 profile 自己的 `cordis.patch.yml`；
+  - home 规则：`resolveDshMiniHome()` 按「显式参数 → `DSH_MINI_HOME` → 默认 `~/.dsh-mini`」解析 dsh-mini home（不会读写真实 DSH 的 `~/.dsh`）；`resolveProfileDir(name, home)` 校验 profile 名字并返回 `<home>/profiles/<name>`；
+  - `initProfile(dir, bundles)`：只在文件不存在时创建 `package.json`、`cordis.patch.yml`、`pnpm-workspace.yaml`，已有文件绝不覆盖；
+  - `PROFILE_TEMPLATES`：首次启动自动初始化的模板（目前只有 `web` → `@dsh-mini/dsh-base` + `@dsh-mini/dsh-web-app`）；`DEFAULT_PROFILE_BUNDLES`：`plugin` 命令初始化自定义 profile 时默认只启用 `@dsh-mini/dsh-base`；
+  - `loadProfile(profileName, rootDir, { home, userLayer })`：读取 `<home>/profiles/<名字>/package.json` 的 `dsh.profile.bundles`；首次启动 `web` 且 `package.json` 不存在时自动按模板初始化；按顺序找组合包（先仓库的 `bundles/*`，再 profile 的 `node_modules`），读取每个组合包 `dsh.bundle.patch` 指向的 YAML，最后读取 profile 自己的 `cordis.patch.yml`；
   - `resolveBundleDir` / `bundlePatchFiles` / `loadBundlePatches` / `readProfileManifest` / `writeProfileManifest` 也导出给 `pnpm dsh-mini plugin` 用来在安装后同步 `dsh.profile.bundles`；
   - 组合包缺失或补丁损坏会记到 `skippedBundles` 由启动器打印警告并跳过；profile 自己的 JSON/YAML 写错会直接抛错。
 - `src/index.ts`：重新导出 `patch.ts` 和 `profile.ts`。
@@ -31,7 +34,7 @@ pnpm --filter @dsh-mini/dsh-app-boot run build
 
 ## 依赖
 
-- Node 内置模块：`node:fs`、`node:module`、`node:path`；
+- Node 内置模块：`node:fs`、`node:module`、`node:os`、`node:path`；
 - `yaml`：解析组合包和 profile 的 `cordis.patch.yml`；
 - 不依赖任何工作区包，避免和 CLI 形成环。
 

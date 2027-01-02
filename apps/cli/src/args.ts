@@ -84,7 +84,7 @@ import { Command, CommanderError, InvalidArgumentError } from 'commander'
 /** 启动 Host：例如 `dsh-mini --profile web` 或 `dsh-mini web` */
 export interface ProfileInvocation {
   mode: 'profile'
-  /** profile 名字，例如 "web"（对应 profiles/web） */
+  /** profile 名字，例如 "web"（对应 <home>/profiles/web） */
   profile: string
   /** profile 应用自己的参数（目前 mini 的 Host 还没有自己的参数，先保留） */
   args: string[]
@@ -216,7 +216,7 @@ function configureMainProgram(
     // 声明选项：`--profile <name>` 表示选项名 --profile 且必须带一个值；
     // 支持 `--profile web` 和 `--profile=web`；值存进 options.profile。
     // 第三个参数 selectProfile 是上面定义的值处理函数，用来检查重复写法。
-    .option('--profile <name>', 'the profile under profiles/ to boot', selectProfile)
+    .option('--profile <name>', 'the profile under $DSH_MINI_HOME/profiles/ to boot', selectProfile)
 
     // 解析成功后 commander 调用这里，参数依次是：
     //   args    = .argument('[args...]') 收集到的剩余参数

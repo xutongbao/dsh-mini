@@ -44,4 +44,4 @@ pnpm --filter @dsh-mini/dsh-client-modules run build
 ## 已知限制
 
 - 依赖 Loader 已经解析好每个插件包；如果以后要支持运行时动态加载/卸载插件，需要让 `client-modules` 监听 Loader 条目变化并重新生成名单。
-- Loader 的解析基准目前是 `profiles/<名字>/package.json`（第三方插件）和 `bundles/web-app/package.json`（内置插件）；profile 目录仍在仓库里，还没有 DSH 的 `$DSH_HOME` 家目录和安装锚点解析。
+- Loader 的解析基准目前是 profile 的 `package.json`（位于 dsh-mini home 下，默认 `~/.dsh-mini/profiles/<名字>/`，可用 `DSH_MINI_HOME` 覆盖）和 `bundles/web-app/package.json`（内置插件）；内置组合包和前端资源的安装锚点解析还没改造。
