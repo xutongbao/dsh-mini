@@ -144,13 +144,13 @@ export async function runCli(options: RunCliOptions = {}): Promise<void> {
     case 'plugin':
       // 例：invocation.profile = "web"
       //     invocation.args = ["add", "./examples/third-party-panel"]
-      // runPluginCommand 会在 profiles/web 目录里执行 pnpm，返回 0 或非 0 的退出码
+      // runPluginCommand 会在 <home>/profiles/web 目录里执行 pnpm，返回 0 或非 0 的退出码
       process.exitCode = runPluginCommand(invocation.profile, invocation.args, rootDir)
       return
 
     case 'profile':
       // 例：invocation.profile = "web"、invocation.args = []
-      // runProfile 会读取 profiles/web、加载所有 Host 插件并启动 HTTP 服务
+      // runProfile 会读取 <home>/profiles/web、加载所有 Host 插件并启动 HTTP 服务
       await runProfile({ profile: invocation.profile, args: invocation.args, rootDir })
       return
   }

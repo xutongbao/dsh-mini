@@ -147,5 +147,4 @@ pnpm dsh-mini plugin --profile web remove dsh-mini-example-panel
 ## 四、还没对齐的部分
 
 - mini 的 `args.ts` 还没有 `--patch`、`--dump-config`、`--from-default-profile` 等参数（后续批次）；
-- profile 目前仍从仓库里的 `profiles/<名字>/` 读取，还没有 `~/.dsh-mini` / `DSH_MINI_HOME` 和首次运行时自动初始化模板；
 - 运行时路径解析仍假设在仓库目录内执行，发布后的安装锚点解析在后续批次改造。

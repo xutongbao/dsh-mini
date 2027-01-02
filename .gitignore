@@ -11,3 +11,6 @@ vendor/*/lib/
 
 # pnpm run pack:all 的打包输出
 dist/
+
+# 可选的仓库内 dsh-mini home（DSH_MINI_HOME=.dsh-mini 时使用）
+.dsh-mini/

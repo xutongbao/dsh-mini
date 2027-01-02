@@ -33,7 +33,7 @@
 | 第 29 批 | 包元数据与 tarball 校验 | npm 清单元数据、`files/exports`、pack 检查 | 小到中 |
 | 第 30 批 | 统一 `bin` 入口与 `--profile` 参数 | DSH `bin.ts` + `args.ts` + `profile-boot.ts` 拆分 | 中 |
 | 第 31 批 | profile 家目录、初始化模板 | DSH `resolveProfileDir` + `initProfile` + `$DSH_HOME` 模式 | 中 |
-| 第 32 批 | 安装锚点与运行时路径 | DSH 安装锚点解析、内置 bundle 依赖、前端静态资源定位 | 中到大 |
+| 第 32 批 | 安装锚点与运行时路径（含 plugin-manager 拆包） | DSH 安装锚点解析、内置 bundle 依赖、前端静态资源定位、`packages/boot/plugin-manager` 目录对齐 | 中到大 |
 | 第 33 批 | `--patch`、诊断与兼容检查 | DSH `--patch` overlay、`--dump-config`、`bundle.platforms`、原子写 | 小到中 |
 | 第 34 批 | 开发自动重启与 reconcile 边界 | nodemon 监听 profile、插件列表同步边界 | 小 |
 | 第 35 批 | 发布流程与演练 | DSH release 脚本/顺序/打包门禁 | 中 |
@@ -149,7 +149,7 @@
 - `pnpm run typecheck`、`pnpm run build`、`pnpm run dev`、`pnpm start` 通过；
 - 此时 profile 仍使用仓库内 `profiles/web`，路径改造放到下一批。
 
-**学习笔记**：`51-第30批-统一bin入口与参数解析.md`。
+**学习笔记**：`53-第30批-统一bin入口与参数解析.md`。
 
 ---
 
@@ -188,7 +188,7 @@
 - 不传 `DSH_MINI_HOME` 时使用 `~/.dsh-mini`，`~/.dsh` 不被创建或修改；
 - 已有 profile 再次启动不会被初始化覆盖。
 
-**学习笔记**：`52-第31批-profile家目录与初始化模板.md`。
+**学习笔记**：`54-第31批-profile家目录与初始化模板.md`。
 
 ---
 
@@ -211,7 +211,12 @@
    - `host-webserver` 的 `apps/web/dist/index.html`、`/assets/*` 改为按 `@dsh-mini/dsh-web-frontend` 包目录查找；
    - `/shared/store.js` 改为按 `@dsh-mini/dsh-client-ui-slots` 包目录查找，而不是 `rootDir/packages/client/ui-slots/lib`；
 4. 开发模式保留 tsx + tsconfig paths 的源码解析；生产/发布模式完全按已安装 node_modules 解析；
-5. 新增端到端验证脚本：打包 tarball → 临时工程安装 → 设置临时 `DSH_MINI_HOME` → 启动 `dsh-mini --profile web` → 检查 `/`、`/plugins/.../client.js` 和第三方插件安装流程。
+5. 新增端到端验证脚本：打包 tarball → 临时工程安装 → 设置临时 `DSH_MINI_HOME` → 启动 `dsh-mini --profile web` → 检查 `/`、`/plugins/.../client.js` 和第三方插件安装流程；
+6. 把插件安装/卸载管理逻辑拆成独立的 workspace 包，对齐 DSH 的目录结构：
+   - 新增 `packages/boot/plugin-manager/src/operations.ts`（包名 `@dsh-mini/dsh-plugin-manager`），承接现在 `apps/cli/src/plugin.ts` 里的 profile 定位、自动初始化、执行 pnpm、同步 `dsh.profile.bundles`、提示重启等逻辑；
+   - `apps/cli/src/plugin.ts` 只保留 CLI 子命令胶水：接收 `--profile` 与转发参数，调用 plugin-manager，返回退出码；
+   - `apps/cli/package.json` 增加 `@dsh-mini/dsh-plugin-manager` 依赖；根 `pnpm-workspace.yaml` 的 `packages/*/*` 会自动包含新包；
+   - 本批只拆最小可用部分，不引入 DSH 的版本兼容检查、文件锁、Git/远程安装等能力。
 
 **涉及文件**：
 
@@ -220,6 +225,7 @@
 - `vendor/cordis/src/loader.ts`
 - `packages/host/webserver/src/index.ts`
 - `apps/cli/package.json`、`bundles/web-app/package.json`
+- 新增 `packages/boot/plugin-manager/`（`src/operations.ts`、`package.json`、`README.md` 等）与 `apps/cli/src/plugin.ts` 拆分调整
 - 新增打包安装验证脚本
 
 **验收**：
@@ -227,9 +233,10 @@
 - 从干净 tarball 在临时工程安装后，不依赖 dsh-mini 仓库源码即可运行 `dsh-mini --profile web`；
 - 页面 `/`、`/assets/*`、`/shared/store.js`、`/plugins/<id>/client.js` 全部正常；
 - `pnpm dsh-mini plugin --profile web add ./examples/third-party-panel` 后在临时 home 的 profile 中生效；
+- plugin 逻辑拆分后 `add/remove` 行为与拆分前一致，`tsc` 类型检查和 `pack:all` / `verify:packs` 包含新包且通过；
 - 原有仓库内 `pnpm run dev` / `pnpm start` 仍正常。
 
-**学习笔记**：`53-第32批-安装锚点与运行时路径.md`。
+**学习笔记**：`55-第32批-安装锚点与运行时路径.md`。
 
 ---
 
@@ -260,7 +267,7 @@
 - `--dump-config` 输出与真实启动一致；
 - 平台不匹配的组合包被跳过并打印警告。
 
-**学习笔记**：`54-第33批-patch覆盖与兼容检查.md`。
+**学习笔记**：`56-第33批-patch覆盖与兼容检查.md`。
 
 ---
 
@@ -285,7 +292,7 @@
 - `dsh-mini plugin add/remove` 后无需重跑整个 `pnpm run dev`；
 - 生产模式 `dsh-mini --profile web` 仍不自动重载。
 
-**学习笔记**：`55-第34批-开发自动重启与reconcile边界.md`。
+**学习笔记**：`57-第34批-开发自动重启与reconcile边界.md`。
 
 ---
 
@@ -318,7 +325,7 @@
 - `npm publish --dry-run` 只做演练，不真正上传；
 - 文档完整说明发布顺序、命令、失败排查。
 
-**学习笔记**：`56-第35批-发布流程与演练.md`。
+**学习笔记**：`58-第35批-发布流程与演练.md`。
 
 ---
 

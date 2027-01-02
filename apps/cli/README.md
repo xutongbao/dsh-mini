@@ -4,16 +4,16 @@ Host 进程的启动入口：读取 YAML 补丁得到最终插件行，再用迷
 
 ## 职责
 
-1. 读取 `profiles/web/package.json` 的 `dsh.profile.bundles`，按顺序加载各组合包的 `cordis.patch.yml`（`@dsh-mini/dsh-base` → `@dsh-mini/dsh-web-app` → 已安装的第三方组合包），再应用 `profiles/web/cordis.patch.yml` 用户层（`insert` 插入行、按 `id` 覆盖配置、`disabled` 禁用）；
+1. 从 dsh-mini home（`DSH_MINI_HOME` 或默认 `~/.dsh-mini`）下的 `profiles/<名字>/` 读取 `package.json` 的 `dsh.profile.bundles`，按顺序加载各组合包的 `cordis.patch.yml`（`@dsh-mini/dsh-base` → `@dsh-mini/dsh-web-app` → 已安装的第三方组合包），再应用 profile 自己的 `cordis.patch.yml` 用户层（`insert` 插入行、按 `id` 覆盖配置、`disabled` 禁用）；首次启动 `web` 时如果 profile 不存在，会按模板自动初始化；
 2. 通过工作区包 `@dsh-mini/dsh-app-boot` 使用迷你补丁算法（`packages/boot/app-boot/src/patch.ts`）和 profile 加载器（`packages/boot/app-boot/src/profile.ts`）；
 3. 创建 `ctx` 和迷你 Loader（`createLoader`，来自 `@dsh-mini/cordis/loader`）：
-   - 解析基准 `baseUrls` 为 `[profiles/web/package.json, bundles/web-app/package.json]`：先找 profile `node_modules` 里安装的第三方包，再找 `bundles/web-app` 依赖的仓库内置插件；
+   - 解析基准 `baseUrls` 为 `[profile 的 package.json, bundles/web-app/package.json]`：先找 profile `node_modules` 里安装的第三方包，再找 `bundles/web-app` 依赖的仓库内置插件；
    - 提供 `loader` 服务，再 `await loader.load(rows)` 按包名加载每个插件包；
    - Host 插件执行自己的 Host 半边；只有浏览器半边的插件加载空的 Host 入口（`apply` 什么也不做）。
 4. `client-modules` 从 `loader.entries()` 读取已加载插件和 `package.json`，生成浏览器名单交给 `host-webserver`。
 5. 提供统一命令行入口（对应 DSH 的 `apps/cli/src/bin.ts` + `args.ts` + `profile-boot.ts`）：
    - `dsh-mini --profile web` / `dsh-mini web`：启动 Host；
-   - `dsh-mini plugin --profile web add/remove ...`：在 `profiles/web/` 目录里调用 pnpm，并同步 `dsh.profile.bundles`。
+   - `dsh-mini plugin --profile web add/remove ...`：在 profile 目录（默认 `~/.dsh-mini/profiles/web/`）里调用 pnpm，并同步 `dsh.profile.bundles`；新 profile 会先按模板初始化。
 
 ## 源码文件
 
@@ -56,7 +56,6 @@ pnpm --filter @dsh-mini/dsh run build
 
 ## 已知限制
 
-- profile 仍固定从仓库里的 `profiles/<名字>/` 读取，还没有 `~/.dsh-mini` 家目录、`DSH_MINI_HOME` 和首次运行自动初始化模板（后续批次实现）；
 - 还没有 `--patch` 额外补丁文件、`--dump-config` 等启动参数；
 - 还没有改造运行时路径解析，发布后的包暂时仍按仓库目录假设寻找内置 bundle 和前端资源；
 - 安装/卸载第三方插件后需要重启 Host，运行中不会自动重读 profile；

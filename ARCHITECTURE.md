@@ -39,13 +39,13 @@ pnpm run dev（开发模式）
   └─ ① 启动：用 tsx 直接运行源码 apps/cli/src/bin.ts web
                 （tsx 查 tsconfig.base.json 的 paths，把包名映射到各包 src 目录并直接加载 src/index.ts）
                          │
-        profiles/web/package.json 的 dsh.profile.bundles
+        <home>/profiles/web/package.json 的 dsh.profile.bundles
           → 各组合包的 cordis.patch.yml（@dsh-mini/dsh-base、@dsh-mini/dsh-web-app、第三方 bundle）
-          → profiles/web/cordis.patch.yml 用户层
+          → <home>/profiles/web/cordis.patch.yml 用户层
                          │  按层叠加成最终插件行
                          ▼
        Host 的迷你 Loader 按包名加载所有插件（浏览器插件的 Host 入口是空的 apply）
-       解析基准：profiles/web/package.json（第三方）→ bundles/web-app/package.json（内置）
+       解析基准：<home>/profiles/web/package.json（第三方）→ bundles/web-app/package.json（内置）
        并从模块位置向上找到 package.json，记录到 loader.entries()
                          │
         client-modules 遍历 loader.entries()，筛选带 dsh.client 的插件
@@ -70,6 +70,8 @@ pnpm run dev（开发模式）
                   ├─ renderSlot('sidebar') ──→ 导航栏（读 sidebar.panellist）
                   └─ renderSlot('main', { entryKey: 当前面板 id })
 ```
+
+图中 `<home>` 是 dsh-mini home：设置了 `DSH_MINI_HOME` 时就是它，否则默认 `~/.dsh-mini`。首次启动 `web` 且 profile 不存在时，会自动按模板创建三个配置文件。
 
 构建时，根 `tsdown.config.ts` 用 tsdown 的 workspace 模式一次驱动所有包，进入每个包读取它自己的 `tsdown.config.ts`；`build:host` 和 `build:plugins` 分别通过 `--env.DSH_BUILD_FACE host` / `client` 让各包只构建 Host 半边或浏览器半边（和 DSH 的做法一致，详见 [doc/38-第25批-根tsdown配置改用workspace模式.md](doc/38-第25批-根tsdown配置改用workspace模式.md)）。
 
@@ -99,15 +101,15 @@ pnpm run dev（开发模式）
 
 三层补丁来自 profile 的清单和每个组合包自己的声明：
 
-1. `profiles/web/package.json` 的 `dsh.profile.bundles` 按顺序列出组合包：
+1. `<home>/profiles/web/package.json` 的 `dsh.profile.bundles` 按顺序列出组合包：
    - `@dsh-mini/dsh-base` → `bundles/base/cordis.patch.yml`：基础插件行和默认配置；
    - `@dsh-mini/dsh-web-app` → `bundles/web-app/cordis.patch.yml`：覆盖配置并插入 Web 专属插件；
    - 通过 `pnpm dsh-mini plugin --profile web add <包>` 安装的第三方组合包 → 它自己 `dsh.bundle.patch` 指向的 YAML；
-2. `profiles/web/cordis.patch.yml`：用户层，最后应用，优先级最高，可以覆盖配置或 `disabled: true` 禁用插件。
+2. `<home>/profiles/web/cordis.patch.yml`：用户层，最后应用，优先级最高，可以覆盖配置或 `disabled: true` 禁用插件。
 
 补丁支持 `insert` 追加行和按 `id` 覆盖字段。注意 `config` 是**整块替换**，补丁里要把需要的字段写全。
 
-`packages/boot/app-boot/src/profile.ts` 的 `loadProfile` 负责读取 profile 清单、解析各组合包的补丁文件；`apps/cli/src/profile-boot.ts` 再把它们交给 `applyPatches`（`packages/boot/app-boot/src/patch.ts`）叠加。
+`packages/boot/app-boot/src/profile.ts` 的 `resolveDshMiniHome` / `resolveProfileDir` / `initProfile` / `loadProfile` 负责解析 home、首次初始化 profile、读取 profile 清单和解析各组合包的补丁文件；`apps/cli/src/profile-boot.ts` 再把它们交给 `applyPatches`（`packages/boot/app-boot/src/patch.ts`）叠加。
 
 #### 安装第三方插件
 
@@ -116,7 +118,7 @@ pnpm dsh-mini plugin --profile web add <包名或本地目录>
 pnpm dsh-mini plugin --profile web remove <包名>
 ```
 
-`apps/cli/src/plugin.ts` 在 `profiles/web/` 目录里调用 pnpm，并对照安装前后的 `dependencies` 更新 `dsh.profile.bundles`：声明了 `dsh.bundle.patch` 的新依赖会自动加入，被移除的依赖会从 bundles 里删掉。仓库里的 `examples/third-party-panel/` 是一个可直接安装的示例组合包。安装/卸载后需要重启 Host。
+`apps/cli/src/plugin.ts` 在 profile 目录（默认 `~/.dsh-mini/profiles/web/`）里调用 pnpm，并对照安装前后的 `dependencies` 更新 `dsh.profile.bundles`：声明了 `dsh.bundle.patch` 的新依赖会自动加入，被移除的依赖会从 bundles 里删掉。仓库里的 `examples/third-party-panel/` 是一个可直接安装的示例组合包。安装/卸载后需要重启 Host。
 
 ### 2. 一个插件有「两半」
 
@@ -179,7 +181,7 @@ await loader.load(rows)
 
 1. **解析并 import 所有启用的插件行**
    - 源码模式（`pnpm run dev` 用 tsx 运行）：先尝试 `import.meta.resolve(包名)`，通过 `tsconfig.base.json` 的 `paths`（根 `tsconfig.json` 通过 `extends` 继承）解析到各包 `src/index.ts`；
-   - 产物模式（`pnpm start` 用 Node 运行），以及源码模式里没有命中 `paths` 的第三方插件：按顺序用 `createRequire(baseUrl).resolve(包名)` 从 `baseUrls` 的 `node_modules` 解析到各包 `lib/index.js`（`profiles/web/package.json` 对应第三方安装的包，`bundles/web-app/package.json` 对应内置插件的依赖）；
+   - 产物模式（`pnpm start` 用 Node 运行），以及源码模式里没有命中 `paths` 的第三方插件：按顺序用 `createRequire(baseUrl).resolve(包名)` 从 `baseUrls` 的 `node_modules` 解析到各包 `lib/index.js`（profile 的 `package.json` 对应第三方安装的包，`bundles/web-app/package.json` 对应内置插件的依赖）；
    - 从实际加载的模块文件向上找最近的 `package.json`，并校验 `name` 等于包名（对应 DSH 的 `nearestPackage`），把 `baseUrl`、`packageDir` 和 `packageJson` 记进 `loader.entries()`。
 2. **按 YAML 顺序调用 `ctx.plugin()` 启动插件**
 
@@ -192,7 +194,7 @@ await loader.load(rows)
 | | 普通 SPA | dsh-mini（和 DSH） |
 | --- | --- | --- |
 | 模块什么时候解析 | Vite 在**构建时**解析 `import`，打成一个/几个 JS 文件 | Host 在**运行时**由迷你 Loader 按插件行里的包名解析 |
-| 包从哪里来 | `pnpm add` 从 npm registry 下载到 `node_modules` | 内置 `@dsh-mini/*` 包用 pnpm workspace 的 `"workspace:*"` 在 `node_modules` 建链接，指向本仓库的 `packages/...`；第三方插件用 `pnpm dsh-mini plugin --profile web add` 装进 `profiles/web/node_modules`（和 DSH 安装到 profile 的方式一致） |
+| 包从哪里来 | `pnpm add` 从 npm registry 下载到 `node_modules` | 内置 `@dsh-mini/*` 包用 pnpm workspace 的 `"workspace:*"` 在 `node_modules` 建链接，指向本仓库的 `packages/...`；第三方插件用 `pnpm dsh-mini plugin --profile web add` 装进 profile 的 `node_modules`（默认 `~/.dsh-mini/profiles/web/node_modules`，和 DSH 安装到 profile 的方式一致） |
 | 浏览器加载什么 | `dist/assets/index-xxx.js` 一个打包文件 | `boot.ts` 按 `window.__DSH_BOOT__` 的 URL 逐个请求 `/plugins/<id>/client.js`，Host 从 workspace 插件包的 `lib/client.js` 读取返回 |
 
 所以「只在 workspace 内部按包名解析」说的是内置插件：从 `bundles/web-app/package.json`（或开发模式的 `tsconfig.base.json` `paths`）找到的 `@dsh-mini/*` 都是本仓库内的包，没有经过 npm registry；第三方插件则从 profile 的 `node_modules` 解析。浏览器端只认 `/plugins/<id>/client.js` 这样的 URL，根本不认识 npm 包名。
@@ -280,17 +282,17 @@ A：没有 URL 路由。主区域切换就是 `layout` 的当前面板 id 变化
 A：插件是「按名单开业」的：加一行 YAML 就多一个插件，删一行就少一个，宿主代码不用改。Loader 按包名加载插件，浏览器端再按名单动态 import `client.js`。
 
 **Q：「只在 workspace 内部按包名解析」是什么意思？**
-A：普通 SPA 用相对路径或 npm 包名写 `import`，由 Vite 在构建时处理；dsh-mini 是 Host 运行时由 Loader 按 YAML 里的包名找模块。内置的 `@dsh-mini/*` 没有发给 npm，而是靠 pnpm workspace 的 `"workspace:*"` 在 `bundles/web-app/node_modules` 建链接（开发模式则用 `tsconfig.base.json` 的 `paths` 直接指向 `src/index.ts`）；第三方插件则通过 `pnpm dsh-mini plugin --profile web add` 安装到 `profiles/web/node_modules`。详见 [README.md](README.md) 的「新手对照」和「安装第三方插件」。
+A：普通 SPA 用相对路径或 npm 包名写 `import`，由 Vite 在构建时处理；dsh-mini 是 Host 运行时由 Loader 按 YAML 里的包名找模块。内置的 `@dsh-mini/*` 没有发给 npm，而是靠 pnpm workspace 的 `"workspace:*"` 在 `bundles/web-app/node_modules` 建链接（开发模式则用 `tsconfig.base.json` 的 `paths` 直接指向 `src/index.ts`）；第三方插件则通过 `pnpm dsh-mini plugin --profile web add` 安装到 profile 的 `node_modules`。详见 [README.md](README.md) 的「新手对照」和「安装第三方插件」。
 
 **Q：为什么改完代码刷新就能看到？**
 A：`host-webserver` 每次都从磁盘读 `exports["./client"]` 指向的文件和静态资源，而且响应带 `cache-control: no-store`。用 `pnpm run dev` 时 tsdown / Vite 会自动重建，`client-hmr` 再通过 SSE 通知浏览器；Host 源码改动由 nodemon 自动重启。
 
 **Q：开发模式和生产模式加载插件的区别？**
-A：开发模式用 tsx 运行源码，内置包通过 `tsconfig.base.json` 的 `paths` 解析到 `src/index.ts`；第三方包不在 `paths` 里，会回退到从 `profiles/web/package.json` 按 `node_modules` 解析它构建好的 `lib/index.js`。生产模式不经过 tsx，直接按 `node_modules` 从 `profiles/web/package.json`、`bundles/web-app/package.json` 解析到各包 `lib/index.js`。两者都通过模块文件位置向上找 `package.json`。
+A：开发模式用 tsx 运行源码，内置包通过 `tsconfig.base.json` 的 `paths` 解析到 `src/index.ts`；第三方包不在 `paths` 里，会回退到从 profile 的 `package.json` 按 `node_modules` 解析它构建好的 `lib/index.js`。生产模式不经过 tsx，直接按 `node_modules` 从 profile 的 `package.json`、`bundles/web-app/package.json` 解析到各包 `lib/index.js`。两者都通过模块文件位置向上找 `package.json`。
 
 ## 动手验证
 
-- 在 `profiles/web/cordis.patch.yml` 中取消注释 `disabled: true`，重启 `pnpm start`，看侧边栏少一个入口；
+- 在 `~/.dsh-mini/profiles/web/cordis.patch.yml`（或 `DSH_MINI_HOME` 指定的 profile）中取消注释 `disabled: true`，重启 `pnpm start`，看侧边栏少一个入口；
 - 打开页面左侧「插件」页，停用 `ui-demo-a-panel`，Console 会按相反顺序打印 `ctx.effect` 的清理过程；再启用会重新注册；
 - 查看页面源码里的 `window.__DSH_BOOT__`，在 Network 里观察 `/plugins/<id>/client.js` 的加载顺序；
 - 新增自己的插件步骤见 README 的[新增一个插件](README.md#新增一个插件)。

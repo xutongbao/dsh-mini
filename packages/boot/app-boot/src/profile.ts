@@ -2,13 +2,21 @@
  * 精简版 profile 加载器（对应 DSH packages/boot/app-boot/src/profile.ts）。
  *
  * ── 先理解 profile 是什么 ───────────────────────────────────────────────
- * profile 是用户的一套启动配置目录，mini 把它放在仓库里的 profiles/<名字>/，
- * 例如 profiles/web/。目录里有：
+ * profile 是用户的一套启动配置目录。mini 默认把它放在用户目录下的
+ * ~/.dsh-mini/profiles/<名字>/（Windows 例如 C:\Users\86136\.dsh-mini\profiles\web\），
+ * 也可以用环境变量 DSH_MINI_HOME 指定另一个 home 目录（测试时常用临时目录）。
+ * 这对应真实 DSH 的 $DSH_HOME/profiles/<名字>/；mini 绝不会读写真实 DSH 的 ~/.dsh。
  *
- *   profiles/web/
+ *   ~/.dsh-mini/profiles/web/
  *   ├── package.json          # dsh.profile.bundles 列出启用了哪些组合包，dependencies 放额外安装的第三方包
  *   ├── cordis.patch.yml      # 用户自己的补丁层，最后应用，优先级最高
+ *   ├── pnpm-workspace.yaml   # 让 profile 成为独立 pnpm 项目的设置（安装第三方插件时用）
  *   └── node_modules/         # 执行 pnpm dsh-mini plugin ... add 后，第三方包安装到这里
+ *
+ * 第一次启动 web profile 时，如果目录里还没有 package.json，会自动按模板初始化三个文件：
+ *   package.json（bundles 为 @dsh-mini/dsh-base、@dsh-mini/dsh-web-app）、
+ *   空的 cordis.patch.yml 和 pnpm-workspace.yaml。
+ * 已有文件永远不会被覆盖；其他名字的 profile 用 `dsh-mini plugin --profile <名字> add <包>` 初始化。
  *
  * package.json 里的 dsh.profile.bundles 是一个包名数组，按顺序排列，例如：
  *
@@ -24,7 +32,7 @@
  * ── 启动时怎么把补丁叠起来 ─────────────────────────────────────────────
  *   profile 的 bundles 列表顺序
  *     → 每个 bundle 的 dsh.bundle.patch 文件
- *     → profiles/<名字>/cordis.patch.yml（用户层，最后应用）
+ *     → <home>/profiles/<名字>/cordis.patch.yml（用户层，最后应用）
  *     → profile-boot.ts 把它们交给 applyPatches 得到最终插件行
  *
  * ── 组合包去哪里找？ ────────────────────────────────────────────────────
@@ -33,14 +41,24 @@
  *   2. 找不到再从 profile 的 node_modules 解析（第三方安装的 bundle 在这里）。
  */
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { basename, join } from 'node:path'
+import { homedir } from 'node:os'
+import { basename, join, resolve } from 'node:path'
 import YAML from 'yaml'
 import type { Patch } from './patch.ts'
 
 /** profile 目录里的用户补丁文件名（和 DSH 一致） */
 export const PROFILE_PATCH_FILENAME = 'cordis.patch.yml'
+
+/** home 目录下存放所有 profile 的子目录名 */
+export const PROFILES_DIR = 'profiles'
+
+/** 环境变量：覆盖默认的 ~/.dsh-mini home 目录 */
+export const DSH_MINI_HOME_ENV = 'DSH_MINI_HOME'
+
+/** 默认用户目录名：~/.dsh-mini（故意不同于真实 DSH 的 .dsh） */
+export const DSH_MINI_HOME_DIR_NAME = '.dsh-mini'
 
 /** profile 的 package.json 里会用到的字段 */
 export interface ProfileManifest {
@@ -87,7 +105,7 @@ export interface SkippedBundle {
 export interface Profile {
   /** profile 名字（目录名），例如 web */
   name: string
-  /** profile 目录的绝对路径，例如 D:\source\dsh-mini\profiles\web */
+  /** profile 目录的绝对路径，例如 C:\Users\86136\.dsh-mini\profiles\web */
   dir: string
   /** 按 dsh.profile.bundles 顺序加载成功的组合包层 */
   layers: ProfileLayer[]
@@ -97,6 +115,163 @@ export interface Profile {
   patches: Patch[]
   /** 被跳过的组合包及原因 */
   skippedBundles: SkippedBundle[]
+}
+
+/** 一个内置 profile 模板：首次使用该 profile 时，写入 package.json 的 dsh.profile.bundles */
+export interface ProfileTemplate {
+  readonly bundles: readonly string[]
+}
+
+/**
+ * 首次打开时自动初始化的内置 profile 模板（对齐 DSH 的 PROFILE_TEMPLATES）。
+ * mini 目前只有 web 一个模板；未来如果支持更多 profile（如 headless），在这里增加。
+ */
+export const PROFILE_TEMPLATES: Readonly<Record<string, ProfileTemplate>> = {
+  web: {
+    bundles: ['@dsh-mini/dsh-base', '@dsh-mini/dsh-web-app'],
+  },
+}
+
+/**
+ * 用 plugin 命令初始化没有内置模板的自定义 profile 时，默认启用的组合包
+ * （对应 DSH 的 DEFAULT_PROFILE_BUNDLES）：只有最基础的 @dsh-mini/dsh-base。
+ */
+export const DEFAULT_PROFILE_BUNDLES: readonly string[] = ['@dsh-mini/dsh-base']
+
+/**
+ * 把路径开头的 ~ 展开成当前操作系统用户目录。
+ * 例："~" / "~/foo" / "~\\foo" → join(homedir(), ...)；其他路径原样返回。
+ */
+function expandHomePath(path: string): string {
+  if (path === '~') return homedir()
+  if (path.startsWith('~/') || path.startsWith('~\\')) return join(homedir(), path.slice(2))
+  return path
+}
+
+/**
+ * 解析 dsh-mini 的 home 目录：所有 profile 都放在 <home>/profiles/<名字>/ 下。
+ *
+ * 优先级和 DSH 的 resolveDshHome 一致（只是名字换成了 mini 专用）：
+ *   1. 调用方显式传入的 configured（最高优先级，测试或嵌入调用时用）；
+ *   2. 环境变量 DSH_MINI_HOME（空白字符串当作没设置）；
+ *   3. 默认 ~/.dsh-mini（Windows 是 C:\Users\<用户>\.dsh-mini）。
+ *
+ * 返回值会用 resolve() 规范成绝对路径，并支持 ~ / ~/xxx / ~\xxx 写法。
+ * 注意：这里只计算路径，不会创建目录；也绝不会解析到真实 DSH 的 ~/.dsh。
+ *
+ * 真实示例（JSON 形式表达“调用参数 → 返回值”）：
+ *   调用 { "configured": undefined, "env": {} }
+ *     → "C:\\Users\\86136\\.dsh-mini"
+ *   调用 { "configured": undefined, "env": { "DSH_MINI_HOME": "D:\\tmp\\dsh-mini-home" } }
+ *     → "D:\\tmp\\dsh-mini-home"
+ *   调用 { "configured": "D:\\another-home", "env": { "DSH_MINI_HOME": "D:\\tmp\\dsh-mini-home" } }
+ *     → "D:\\another-home"（configured 优先于环境变量）
+ */
+export function resolveDshMiniHome(
+  configured?: string,
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const fromEnv = env[DSH_MINI_HOME_ENV]
+  // 环境变量为空或全是空格时当作没设置，避免 home 被解析成当前目录
+  const envValue = fromEnv !== undefined && fromEnv.trim().length > 0 ? fromEnv : undefined
+  const selected = configured ?? envValue ?? join(homedir(), DSH_MINI_HOME_DIR_NAME)
+  return resolve(expandHomePath(selected))
+}
+
+/**
+ * 把 profile 名字解析成绝对目录：<home>/profiles/<name>。
+ *
+ * 和 DSH 的 resolveProfileDir 一样，先校验名字，防止路径跳出 profiles 目录：
+ *   - 不能是空字符串；
+ *   - 不能包含 / 或 \；
+ *   - 不能是 "."、".."、"node_modules"。
+ * 注意：只返回路径，不检查目录是否存在，也不创建目录。
+ *
+ * 真实示例：
+ *   resolveProfileDir("web", "C:\\Users\\86136\\.dsh-mini")
+ *     → "C:\\Users\\86136\\.dsh-mini\\profiles\\web"
+ *   resolveProfileDir("../etc", "C:\\Users\\86136\\.dsh-mini")
+ *     → 抛错：dsh-mini: invalid profile name "../etc"
+ *   resolveProfileDir("web")  // 不传 home 时用 resolveDshMiniHome()
+ *     → 根据 DSH_MINI_HOME 或默认 ~/.dsh-mini 计算
+ */
+export function resolveProfileDir(name: string, home: string = resolveDshMiniHome()): string {
+  if (
+    name === ''
+    || name.includes('/')
+    || name.includes('\\')
+    || name === '.'
+    || name === '..'
+    || name === 'node_modules'
+  ) {
+    throw new Error(`dsh-mini: invalid profile name ${JSON.stringify(name)}`)
+  }
+  return join(home, PROFILES_DIR, name)
+}
+
+/** 新初始化 profile 时写入的 cordis.patch.yml 模板：空的 YAML 数组 */
+const PROFILE_PATCH_TEMPLATE = `# 这个 profile 的用户补丁层（在组合包补丁之后应用，优先级最高）。
+# 顶层必须是 YAML 数组，可以写按 id 覆盖配置、disabled 禁用或 insert 插入插件行。
+[]
+`
+
+/** 新初始化 profile 时写入的 pnpm-workspace.yaml 模板（和 DSH 的 profile 设置一致） */
+const PROFILE_PNPM_WORKSPACE_TEMPLATE = `# profile 是一个独立的小 pnpm 项目：
+# 执行 pnpm dsh-mini plugin --profile <名字> add <包> 时，pnpm 会把包装进本目录的 node_modules。
+packages:
+  - .
+
+nodeLinker: hoisted
+autoInstallPeers: false
+`
+
+/**
+ * 初始化一个 profile 目录（对应 DSH 的 initProfile）：只创建缺失的文件，已有文件绝不覆盖。
+ *
+ * 会在 dir 下补齐三个文件：
+ *   1. package.json：
+ *        {
+ *          "name": "dsh-profile-<目录名>",
+ *          "private": true,
+ *          "dependencies": {},
+ *          "dsh": { "profile": { "bundles": [初始组合包列表] } }
+ *        }
+ *   2. cordis.patch.yml：空的用户补丁层（[]）；
+ *   3. pnpm-workspace.yaml：packages: [.] + nodeLinker: hoisted + autoInstallPeers: false，
+ *      让 pnpm 把 profile 当作独立项目，不会误用仓库根目录的 workspace。
+ *
+ * 因为每个文件都先检查 existsSync 再写，重复调用是安全的：
+ * 已经初始化过的 profile 不会被重置，用户改过的内容不会被覆盖。
+ *
+ * 参数示例：
+ *   dir     = "C:\\Users\\86136\\.dsh-mini\\profiles\\web"
+ *   bundles = ["@dsh-mini/dsh-base", "@dsh-mini/dsh-web-app"]
+ * 执行后新增：
+ *   C:\Users\86136\.dsh-mini\profiles\web\package.json
+ *   C:\Users\86136\.dsh-mini\profiles\web\cordis.patch.yml
+ *   C:\Users\86136\.dsh-mini\profiles\web\pnpm-workspace.yaml
+ */
+export function initProfile(dir: string, bundles: readonly string[]): void {
+  // recursive: true 表示父目录不存在时一起创建，例如 profiles/ 还不存在也能创建
+  mkdirSync(dir, { recursive: true })
+
+  const manifestPath = join(dir, 'package.json')
+  if (!existsSync(manifestPath)) {
+    const manifest: ProfileManifest & { private: boolean } = {
+      name: `dsh-profile-${basename(dir)}`,
+      private: true,
+      dependencies: {},
+      dsh: { profile: { bundles: [...bundles] } },
+    }
+    // 两空格缩进 + 结尾换行，和 writeProfileManifest、DSH 保持一致
+    writeFileSync(manifestPath, JSON.stringify(manifest, undefined, 2) + '\n')
+  }
+
+  const patchPath = join(dir, PROFILE_PATCH_FILENAME)
+  if (!existsSync(patchPath)) writeFileSync(patchPath, PROFILE_PATCH_TEMPLATE)
+
+  const workspacePath = join(dir, 'pnpm-workspace.yaml')
+  if (!existsSync(workspacePath)) writeFileSync(workspacePath, PROFILE_PNPM_WORKSPACE_TEMPLATE)
 }
 
 /** 读取一个目录里的 package.json（profile 目录或组合包目录都能用） */
@@ -223,22 +398,34 @@ export function resolveBundleDir(packageName: string, rootDir: string, profileDi
 }
 
 /**
- * 加载一个 profile：读取 package.json → 按 dsh.profile.bundles 顺序加载组合包补丁 →
- * 最后加载 profile 自己的 cordis.patch.yml。
+ * loadProfile 的选项。
+ */
+export interface LoadProfileOptions {
+  /** false 时跳过用户层 cordis.patch.yml（patches 返回空数组），默认 true */
+  userLayer?: boolean
+  /** 指定 dsh-mini home 目录；不传时依次用 DSH_MINI_HOME、默认 ~/.dsh-mini */
+  home?: string
+}
+
+/**
+ * 加载一个 profile：定位 <home>/profiles/<名字>/ → 首次缺失时按模板自动初始化 →
+ * 读取 package.json → 按 dsh.profile.bundles 顺序加载组合包补丁 → 最后加载用户层 cordis.patch.yml。
  *
  * 这里的「加载」只负责把配置文件读出来、解析成 JS 对象，还没有把补丁应用成最终插件行；
  * 应用补丁是下一步 profile-boot.ts 里调用 applyPatches() 的事。
  *
  * 参数说明：
- * @param profileName - profile 名字，对应 profiles/ 下的目录名，例如 "web"。
- * @param rootDir - 仓库根目录，例如 "D:\\source\\dsh-mini"。
- *   profile 目录就是 join(rootDir, 'profiles', profileName)。
- * @param options - 可选开关，默认 {}（即 userLayer 为 true，会加载用户层）。
- *   - userLayer: true  → 读取 profiles/<名字>/cordis.patch.yml（默认行为）；
+ * @param profileName - profile 名字（home/profiles 下的目录名），例如 "web"。
+ * @param rootDir - dsh-mini 仓库根目录，例如 "D:\\source\\dsh-mini"。
+ *   目前仍用它在仓库内置的 bundles/ 里找组合包（以及后续解析内置插件依赖）；
+ *   profile 目录本身已经不在 rootDir 下，而是位于 home 目录里。
+ * @param options - 可选配置，默认 {}：
+ *   - home：指定 dsh-mini home 目录；不传时依次取 process.env.DSH_MINI_HOME、默认 ~/.dsh-mini；
+ *   - userLayer: true  → 读取 <profile目录>/cordis.patch.yml（默认行为）；
  *   - userLayer: false → 不读取用户层，patches 返回空数组（只保留各组合包的层）。
  * @returns Profile 对象：
  *   - name：profile 名字（目录名的最后一段，通常是 profileName）；
- *   - dir：profile 目录绝对路径；
+ *   - dir：profile 目录绝对路径（<home>/profiles/<名字>）；
  *   - layers：按 dsh.profile.bundles 顺序加载成功的组合包层，每层包含包名、目录、补丁文件路径和解析出的补丁；
  *   - patchPath：用户层补丁文件绝对路径（即使文件不存在也会返回这个路径）；
  *   - patches：用户层补丁内容；文件不存在或 userLayer=false 时是空数组；
@@ -249,35 +436,45 @@ export function resolveBundleDir(packageName: string, rootDir: string, profileDi
  * {
  *   "profileName": "web",
  *   "rootDir": "D:\\source\\dsh-mini",
- *   "options": { "userLayer": true }
+ *   "options": {
+ *     "home": "D:\\tmp\\dsh-mini-home",
+ *     "userLayer": true
+ *   }
  * }
  * ```
- * 对应调用时，函数会去读：
- *   D:\source\dsh-mini\profiles\web\package.json
- *   D:\source\dsh-mini\profiles\web\cordis.patch.yml
+ * 如果 options.home 不传，home 会按这个优先级解析（见 resolveDshMiniHome）：
+ *   1. 环境变量 DSH_MINI_HOME（例如 DSH_MINI_HOME=D:\tmp\dsh-mini-home）；
+ *   2. 默认 ~/.dsh-mini（Windows 例如 C:\Users\86136\.dsh-mini）。
+ * 对应示例调用会去读：
+ *   D:\tmp\dsh-mini-home\profiles\web\package.json
+ *   D:\tmp\dsh-mini-home\profiles\web\cordis.patch.yml
  *
- * 实际读取的 profiles/web/package.json（本仓库真实内容）：
+ * 首次运行自动初始化：
+ *   如果 <home>/profiles/web/package.json 不存在，loadProfile 会按 PROFILE_TEMPLATES.web 调用 initProfile()，
+ *   自动生成 package.json / cordis.patch.yml / pnpm-workspace.yaml；
+ *   之后每次启动都只读取已有文件，不会覆盖用户修改过的内容。
+ *   自动生成的 package.json（真实示例）：
  * ```json
  * {
  *   "name": "dsh-profile-web",
  *   "private": true,
+ *   "dependencies": {},
  *   "dsh": {
  *     "profile": {
  *       "bundles": [
  *         "@dsh-mini/dsh-base",
- *         "@dsh-mini/dsh-web-app",
- *         "dsh-mini-example-panel"
+ *         "@dsh-mini/dsh-web-app"
  *       ]
  *     }
- *   },
- *   "dependencies": {
- *     "dsh-mini-example-panel": "link:D:/source/dsh-mini/examples/third-party-panel"
  *   }
  * }
  * ```
+ * 其它没有内置模板的 profile（例如 demo）不会自动初始化，会抛错并提示先运行：
+ *   pnpm dsh-mini plugin --profile demo add <包名>
+ *
  * 其中 dsh.profile.bundles 里的每个包名（组合包）会去两个地方找目录：
  *   1. 先找仓库内置的 bundles/ 目录（按各子目录 package.json 的 name 匹配）；
- *   2. 找不到再从 profiles/web/node_modules 按 Node 规则找（第三方安装的组合包在这里）。
+ *   2. 找不到再从 <profile目录>/node_modules 按 Node 规则找（第三方安装的组合包在这里）。
  * 组合包自己的 package.json 必须声明 dsh.bundle.patch，例如 bundles/base/package.json：
  * ```json
  * {
@@ -293,11 +490,11 @@ export function resolveBundleDir(packageName: string, rootDir: string, profileDi
  * patch 也可以是数组：{ "dsh": { "bundle": { "patch": ["./a.yml", "./b.yml"] } } }，
  * 表示按顺序读取并拼接多个补丁文件。
  *
- * 返回值真实示例（JSON，完整内容是三个组合包层 + 用户层；下面是本仓库 profiles/web 的实际加载结果）：
+ * 返回值真实示例（JSON，首次运行自动初始化后的完整结果：两个内置组合包层 + 空用户层）：
  * ```json
  * {
  *   "name": "web",
- *   "dir": "D:\\source\\dsh-mini\\profiles\\web",
+ *   "dir": "D:\\tmp\\dsh-mini-home\\profiles\\web",
  *   "layers": [
  *     {
  *       "packageName": "@dsh-mini/dsh-base",
@@ -379,49 +576,50 @@ export function resolveBundleDir(packageName: string, rootDir: string, profileDi
  *           ]
  *         }
  *       ]
- *     },
- *     {
- *       "packageName": "dsh-mini-example-panel",
- *       "packageDir": "D:\\source\\dsh-mini\\profiles\\web\\node_modules\\dsh-mini-example-panel",
- *       "patchPaths": [
- *         "D:\\source\\dsh-mini\\profiles\\web\\node_modules\\dsh-mini-example-panel\\cordis.patch.yml"
- *       ],
- *       "patches": [
- *         {
- *           "insert": [
- *             {
- *               "id": "third-party-panel",
- *               "name": "dsh-mini-example-panel"
- *             }
- *           ]
- *         }
- *       ]
  *     }
  *   ],
- *   "patchPath": "D:\\source\\dsh-mini\\profiles\\web\\cordis.patch.yml",
+ *   "patchPath": "D:\\tmp\\dsh-mini-home\\profiles\\web\\cordis.patch.yml",
  *   "patches": [],
  *   "skippedBundles": []
  * }
  * ```
+ * 如果之后用 plugin 命令安装第三方组合包（例如 dsh-mini-example-panel），layers 末尾会再多一层，
+ * 其 packageDir/patchPaths 指向 <home>/profiles/web/node_modules/<包名>/...。
  *
  * 出错时的处理规则：
- *   - profile 目录不存在、package.json 不是合法 JSON、dsh.profile.bundles 不是字符串数组、
- *     用户层 cordis.patch.yml 写错 → 直接抛错（启动配置本身有问题，尽早暴露）；
+ *   - profile 名字不合法、自定义 profile 不存在、package.json 不是合法 JSON、
+ *     dsh.profile.bundles 不是字符串数组、用户层 cordis.patch.yml 写错 → 直接抛错（启动配置本身有问题，尽早暴露）；
  *   - 某个组合包找不到、没有声明 dsh.bundle、补丁 YAML 写错 → 记到 skippedBundles 并跳过，
  *     由调用方（profile-boot.ts）打印警告后继续启动，不让整个 Host 崩溃。
  */
-export function loadProfile(profileName: string, rootDir: string, options: { userLayer?: boolean } = {}): Profile {
-  // ① 算出 profile 目录并确认它存在。
-  // 例：profileName = "web"、rootDir = "D:\\source\\dsh-mini"
-  //     → dir = "D:\\source\\dsh-mini\\profiles\\web"
-  const dir = join(rootDir, 'profiles', profileName)
+export function loadProfile(profileName: string, rootDir: string, options: LoadProfileOptions = {}): Profile {
+  // ① 算出 profile 目录：
+  //    home 优先取 options.home，其次环境变量 DSH_MINI_HOME，最后默认 ~/.dsh-mini；
+  //    resolveProfileDir 顺便校验 profileName 是否合法，并拼出 <home>/profiles/<profileName>。
+  // 例：默认 home = "C:\\Users\\86136\\.dsh-mini"（即 ~/.dsh-mini）、profileName = "web"
+  //     → dir = "C:\\Users\\86136\\.dsh-mini\\profiles\\web"
+  const home = options.home ?? resolveDshMiniHome()
+  const dir = resolveProfileDir(profileName, home)
   const manifestPath = join(dir, 'package.json')
+
+  // 首次运行自动初始化：如果 package.json 不存在：
+  //   - web 这种内置模板 → 用模板里的 bundles 调用 initProfile 创建三个文件；
+  //   - 没有内置模板的自定义 profile → 报错，提示用 plugin 命令先初始化。
   if (!existsSync(manifestPath)) {
-    throw new Error(`profile "${profileName}" 不存在：找不到 ${manifestPath}`)
+    const template = Object.hasOwn(PROFILE_TEMPLATES, profileName) ? PROFILE_TEMPLATES[profileName] : undefined
+    if (template === undefined) {
+      throw new Error(
+        `profile "${profileName}" 不存在：找不到 ${manifestPath}；`
+        + `请先运行 pnpm dsh-mini plugin --profile ${profileName} add <包名> 初始化它`,
+      )
+    }
+    initProfile(dir, template.bundles)
+    // [profile] 已初始化 profile "C:\Users\86136\.dsh-mini\profiles\web"
+    console.log(`[profile] 已初始化 profile "${dir}"`)
   }
 
-  // ② 读取 profiles/<名字>/package.json，取出 dsh.profile.bundles 列表。
-  // 例：上面的真实示例 JSON → bundles = ["@dsh-mini/dsh-base", "@dsh-mini/dsh-web-app", "dsh-mini-example-panel"]
+  // ② 读取 <home>/profiles/<名字>/package.json，取出 dsh.profile.bundles 列表。
+  // 例：自动初始化后的 web profile → bundles = ["@dsh-mini/dsh-base", "@dsh-mini/dsh-web-app"]
   const manifest = readProfileManifest(dir)
   // 没有写 dsh.profile.bundles 时当作空数组（没有任何组合包层）
   const bundles = manifest.dsh?.profile?.bundles ?? []
@@ -439,7 +637,7 @@ export function loadProfile(profileName: string, rootDir: string, options: { use
   for (const packageName of bundles) {
     // 每个组合包单独 try/catch：一个坏了只跳过它，不影响其他组合包继续加载
     try {
-      // 3.1 找组合包目录：先仓库内置 bundles/，再 profiles/<名字>/node_modules
+      // 3.1 找组合包目录：先仓库内置 bundles/，再 <profile目录>/node_modules
       // 例：@dsh-mini/dsh-base → D:\source\dsh-mini\bundles\base
       const packageDir = resolveBundleDir(packageName, rootDir, dir)
       if (!packageDir) {
@@ -466,10 +664,10 @@ export function loadProfile(profileName: string, rootDir: string, options: { use
     }
   }
 
-  // ④ 最后读取用户层 profiles/<名字>/cordis.patch.yml。
+  // ④ 最后读取用户层 <profile目录>/cordis.patch.yml。
   // patchPath 总是返回这个路径；
   // 只有 options.userLayer 不是 false 且文件确实存在时才解析内容，否则 patches 是空数组。
-  // 例：profiles/web/cordis.patch.yml 目前全部是注释 → YAML.parse 返回 null → readPatchFile 转成 []
+  // 例：initProfile 创建的 cordis.patch.yml 内容是 "[]" → 解析结果为 []
   const patchPath = join(dir, PROFILE_PATCH_FILENAME)
   const patches = options.userLayer !== false && existsSync(patchPath) ? readPatchFile(patchPath) : []
 

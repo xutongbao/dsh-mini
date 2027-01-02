@@ -30,8 +30,9 @@
  *     Node 运行 `node apps/cli/lib/bin.js --profile web`，迷你 Loader 从 profile 和
  *     bundles/web-app 的 node_modules 解析到各包的 lib/index.js。
  *
- * 注意：本文件目前仍按「在 dsh-mini 仓库内运行」找 rootDir 和 profiles/<名字>；
- * 用户目录 / 安装后的路径解析会在后续批次改造。
+ * profile 目录现在从 dsh-mini home 解析（DSH_MINI_HOME 或默认 ~/.dsh-mini），
+ * 所以不再放在仓库的 profiles/ 下；但内置组合包（bundles/*）和 bundles/web-app 仍从
+ * 仓库根目录 rootDir 查找，安装后的路径解析会在后续批次改造。
  */
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -60,14 +61,20 @@ import { applyPatches, loadProfile, type PluginRow } from '@dsh-mini/dsh-app-boo
  *   { profile: 'web', args: [] }  // 来自 `dsh-mini --profile web` 或 `dsh-mini web`
  */
 export interface RunProfileOptions {
-  /** 要启动的 profile 名字，例如 'web' → 读取 profiles/web/ */
+  /** 要启动的 profile 名字，例如 'web' → 读取 <home>/profiles/web/ */
   profile: string
   /**
-   * 仓库根目录（目前 profile 还放在仓库的 profiles/ 下）。
+   * 仓库根目录（用来查找仓库内置的 bundles/* 和 bundles/web-app/package.json）。
    * 不传时按当前文件位置算：apps/cli/src/profile-boot.ts 或构建后的 apps/cli/lib/*.js 向上三级都是仓库根目录。
    * 例："D:\\source\\dsh-mini"
    */
   rootDir?: string
+  /**
+   * 指定 dsh-mini home 目录（profile 放在 <home>/profiles/<名字>/）。
+   * 不传时依次取环境变量 DSH_MINI_HOME、默认 ~/.dsh-mini，例如：
+   *   { profile: 'web', home: 'D:\\tmp\\dsh-mini-home' }
+   */
+  home?: string
   /**
    * 命令行里留给 profile 自己应用的参数（对应 DSH 的 invocation.args）。
    * 例：执行 `dsh-mini web --foo` 时 args 是 ['--foo']。
@@ -101,20 +108,21 @@ export async function runProfile(options: RunProfileOptions): Promise<void> {
   console.log(`[host] 运行模式：${fromSource ? '源码（tsx 运行 src/*.ts）' : '构建产物（Node 运行 lib/*.js）'}`)
 
   // ── 1. 从 profile 加载组合包补丁，再叠加用户层（越靠后优先级越高）──────
-  // profile 是 profiles/<名字>/ 目录：
+  // profile 是 <home>/profiles/<名字>/ 目录（home = DSH_MINI_HOME 或 ~/.dsh-mini）：
   //   - package.json 的 dsh.profile.bundles 按顺序列出启用了哪些组合包；
   //   - 每个组合包的 cordis.patch.yml 贡献一层补丁；
-  //   - profiles/<名字>/cordis.patch.yml 是用户层，最后应用，可以覆盖或禁用前面的插件。
-  // 例：profileName = 'web' 时读取 profiles/web/package.json：
+  //   - <profile目录>/cordis.patch.yml 是用户层，最后应用，可以覆盖或禁用前面的插件。
+  // 如果 web profile 是第一次启动、目录里还没有 package.json，loadProfile 会自动按模板创建它：
   //   "bundles": ["@dsh-mini/dsh-base", "@dsh-mini/dsh-web-app"]
   // 于是会依次应用：
   //   1. bundles/base/cordis.patch.yml     （@dsh-mini/dsh-base 这个组合包）
   //   2. bundles/web-app/cordis.patch.yml  （@dsh-mini/dsh-web-app 这个组合包）
-  //   3. profiles/web/cordis.patch.yml     （用户层）
+  //   3. <profile目录>/cordis.patch.yml    （用户层）
   // 执行完后 rows 就是一条条插件配置，例如 { id, name, config?, disabled? }；
   // 其中 name 是包名，例如 @dsh-mini/dsh-client-ui-layout。
   console.log(`[host] 启动 profile：${profileName}`)
-  const profile = loadProfile(profileName, rootDir)
+  const profile = loadProfile(profileName, rootDir, { home: options.home })
+  console.log(`[host] profile 目录：${profile.dir}`)
 
   // 组合包找不到或补丁有问题时不会让 Host 崩溃，只打印警告并跳过
   for (const skipped of profile.skippedBundles) {
@@ -129,7 +137,7 @@ export async function runProfile(options: RunProfileOptions): Promise<void> {
   }
 
   // 最后应用 profile 自己的用户补丁层
-  const userLayerLabel = `profiles/${profileName}/cordis.patch.yml`
+  const userLayerLabel = profile.patchPath
   applyPatches(rows, profile.patches, (message) => console.warn(`[${userLayerLabel}] ${message}`))
 
   console.log(`[host] 最终插件行：${rows.map((row) => row.id + (row.disabled ? '(禁用)' : '')).join(', ')}`)
@@ -155,7 +163,7 @@ export async function runProfile(options: RunProfileOptions): Promise<void> {
   //      packages/... 链接到 bundles/web-app/node_modules（符号链接）。
   //      开发模式更进一步：tsx 通过 tsconfig.base.json 的 paths 把包名直接映射到各包 src/index.ts。
   //   2. 第三方插件（通过 pnpm dsh-mini plugin --profile web add <包> 安装）：
-  //      pnpm 把包装进 profiles/web/node_modules，并记在 profiles/web/package.json 的 dependencies。
+  //      pnpm 把包装进 <profile目录>/node_modules，并记在 <profile目录>/package.json 的 dependencies。
   //      Loader 会先从这个解析基准（profile 的 package.json）按 node_modules 规则找它，
   //      找不到再试 bundles/web-app/package.json。
   // 补充：package.json 里的 workspace 协议本地效果一样，发布时才有区别——
@@ -165,7 +173,7 @@ export async function runProfile(options: RunProfileOptions): Promise<void> {
 
   // 迷你 Loader：负责按插件行里的包名解析、import 插件模块，并记录每个插件的 package.json。
   // baseUrls 是解析基准列表（按顺序尝试，先命中的优先）：
-  //   1. profiles/<profileName>/package.json：第三方插件安装在这里的 node_modules；
+  //   1. profile 的 package.json：第三方插件安装在这里的 node_modules；
   //   2. bundles/web-app/package.json：仓库内置插件声明在这里的 dependencies。
   // 注意这里传的是 package.json 文件的完整路径，不是目录：Node 会从该文件所在目录开始找 node_modules。
   const loader = createLoader(ctx, {

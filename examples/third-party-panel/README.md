@@ -16,7 +16,7 @@
 在 dsh-mini 仓库根目录执行：
 
 ```bash
-# 把本目录安装到 profiles/web/node_modules，并把包名追加到 dsh.profile.bundles
+# 把本目录安装到 profile 目录（默认 ~/.dsh-mini/profiles/web/node_modules），并把包名追加到 dsh.profile.bundles
 pnpm dsh-mini plugin --profile web add ./examples/third-party-panel
 
 # 重启 Host 后，侧边栏会出现「第三方插件」入口
@@ -26,7 +26,7 @@ pnpm start
 pnpm dsh-mini plugin --profile web remove dsh-mini-example-panel
 ```
 
-`--profile` 要写在 `add` / `remove` 前面；其余参数会原样转发给在 `profiles/web/` 目录里执行的 pnpm。
+`--profile` 要写在 `add` / `remove` 前面；其余参数会原样转发给在 profile 目录里执行的 pnpm。profile 位于 dsh-mini home（`DSH_MINI_HOME` 或默认 `~/.dsh-mini`）下的 `profiles/<名字>/`，首次使用时会自动初始化。
 
 这个示例包也补齐了发布元数据（`license`、`repository`、`files`、`publishConfig.access: "public"`），
 执行 `pnpm run pack:all` 时会和其他工作区包一起打进 `dist/npm/`，方便学习 npm tarball 的结构。
