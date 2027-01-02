@@ -28,7 +28,7 @@ pnpm run dev
    │     d. vite build --watch              重建 apps/web/dist/
    │
    ├─ ④ 启动 Host：nodemon --config nodemon.json
-   │     nodemon 执行 node --import tsx/esm apps/cli/src/main.ts
+   │     nodemon 执行 node --import tsx/esm apps/cli/src/bin.ts web
    │     监听 Host 源码，变化后自动重启 Host
    │
    └─ ⑤ 常驻等待，直到 Ctrl+C 或某个常驻子进程意外退出
@@ -68,7 +68,7 @@ pnpm run dev
   "ext": "ts",
   "delay": 200,
   "signal": "SIGINT",
-  "exec": "node --import tsx/esm apps/cli/src/main.ts"
+  "exec": "node --import tsx/esm apps/cli/src/bin.ts web"
 }
 ```
 

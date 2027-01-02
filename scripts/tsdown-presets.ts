@@ -16,7 +16,7 @@
  *   - browserBuild：生成浏览器半边的配置，把 src/client/index.ts(x) 转成 lib/client.js
  *                   （ui-slots 的 src/client/store.ts 转成 lib/store.js）。
  *   - hostBuild：生成 Host 半边的配置，把 src/index.ts 转成 lib/index.js
- *               （apps/cli/src/main.ts → lib/main.js，vendor/cordis/src/loader.ts → lib/loader.js）。
+ *               （apps/cli/src/bin.ts → lib/bin.js、vendor/cordis/src/loader.ts → lib/loader.js）。
  *   - packageBuild：把上面两类任务包成 tsdown 能调用的「配置函数」，
  *                   根据命令行 --env.DSH_BUILD_FACE 决定这次返回哪一半。
  *
@@ -193,7 +193,7 @@ export interface HostBuildOptions {
   name: string
   /** 包目录（一般传 import.meta.dirname，即当前包 tsdown.config.ts 所在目录） */
   packageDir: string
-  /** 相对包目录的入口源码，例如 'src/index.ts' 或 'src/main.ts' */
+  /** 相对包目录的入口源码，例如 'src/index.ts' 或 'src/bin.ts' */
   source: string
   /** 输出文件名（不带 .js），例如 'index' 或 'main' */
   entryName: string

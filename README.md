@@ -33,7 +33,16 @@ pnpm install
 pnpm start
 ```
 
-打开 <http://127.0.0.1:3100> 即可看到页面。`pnpm start` 会先完整构建，再启动 Host。
+打开 <http://127.0.0.1:3100> 即可看到页面。`pnpm start` 会先完整构建，再执行 `node apps/cli/lib/bin.js --profile web` 启动 Host。
+
+也可以直接使用统一的命令行入口（开发时通过 tsx 运行 `apps/cli/src/bin.ts`）：
+
+```bash
+pnpm dsh-mini web                 # 启动 Host（等价于 --profile web）
+pnpm dsh-mini --profile web       # 显式指定 profile
+pnpm dsh-mini --help              # 查看用法
+pnpm dsh-mini --version           # 查看版本
+```
 
 开发时推荐：
 
@@ -67,7 +76,7 @@ Host  ── 迷你 Loader 按包名加载所有插件（记录 package.json 到
 
 1. `pnpm start` 执行构建（根 `tsdown.config.ts` 用 tsdown 的 workspace 模式驱动所有包，和 DSH 一样通过 `--env.DSH_BUILD_FACE` 区分两个阶段）：
    - `build:plugins`（`--env.DSH_BUILD_FACE client`）：tsdown 让各包的 `packageBuild` 只返回浏览器半边任务，把各包转成 `lib/client.js`，把 `ui-slots` 的 `store.ts` 转成 `lib/store.js`；
-   - `build:host`（`--env.DSH_BUILD_FACE host`）：tsdown 让各包只返回 Host 半边任务，打成 `lib/index.js`、迷你 Loader 打成 `vendor/cordis/lib/loader.js`、CLI 打成 `apps/cli/lib/main.js`；
+   - `build:host`（`--env.DSH_BUILD_FACE host`）：tsdown 让各包只返回 Host 半边任务，打成 `lib/index.js`、迷你 Loader 打成 `vendor/cordis/lib/loader.js`、CLI 打成 `apps/cli/lib/bin.js`（唯一的命令行入口，和 DSH 一样不再保留 main 兼容入口）；
    - `build:types`：`tsc -b` 生成各包 `lib/types/**/*.d.ts`；
    - `build:web`：Vite 打包网页外壳到 `apps/web/dist/`（含共享 React `/assets/react.js`）。
 2. CLI 读取 `profiles/web/package.json` 的 `dsh.profile.bundles`，按顺序加载各组合包的 `cordis.patch.yml`（`@dsh-mini/dsh-base` → `@dsh-mini/dsh-web-app` → 已安装的第三方组合包），再应用 `profiles/web/cordis.patch.yml` 用户层，得到最终插件行。
@@ -197,7 +206,9 @@ pnpm dsh-mini plugin --profile web remove dsh-mini-example-panel
 | 命令 | 说明 |
 | --- | --- |
 | `pnpm run dev` | 完整构建 + 4 个监听进程 + nodemon/tsx 源码启动 Host |
-| `pnpm start` | 完整构建后以生产模式启动 Host |
+| `pnpm start` | 完整构建后以生产模式启动 Host（`node apps/cli/lib/bin.js --profile web`） |
+| `pnpm dsh-mini web` / `pnpm dsh-mini --profile web` | 启动指定 profile 的 Host（开发时用 tsx 运行 `apps/cli/src/bin.ts`） |
+| `pnpm dsh-mini --help` / `pnpm dsh-mini --version` | 查看命令行用法 / 版本号 |
 | `pnpm dsh-mini plugin --profile web add <包>` | 在 `profiles/web/` 里用 pnpm 安装第三方插件，并同步 `dsh.profile.bundles` |
 | `pnpm dsh-mini plugin --profile web remove <包>` | 卸载第三方插件，并从 `dsh.profile.bundles` 移除 |
 | `pnpm run build` | 依次执行 `build:plugins`、`build:host`、`build:types`、`build:web` |
@@ -221,7 +232,7 @@ pnpm --filter @dsh-mini/dsh-client-ui-layout run build   # Host 空入口 + 浏�
 pnpm --filter @dsh-mini/dsh-client-ui-slots run build    # lib/index.js + lib/client.js + lib/store.js
 pnpm --filter @dsh-mini/dsh-host-webserver run build     # lib/index.js
 pnpm --filter @dsh-mini/cordis run build                 # lib/index.js + lib/loader.js
-pnpm --filter @dsh-mini/dsh run build                    # lib/main.js
+pnpm --filter @dsh-mini/dsh run build                    # lib/bin.js
 pnpm --filter @dsh-mini/dsh-web-frontend run build       # apps/web/dist
 ```
 
@@ -258,15 +269,15 @@ pnpm run verify:packs   # 检查每个 tarball 的入口、license、README、wo
 | `tsdown --env.DSH_BUILD_FACE host --watch` | Host 构建监听 |
 | `tsdown --env.DSH_BUILD_FACE client --watch` | 浏览器插件构建监听 |
 | `vite build --watch` | 网页外壳构建监听 |
-| `nodemon` → `node --import tsx/esm apps/cli/src/main.ts` | Host 进程：源码变化自动重启 |
+| `nodemon` → `node --import tsx/esm apps/cli/src/bin.ts web` | Host 进程：源码变化自动重启 |
 
-读上表最容易卡住的地方是 `node --import tsx/esm apps/cli/src/main.ts`：
+读上表最容易卡住的地方是 `node --import tsx/esm apps/cli/src/bin.ts web`：
 
 - Node 原生不能直接执行 `.ts` 文件；`--import tsx/esm` 会先加载 tsx，让 Node 能边运行边转换 TypeScript。
 - tsx 还会读取 `tsconfig.base.json` 的 `paths` 表（根 `tsconfig.json` 通过 `extends` 继承它），把源码里的包名直接解析到各包源码：
   - `import { createContext } from '@dsh-mini/cordis'` → `vendor/cordis/src/index.ts`
   - Loader 运行时 `import.meta.resolve('@dsh-mini/dsh-client-ui-sidebar')` → `packages/client/ui-sidebar/src/index.ts`
-- 所以开发模式运行的是 `src` 源码。`pnpm start` 改为 `node apps/cli/lib/main.js`，不经过 tsx，也不读 `paths`，Node 按 `node_modules` 找各包编译后的 `lib/index.js`。
+- 所以开发模式运行的是 `src` 源码。`pnpm start` 改为 `node apps/cli/lib/bin.js --profile web`，不经过 tsx，也不读 `paths`，Node 按 `node_modules` 找各包编译后的 `lib/index.js`。
 - 第三方插件不在 `paths` 表里：开发模式下 `import.meta.resolve` 失败后，Loader 会回退到按 `node_modules` 规则从 `profiles/web/package.json` 解析，加载第三方包自带的 `lib/index.js`。
 - 完整流程图和例子见 [doc/41-开发模式tsx与paths新手教程.md](doc/41-开发模式tsx与paths新手教程.md)。
 
@@ -300,7 +311,7 @@ pnpm run verify:packs   # 检查每个 tarball 的入口、license、README、wo
 │   │   └── ui-*/             # @dsh-mini/dsh-client-ui-*：React 界面与槽位插件
 │   └── host/webserver/       # @dsh-mini/dsh-host-webserver：本地 HTTP 服务
 ├── vendor/cordis/            # @dsh-mini/cordis：迷你 Cordis 与迷你 Loader
-├── scripts/                  # dev.ts、tsdown-presets.ts、workspace-package-globs.ts、gen-tsconfig-paths.ts、check-versions.ts
+├── scripts/                  # dev.ts、clean.ts、pack-all.ts、verify-packs.ts、tsdown-presets.ts 等脚本
 ├── doc/                      # 分阶段学习笔记
 ├── ARCHITECTURE.md           # 架构详解
 ├── nodemon.json              # Host 监听与重启配置
@@ -341,7 +352,7 @@ pnpm run verify:packs   # 检查每个 tarball 的入口、license、README、wo
 | --- | --- |
 | `bundles/*/cordis.patch.yml`、`profiles/web/package.json`、`profiles/web/cordis.patch.yml` | `packages/bundle/*/cordis.patch.yml`、profile 配置（`dsh.profile.bundles` + 用户 patch 层） |
 | `profiles/web/pnpm-workspace.yaml`、`pnpm dsh-mini plugin --profile web ...` | `$DSH_HOME/profiles/web/pnpm-workspace.yaml`、`dsh plugin --profile web ...` |
-| `apps/cli/src/main.ts`、`apps/cli/src/cli.ts`、`apps/cli/src/plugin.ts`、`packages/boot/app-boot/src/patch.ts`、`packages/boot/app-boot/src/profile.ts` | `apps/cli`、`packages/boot/app-boot`（启动与 profile 加载）、`packages/boot/plugin-manager`（安装同步） |
+| `apps/cli/src/bin.ts`、`apps/cli/src/args.ts`、`apps/cli/src/profile-boot.ts`、`apps/cli/src/plugin.ts`、`packages/boot/app-boot/src/patch.ts`、`packages/boot/app-boot/src/profile.ts` | `apps/cli/src/bin.ts` + `args.ts` + `profile-boot.ts` + `plugin.ts`、`packages/boot/app-boot`（补丁与 profile 加载）、`packages/boot/plugin-manager`（安装同步） |
 | `vendor/cordis/src/index.ts` | `vendor/cordis`（`@deepseek-ai/cordis`） |
 | `vendor/cordis/src/loader.ts` | `@deepseek-ai/cordis-plugin-loader` 的解析与加载部分 |
 | `packages/client/modules/src/index.ts` | `packages/client/modules`（Node 半边，遍历 `loader.entries()`） |
@@ -357,7 +368,7 @@ pnpm run verify:packs   # 检查每个 tarball 的入口、license、README、wo
 
 ### 已知简化
 
-- mini 的 Loader 只在启动时加载一次，解析基准为 `profiles/web/package.json` 和 `bundles/web-app/package.json` 两个；支持通过 `pnpm dsh-mini plugin` 安装/卸载第三方组合包，但还没有 DSH 的 `--profile <名字>` 启动参数、运行时热重载、模块解析钩子和运行中热增删插件。
+- mini 的 Loader 只在启动时加载一次，解析基准为 `profiles/web/package.json` 和 `bundles/web-app/package.json` 两个；支持通过 `pnpm dsh-mini plugin` 安装/卸载第三方组合包，也支持 `dsh-mini --profile <名字>` / `dsh-mini <名字>` 启动指定 profile，但 profile 仍从仓库的 `profiles/` 读取，还没有 `~/.dsh-mini` 家目录、自动初始化模板、`--patch`、运行时热重载和运行中热增删插件。
 - 开发/生产模式由入口扩展名（`.ts` / `.js`）判断，开发模式先用 tsx + `tsconfig` 的 `paths` 解析内置包，找不到时再回退到 `createRequire(baseUrl).resolve`；DSH 通过 tsx + profile-resolution 的解析钩子统一处理。
 - 热替换用 `fs.watch` + SSE，只对面板插件做局部替换；DSH 使用 stat 轮询 + Remote/WebSocket 流，支持所有插件替换和模块图同步。
 - 构建上 tsdown 直接从 `src/*.ts` 产出 `lib/*.js`；DSH 先由 tsc 输出 `lib/types/*.js` 再打包。
@@ -377,7 +388,7 @@ pnpm run verify:packs   # 检查每个 tarball 的入口、license、README、wo
 3. `packages/client/ui-layout/src/client/index.tsx`：槽位声明与 `selectPanel`；
 4. `packages/client/ui-slots/src/client/store.ts`：槽位系统实现；
 5. `packages/client/web/src/boot.ts` + `vendor/cordis/src/index.ts`：浏览器如何加载并激活插件；
-6. `apps/cli/src/main.ts` + `vendor/cordis/src/loader.ts` + `packages/client/modules/src/index.ts`：Host 如何组装插件行并生成浏览器名单；
+6. `apps/cli/src/bin.ts` + `args.ts` + `profile-boot.ts` + `vendor/cordis/src/loader.ts` + `packages/client/modules/src/index.ts`：命令行入口如何分派，Host 如何组装插件行并生成浏览器名单；
 7. `packages/client/hmr/`：插件级热替换的完整链路。
 
 动手试试：

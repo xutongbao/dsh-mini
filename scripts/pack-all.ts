@@ -48,7 +48,7 @@
 //     result.error  → 启动失败时的错误（例如电脑没装 pnpm）
 //     result.status → 命令退出码，0 表示成功，1 之类的表示失败
 //
-// existsSync：检查某个文件/目录是否存在，例如 existsSync('D:\\source\\dsh-mini\\apps\\cli\\lib\\main.js')
+// existsSync：检查某个文件/目录是否存在，例如 existsSync('D:\\source\\dsh-mini\\apps\\cli\\lib\\bin.js')
 // mkdirSync ：创建目录，{ recursive: true } 表示父目录不存在也一起创建
 // readFileSync：同步读取文本文件，例如读取 package.json 的内容
 // readdirSync：同步列出目录里有哪些文件名，例如读取 dist/npm 里生成了哪些 .tgz
@@ -89,11 +89,11 @@ const extraPackageDirs = [join(rootDir, 'examples', 'third-party-panel')]
 
 /**
  * 脚本关心的 package.json 字段（只写用到的一部分）：
- *   例：apps/cli/package.json
+ *   例：packages/boot/app-boot/package.json
  *   {
- *     "name": "@dsh-mini/dsh",
+ *     "name": "@dsh-mini/dsh-app-boot",
  *     "version": "0.1.0",
- *     "main": "lib/main.js"
+ *     "main": "lib/index.js"
  *   }
  */
 interface PackageManifest {
@@ -106,9 +106,9 @@ interface PackageManifest {
  * 读取某个 package.json 并解析成对象。
  *
  * 参数示例：
- *   file = "D:\\source\\dsh-mini\\apps\\cli\\package.json"
+ *   file = "D:\\source\\dsh-mini\\packages\\boot\\app-boot\\package.json"
  * 返回示例：
- *   { name: "@dsh-mini/dsh", version: "0.1.0", main: "lib/main.js", ... }
+ *   { name: "@dsh-mini/dsh-app-boot", version: "0.1.0", main: "lib/index.js", ... }
  *
  * readFileSync(file, 'utf8') 把文件读成字符串；JSON.parse 把 JSON 字符串转成 JS 对象。
  * as PackageManifest 是 TypeScript 的类型断言，只影响类型检查，运行时不做任何转换。
@@ -194,16 +194,16 @@ function runPnpm(args: string[], cwd: string): void {
  *
  * 检查规则：
  *   1. 如果 package.json 写了 main，就检查 main 指向的文件存在：
- *        例：apps/cli/package.json 的 main 是 "lib/main.js"
- *            → 检查 D:\source\dsh-mini\apps\cli\lib\main.js 是否存在
+ *        例：packages/boot/app-boot/package.json 的 main 是 "lib/index.js"
+ *            → 检查 D:\source\dsh-mini\packages\boot\app-boot\lib\index.js 是否存在
  *   2. apps/web 没有 main 字段，但 Vite 构建产物必须有：
  *        apps/web/dist/index.html
  *   3. packages/client/web 只生成类型声明（没有 JS 主入口），要检查：
  *        packages/client/web/lib/types/services.d.ts
  *
  * 例：只运行了 pnpm run typecheck、没运行 pnpm run build 时，
- *     apps/cli/lib/main.js 不存在，这里会抛出：
- *       "缺少构建产物 apps\cli\lib\main.js，请先运行 pnpm run build"
+ *     packages/boot/app-boot/lib/index.js 不存在，这里会抛出：
+ *       "缺少构建产物 packages\boot\app-boot\lib\index.js，请先运行 pnpm run build"
  */
 function checkBuildOutputs(): void {
   for (const pkg of collectWorkspacePackageDirs()) {
@@ -212,14 +212,14 @@ function checkBuildOutputs(): void {
     const manifest = readManifest(pkg.manifestPath)
 
     if (typeof manifest.main === 'string') {
-      // join 会把相对路径 "lib/main.js" 拼到包目录后面：
-      //   join("D:\\source\\dsh-mini\\apps\\cli", "lib/main.js")
-      //   → "D:\\source\\dsh-mini\\apps\\cli\\lib\\main.js"
+      // join 会把相对路径 "lib/index.js" 拼到包目录后面：
+      //   join("D:\\source\\dsh-mini\\packages\\boot\\app-boot", "lib/index.js")
+      //   → "D:\\source\\dsh-mini\\packages\\boot\\app-boot\\lib\\index.js"
       const mainFile = join(pkg.dir, manifest.main)
       if (!existsSync(mainFile)) {
         // relative(rootDir, mainFile) 用来在报错里显示干净一点的相对路径：
-        //   relative("D:\\source\\dsh-mini", "D:\\source\\dsh-mini\\apps\\cli\\lib\\main.js")
-        //   → "apps\\cli\\lib\\main.js"
+        //   relative("D:\\source\\dsh-mini", "D:\\source\\dsh-mini\\packages\\boot\\app-boot\\lib\\index.js")
+        //   → "packages\\boot\\app-boot\\lib\\index.js"
         throw new Error(`缺少构建产物 ${relative(rootDir, mainFile)}，请先运行 pnpm run build`)
       }
     }

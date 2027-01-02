@@ -58,7 +58,7 @@ type RouteHandler = (req: IncomingMessage, res: ServerResponse) => void | Promis
  * 插件启动函数：迷你 Cordis 在 client-modules 提供 browserManifest 服务后自动调用这里。
  *
  * 调用链位置：
- *   main.ts 的 await loader.load(rows)
+ *   profile-boot.ts 的 await loader.load(rows)
  *     → loader.ts 第二阶段调用 ctx.plugin(host-webserver)
  *       → 因为 inject = ['browserManifest']，插件先挂在 waiting 里等待
  *         → client-modules.apply() 调用 ctx.provide('browserManifest', ...)
@@ -213,7 +213,7 @@ export function apply(ctx: PluginScope, { config, rootDir }: WebServerMeta) {
 
   // 只监听本机地址 127.0.0.1；启动成功后打印访问地址。
   // 注意：这一行就是 Host HTTP 服务真正开始监听的时刻！
-  // 它是在 main.ts 的 await loader.load(rows) 里一路被调用过来的：
+  // 它是在 profile-boot.ts 的 await loader.load(rows) 里一路被调用过来的：
   //   loader.load → ctx.plugin(host-webserver) → browserManifest 就绪 → apply() → server.listen()
   // 第三个参数是回调函数：端口绑定成功后才会执行一次，用来打印访问地址。
   // listen 之后 Node 进程会因为这个服务器而保持运行（事件循环不退出）。

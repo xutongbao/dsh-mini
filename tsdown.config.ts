@@ -21,7 +21,7 @@
  *
  *   1. Host 半边（运行在 Node 里）：
  *        packages/host/webserver/src/index.ts  → packages/host/webserver/lib/index.js
- *        apps/cli/src/main.ts                  → apps/cli/lib/main.js
+ *        apps/cli/src/bin.ts                   → apps/cli/lib/bin.js（统一命令行入口）
  *   2. 浏览器半边（在浏览器里单独加载的插件脚本）：
  *        packages/client/ui-sidebar/src/client/index.tsx → packages/client/ui-sidebar/lib/client.js
  *        packages/client/ui-slots/src/client/store.ts    → packages/client/ui-slots/lib/store.js
@@ -92,7 +92,7 @@
  *
  *   5. 换成 pnpm run build:host 时，命令行参数变为 --env.DSH_BUILD_FACE host：
  *      同一个流程跑一遍，但 packageBuild 只返回 Host 半边任务，
- *      于是产出 lib/index.js、vendor/cordis/lib/loader.js、apps/cli/lib/main.js。
+ *      于是产出 lib/index.js、vendor/cordis/lib/loader.js、apps/cli/lib/bin.js。
  *
  *   6. 单独构建某个包时（例如 pnpm --filter @dsh-mini/dsh-client-ui-slots run build）：
  *      pnpm 会进入这个包的目录执行它 package.json 里的 `tsdown`，

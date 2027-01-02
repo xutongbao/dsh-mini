@@ -10,7 +10,7 @@
  * 再用 entry.options.name 和 baseUrl 找到包目录 / package.json，而不是重新扫插件行。
  *
  * 调用链：
- *   apps/cli/src/main.ts 提供 loader 服务 → await loader.load(rows)
+ *   apps/cli/src/profile-boot.ts 提供 loader 服务 → await loader.load(rows)
  *     → loader.ts 第二阶段 ctx.plugin(client-modules)
  *       → Cordis 发现它 inject 的 ['loader'] 已经存在
  *         → 立即调用本文件的 apply(ctx)
@@ -38,7 +38,7 @@ import { join } from 'node:path'
 import type { PluginScope } from '@dsh-mini/cordis'
 import type { Loader, PackageJson } from '@dsh-mini/cordis/loader'
 
-// 需要 loader 服务：main.ts 会在加载插件前提供迷你 Loader。
+// 需要 loader 服务：profile-boot.ts 会在加载插件前提供迷你 Loader。
 // 语法：这只是模块的一个普通具名导出（一个字符串数组），Loader 里用 `mod.inject` 读到它，
 // 再传给 ctx.plugin({ inject, ... })；迷你 Cordis 会等 loader 服务 provide 后才调用 apply()。
 export const inject = ['loader']
@@ -75,12 +75,12 @@ function clientEntryOf(pkg: PackageJson): string | undefined {
 
 /**
  * 插件启动函数：由迷你 Cordis 在 loader 服务就绪后调用。
- * 调用时机发生在 main.ts 的 `await loader.load(rows)` 里面（见文件顶部调用链）。
+ * 调用时机发生在 profile-boot.ts 的 `await loader.load(rows)` 里面（见文件顶部调用链）。
  */
 export function apply(ctx: PluginScope) {
   // ctx.get<Loader>('loader')：从 Cordis 服务表里取名为 'loader' 的服务；
   // <Loader> 是 TypeScript 泛型参数，用来告诉编译器取出来的类型；
-  // 末尾的 ! 是「非空断言」，表示我们确定 loader 已经被 main.ts 提供过了，不会是 undefined。
+  // 末尾的 ! 是「非空断言」，表示我们确定 loader 已经被 profile-boot.ts 提供过了，不会是 undefined。
   const loader = ctx.get<Loader>('loader')!
   const plugins: BrowserPlugin[] = [] // 浏览器插件名单（数组，最后会写进 window.__DSH_BOOT__）
   const files = new Map<string, string>() // 插件 id → client.js 文件在磁盘上的完整路径

@@ -26,17 +26,17 @@ dsh-mini 更像**一个美食城**：
 pnpm start（生产模式）
   ├─ build:plugins → tsdown 把各包浏览器半边转成 lib/client.js（ui-slots 还有 lib/store.js）
   ├─ build:host    → tsdown 把各包 Host 半边打成 lib/index.js，
-  │                  迷你 Loader 打成 vendor/cordis/lib/loader.js，CLI 打成 apps/cli/lib/main.js
+  │                  迷你 Loader 打成 vendor/cordis/lib/loader.js，CLI 打成 apps/cli/lib/bin.js
   ├─ build:types   → tsc -b 生成各包 lib/types/**/*.d.ts
   ├─ build:web     → Vite 把 apps/web/index.html + packages/client/web/src/* 打成 apps/web/dist/
   │                   （共享 React 单独打成 /assets/react.js）
-  └─ ① 启动：node apps/cli/lib/main.js
+  └─ ① 启动：node apps/cli/lib/bin.js --profile web
                 （没有 tsx，Loader 从 bundles/web-app/package.json 按 node_modules 链接加载各包 lib/index.js）
 
 pnpm run dev（开发模式）
   首次完整构建（build:plugins → build:host → build:web）后同时运行 tsc / tsdown / Vite 监听，
-  nodemon 执行 node --import tsx/esm apps/cli/src/main.ts（Host 源码变化自动重启）
-  └─ ① 启动：用 tsx 直接运行源码 apps/cli/src/main.ts
+  nodemon 执行 node --import tsx/esm apps/cli/src/bin.ts web（Host 源码变化自动重启）
+  └─ ① 启动：用 tsx 直接运行源码 apps/cli/src/bin.ts web
                 （tsx 查 tsconfig.base.json 的 paths，把包名映射到各包 src 目录并直接加载 src/index.ts）
                          │
         profiles/web/package.json 的 dsh.profile.bundles
@@ -107,7 +107,7 @@ pnpm run dev（开发模式）
 
 补丁支持 `insert` 追加行和按 `id` 覆盖字段。注意 `config` 是**整块替换**，补丁里要把需要的字段写全。
 
-`packages/boot/app-boot/src/profile.ts` 的 `loadProfile` 负责读取 profile 清单、解析各组合包的补丁文件；`apps/cli/src/main.ts` 再把它们交给 `applyPatches`（`packages/boot/app-boot/src/patch.ts`）叠加。
+`packages/boot/app-boot/src/profile.ts` 的 `loadProfile` 负责读取 profile 清单、解析各组合包的补丁文件；`apps/cli/src/profile-boot.ts` 再把它们交给 `applyPatches`（`packages/boot/app-boot/src/patch.ts`）叠加。
 
 #### 安装第三方插件
 
@@ -250,14 +250,14 @@ layout.selectPanel: main panel "xxx" is not registered
 
 ## 怎么读这份代码
 
-不要从 `main.ts` 开始啃，容易迷路。按「界面 → 注册 → 渲染 → 启动」倒着看：
+不要从 `bin.ts` 开始啃，容易迷路。按「界面 → 注册 → 渲染 → 启动」倒着看：
 
 1. `packages/client/ui-demo-a-panel/src/client/index.tsx`：最小插件，只有两次 `slots.register`；
 2. `packages/client/ui-sidebar/src/client/index.tsx`：看 `entriesOfSlot`、`slots.subscribe`、`selectPanel`；
 3. `packages/client/ui-layout/src/client/index.tsx`：看三个槽位的 `declare` 和 `renderSlot('main', ..., { entryKey })`；
 4. `packages/client/ui-slots/src/client/store.ts`：槽位系统本身；
 5. `vendor/cordis/src/index.ts` + `packages/client/web/src/boot.ts`：插件如何加载、按依赖激活；
-6. `apps/cli/src/main.ts` + `vendor/cordis/src/loader.ts` + `packages/client/modules/src/index.ts` + `packages/host/webserver/src/index.ts`：Host 如何加载插件、生成 `window.__DSH_BOOT__`；
+6. `apps/cli/src/bin.ts` + `args.ts` + `profile-boot.ts` + `vendor/cordis/src/loader.ts` + `packages/client/modules/src/index.ts` + `packages/host/webserver/src/index.ts`：命令行入口如何分派，Host 如何加载插件、生成 `window.__DSH_BOOT__`；
 7. `packages/client/hmr/src/index.ts` + `src/client/index.ts` + `boot.ts` 的 `reloadPlugin`：热替换完整链路。
 
 读一个功能时带着三个问题：
